@@ -1,7 +1,9 @@
 ﻿[CmdletBinding()]
 param(
-    [ValidateSet('Start', 'Check', 'Report', 'Sql', 'Stop')]
+    [ValidateSet('Start', 'Check', 'Report', 'Sql', 'Reset', 'Stop')]
     [string]$Action = 'Start',
+    [ValidatePattern('^[a-z_][a-z0-9_]*$')]
+    [string]$Database = 'gadgetbox_dev',
     [string]$PostgresBin,
     [string]$DataDirectory = (Join-Path $env:LOCALAPPDATA 'GadgetBox\PostgreSQL17'),
     [ValidateRange(1024, 65535)]
@@ -24,7 +26,7 @@ $config = Join-Path $cluster 'PG_VERSION'
 $passwordFile = Join-Path $DataDirectory 'pgpass.conf'
 $log = Join-Path $DataDirectory 'postgresql.log'
 $role = 'gadgetbox_admin'
-$database = 'gadgetbox_dev'
+$database = $Database
 $connection = @('-h', '127.0.0.1', '-p', $Port, '-U', $role, '-w')
 
 if ($Action -eq 'Stop') {
@@ -40,7 +42,7 @@ if ($Action -eq 'Stop') {
     return
 }
 
-if ($Action -eq 'Start' -and -not (Test-Path -LiteralPath $config)) {
+if ($Action -in 'Start', 'Reset' -and -not (Test-Path -LiteralPath $config)) {
     $catalog = Join-Path (Split-Path -Parent $PostgresBin) 'share\postgres.bki'
     if (-not (Test-Path -LiteralPath $catalog)) { throw "Niekompletne pliki PostgreSQL. Brakuje $catalog" }
     New-Item -ItemType Directory -Force -Path $DataDirectory | Out-Null
@@ -70,7 +72,7 @@ $env:PGCLIENTENCODING = 'UTF8'
 try {
     & $pgCtl status -D $cluster | Out-Null
     $status = $LASTEXITCODE
-    if ($status -eq 3 -and $Action -eq 'Start') {
+    if ($status -eq 3 -and $Action -in 'Start', 'Reset') {
         & $pgCtl start -D $cluster -l $log -o "-h 127.0.0.1 -p $Port" -w -t 25
         if ($LASTEXITCODE -ne 0) { throw "Start PostgreSQL nie powiódł się. Sprawdź $log" }
     } elseif ($status -ne 0) {
@@ -87,17 +89,33 @@ try {
         return
     }
 
-    if ($Action -eq 'Start') {
-        $exists = & $psql @connection -X -qAt -v ON_ERROR_STOP=1 -d postgres -c "SELECT 1 FROM pg_database WHERE datname = 'gadgetbox_dev'"
+    if ($Action -eq 'Reset') {
+        # Usuwa tylko bazę wskazaną parametrem -Database; klaster, role i plik logowania zostają.
+        & $psql @connection -X -q -v ON_ERROR_STOP=1 -d postgres -c "DROP DATABASE IF EXISTS $database WITH (FORCE)"
+        if ($LASTEXITCODE -ne 0) { throw "Nie udało się usunąć bazy $database." }
+        Write-Host "Baza $database usunięta. Tworzę ją od nowa."
+    }
+
+    if ($Action -in 'Start', 'Reset') {
+        $exists = & $psql @connection -X -qAt -v ON_ERROR_STOP=1 -d postgres -c "SELECT 1 FROM pg_database WHERE datname = '$database'"
         if ($LASTEXITCODE -ne 0) { throw 'Nie udało się sprawdzić, czy baza już istnieje.' }
         if ($exists -ne '1') {
             & $createdb @connection --maintenance-db=postgres $database
             if ($LASTEXITCODE -ne 0) { throw 'Nie udało się utworzyć bazy projektu.' }
         }
-        $scripts = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'migrations') -Filter '*.sql' | Sort-Object Name) +
-                   @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'demo') -Filter '*.sql' | Sort-Object Name)
-        foreach ($file in $scripts) {
+        # Baza z modelu startowego ma inne tabele o tych samych nazwach, a migracje IF NOT EXISTS by ich nie poprawiły.
+        $oldModel = & $psql @connection -X -qAt -v ON_ERROR_STOP=1 -d $database -c "SELECT 1 FROM pg_tables WHERE schemaname = 'core' AND tablename = 'product_variant'"
+        if ($LASTEXITCODE -ne 0) { throw 'Nie udało się sprawdzić wersji modelu w bazie.' }
+        if ($oldModel -eq '1') {
+            throw "Baza $database ma jeszcze model startowy. Uruchom skrypt z -Action Reset: usunie bazę $database i utworzy ją od nowa z danymi demo."
+        }
+        foreach ($file in Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'migrations') -Filter '*.sql' | Sort-Object Name) {
             & $psql @connection -X -q -v ON_ERROR_STOP=1 -d $database -f $file.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Błąd przy wykonywaniu $($file.Name)" }
+        }
+        # Pliki demo nie mają własnej transakcji: każdy wykonujemy w jednej (-1), więc błąd nie zostawi połowy danych.
+        foreach ($file in Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'demo') -Filter '*.sql' | Sort-Object Name) {
+            & $psql @connection -X -q -1 -v ON_ERROR_STOP=1 -d $database -f $file.FullName
             if ($LASTEXITCODE -ne 0) { throw "Błąd przy wykonywaniu $($file.Name)" }
         }
     }
@@ -108,9 +126,17 @@ try {
         return
     }
 
-    & $psql @connection -X -q -P pager=off -v ON_ERROR_STOP=1 -d $database -f (Join-Path $PSScriptRoot 'checks\t_int05_01.sql')
-    if ($LASTEXITCODE -ne 0) { throw 'Sprawdzenie T-INT05-01 zakończyło się błędem.' }
-    Write-Host "T-INT05-01 OK. Baza $database na 127.0.0.1:$Port. Uzytkownik $role."
+    # Testy t_*.sql działają w transakcjach zakończonych ROLLBACK, więc nie zmieniają danych.
+    # Komunikaty błędów psql idą od razu na ekran; pełny wynik testów pokazuje przełącznik -Verbose.
+    $tests = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'checks') -Filter 't_*.sql' | Sort-Object Name)
+    foreach ($test in $tests) {
+        $output = & $psql @connection -X -q -P pager=off -v ON_ERROR_STOP=1 -d $database -f $test.FullName
+        $failed = $LASTEXITCODE -ne 0
+        if ($failed -or $VerbosePreference -eq 'Continue') { $output | ForEach-Object { Write-Host $_ } }
+        if ($failed) { throw "Test $($test.BaseName) zakończył się błędem." }
+        Write-Host "$($test.BaseName) OK"
+    }
+    Write-Host "Testy OK ($($tests.Count)). Baza $database na 127.0.0.1:$Port. Użytkownik $role."
 } finally {
     $env:PGPASSFILE = $originalPassfile
     $env:PGCLIENTENCODING = $originalEncoding

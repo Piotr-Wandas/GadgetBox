@@ -1,0 +1,145 @@
+# Etap 7: Implementacja i testy
+
+| | |
+| --- | --- |
+| Karta | GB-09 ERD, ziarna i kontrakty danych (etap 7 z 7) |
+| Autor | C (Michał Piszczek) |
+| Recenzent | B (Michał Gorgoń) |
+| Data | 12.12.2026 |
+| Status | do recenzji |
+| Confluence | [Etap 7: Implementacja i testy](https://gadget-box.atlassian.net/wiki/spaces/~712020c39e4f7f92814f55b7bce7b3f7ebe444/pages/27525121) (na razie w przestrzeni osobistej, do przeniesienia pod „Projekt bazy danych”) |
+| Poprzednie dokumenty | [Etap 4: Projekt logiczny](04-projekt-logiczny.md), [Etap 5: Kontrakty źródeł](05-kontrakty-zrodel.md), [Etap 6: Projekt fizyczny](06-projekt-fizyczny.md), [ADR-003](../adr/ADR-003-data-sprzedazy-pierwsza-platnosc.md), [ADR-004](../adr/ADR-004-scd2-koszt-produktu-i-segment-klienta.md) |
+
+W tym etapie baza z etapu 6 zaczyna działać na danych. Skrypt `Start` buduje ją z nowych migracji, wczytuje dane demo z przykładowym zamówieniem SKL-000123 i uruchamia wszystkie testy. Doszły reguły, których nie da się zapisać jako zwykłego ograniczenia na jednym wierszu, oraz kontrole jakości, które transformacja uruchomi po każdym przebiegu.
+
+Wszystkie dane demo są syntetyczne: kody, kwoty, miasta i skróty klientów są zmyślone, a dostawa w rejestrze ma znacznik `is_synthetic`.
+
+## Pliki
+
+| Plik | Zawartość |
+| --- | --- |
+| [`db/migrations/008_reguly_i_kontrole_jakosci.sql`](../../db/migrations/008_reguly_i_kontrole_jakosci.sql) | funkcje wspólne dla transformacji, wyzwalacz reguły paczek i funkcja `core.quality_check()` z 14 kontrolami |
+| [`db/demo/001_dane_demo.sql`](../../db/demo/001_dane_demo.sql) | dane demo w staging, core i mart: SKL-000123, SKL-000124, MP-000777 i stany magazynów z 15.10.2026 |
+| [`db/checks/t_e7_01_raport_skl000123.sql`](../../db/checks/t_e7_01_raport_skl000123.sql) | wynik raportu za październik i listopad oraz to, co widzą odbiorcy raportu (23 sprawdzenia) |
+| [`db/checks/t_e7_02_kontrole_jakosci.sql`](../../db/checks/t_e7_02_kontrole_jakosci.sql) | każda kontrola jakości wykrywa swój błąd (17 sprawdzeń) |
+| [`db/checks/t_e7_03_granice_i_podzialy.sql`](../../db/checks/t_e7_03_granice_i_podzialy.sql) | przypadki z listy zespołu: granice wersji, atrybucja, dwie paczki, podział co do grosza (29 sprawdzeń) |
+| [`db/checks/t_e7_04_powtorny_import.sql`](../../db/checks/t_e7_04_powtorny_import.sql) | ponowne wczytanie tej samej dostawy niczego nie dubluje (4 sprawdzenia) |
+| [`db/checks/t_e7_05_to_samo_sku.sql`](../../db/checks/t_e7_05_to_samo_sku.sql) | zamówienie z dwiema pozycjami tego samego SKU, dwiema paczkami i częściowym zwrotem z etapu 4 (11 sprawdzeń) |
+| [`db/checks/t_int05_01.sql`](../../db/checks/t_int05_01.sql) | wskaźnik zwrotów przepisany na fakt zwrotów z mart |
+| [`db/checks/t_gb13_schemat.sql`](../../db/checks/t_gb13_schemat.sql) | test schematu z etapu 6; dane testowe mają teraz kody z przedrostkiem T13, więc nie zderzają się z danymi demo |
+| [`db/checks/schematy.sql`](../../db/checks/schematy.sql), [`db/.env.example`](../../db/.env.example) | zapytanie o schematy i role oraz przykładowa konfiguracja połączenia bez hasła |
+| [`db/checks/gb06_probny_raport.sql`](../../db/checks/gb06_probny_raport.sql) | próbny raport czyta gwiazdę sprzedaży w mart i pokazuje wynik kontroli jakości |
+| [`db/Uruchom-GadgetBox.ps1`](../../db/Uruchom-GadgetBox.ps1) | nowe migracje, akcja `Reset`, parametr `-Database`, uruchamianie wszystkich testów `t_*.sql` |
+
+Każdy test działa w jednej transakcji zakończonej `ROLLBACK`, więc nie zmienia danych demo.
+
+## Reguły w bazie
+
+Ograniczenia `CHECK` z etapu 6 sprawdzają pojedynczy wiersz. Trzy rzeczy wymagają spojrzenia na kilka wierszy albo tabel, dlatego zapisaliśmy je jako funkcje i wyzwalacz.
+
+**Paczki a pozycja zamówienia.** Suma sztuk jednej pozycji we wszystkich paczkach nie może przekroczyć ilości w pozycji. Pilnuje tego wyzwalacz na `core.shipment_line`. Przed sprawdzeniem blokuje wiersz pozycji, więc dwa równoległe ładowania nie przekroczą limitu razem. Pozycja z dwiema sztukami może wyjechać w dwóch paczkach po jednej sztuce, ale trzecia paczka zostanie odrzucona z komunikatem, który podaje obie ilości.
+
+**Dzień w czasie warszawskim.** Funkcja `core.warsaw_date` zamienia znacznik czasu na dzień w strefie Europe/Warsaw, a `core.date_key` na klucz daty w mart. Dzień sprzedaży i dzień złożenia transformacja liczy tylko nimi.
+
+**Wersja ważna w danym dniu.** `core.sku_cost_on` zwraca koszt SKU i jego status z wersji ważnej w dniu złożenia zamówienia. `core.customer_segment_on` robi to samo dla segmentu klienta. `core.attributed_campaign_code` wybiera kampanię zamówienia: kampanię sesji ze zgodą, „brak kampanii” dla sesji ze zgodą bez kampanii albo „nieprzypisane”, gdy zgody lub sesji nie ma.
+
+**Podział kwoty co do grosza.** `core.allocate_amount` dzieli rabat koszykowy i prowizję marketplace na pozycje proporcjonalnie do ich wartości. Najpierw każda pozycja dostaje część zaokrągloną w dół do grosza, a pozostałe grosze trafiają do pozycji z największą resztą. Przy równych resztach wygrywa pozycja o niższym numerze. Dzięki temu suma części zawsze równa się kwocie z zamówienia. Gdy wszystkie pozycje mają wartość 0, funkcja nic nie dzieli i kwota zostaje na zamówieniu jako nieprzypisana.
+
+Przykłady:
+
+| Kwota | Wartości pozycji | Podział |
+| --- | --- | --- |
+| prowizja 10,00 zł | 80 zł i 20 zł | 8,00 + 2,00 |
+| rabat 20,00 zł (SKL-000123) | 100 zł i 100 zł | 10,00 + 10,00 |
+| 10,00 zł | trzy równe pozycje | 3,34 + 3,33 + 3,33 |
+| 0,05 zł | w proporcji 1 : 2 : 7 | 0,01 + 0,01 + 0,03 |
+
+## Kontrole jakości
+
+Funkcja `core.quality_check()` zwraca jedną linię na regułę: kod, opis, liczbę naruszeń i przykładowy klucz. Poprawny przebieg ma same zera. Wymaganie mówiło o co najmniej 10 regułach, jest ich 14.
+
+Cztery pierwsze pochodzą z katalogu błędów z etapu 5. Pozostałe sprawdzają, czy core i mart liczą to samo.
+
+| Kod | Co sprawdza |
+| --- | --- |
+| B-03 | zwrot w ramach odstąpienia nie jest większy niż sprzedana ilość |
+| B-04 | suma sztuk w paczkach nie jest większa niż ilość w pozycji (na wypadek danych sprzed wyzwalacza) |
+| B-07 | każda pozycja zamówienia wymiany wskazuje pozycję pierwotną |
+| B-08 | paczka nie została nadana przed złożeniem zamówienia |
+| J-01 | dzień sprzedaży to pierwsza potwierdzona płatność |
+| J-02 | rabat koszykowy rozdzielony na pozycje sumuje się do rabatu zamówienia |
+| J-03 | prowizja na pozycjach razem z nieprzypisaną równa się prowizji ze źródła, co do grosza |
+| J-04 | koszt pozycji pochodzi z wersji ważnej w dniu złożenia, a status kosztu zgadza się z wersją |
+| J-05 | dni sprzedaży i złożenia w mart zgadzają się z core w czasie warszawskim |
+| J-06 | wersja produktu i klienta w fakcie sprzedaży jest ważna w dniu złożenia |
+| J-07 | kampania i sesja zamówienia w mart wynikają z reguły atrybucji ze zgodą |
+| J-08 | liczba i suma opłaconych pozycji sprzedaży są takie same w core i w mart |
+| J-09 | każde złożone zamówienie z core ma wiersz w fakcie zamówień, nawet nieopłacone |
+| J-10 | koszt paczek przypisany do pozycji sumuje się do kosztu paczek zamówienia |
+
+Uprawnienie do funkcji ma rola transformacji. Próbny raport pokazuje wynik kontroli pod tabelą sprzedaży.
+
+## Dane demo
+
+Dane demo powtarzają przykład z etapu 4 i dokładają przypadki, których tamten przykład nie obejmował.
+
+| Zamówienie | Co pokazuje |
+| --- | --- |
+| SKL-000123 | złożone 14.10 o 23:50, opłacone 15.10 o 00:20; koszt A z wersji z 14.10 (30 zł), dwie paczki z dwóch magazynów, zwrot głośnika i korekta 24.10, kampania JESIEN-26 z sesji ze zgodą |
+| SKL-000124 | złożone w sesji bez zgody i anulowane przed płatnością: jest w konwersji, nie ma go w sprzedaży, kampania nieprzypisana |
+| MP-000777 | marketplace 5.11: prowizja 10 zł tylko na zamówieniu, podzielona 8 i 2 zł; ten sam klient jest już w segmencie B2B; kabel ma koszt niepełny |
+
+Dochodzą do tego stany z 15.10: magazyn W1 przysłał plik bez wiersza głośnika, a W2 nie przysłał pliku. MP-000777 występuje w pliku źródłowym dwa razy, więc ma wiersz w uzgodnieniu dla finansów z różnicą 100 zł.
+
+Plik demo nie ma własnej transakcji. Skrypt `Start` wykonuje go w jednej transakcji, więc błąd w połowie niczego nie zostawia. Każde polecenie pomija wiersze, które już są, dlatego plik można wczytać ponownie.
+
+## Wynik raportu na danych demo
+
+Liczby z etapu 4 zgadzają się z tym, co policzyła baza.
+
+| Miara | Październik 2026 |
+| --- | --- |
+| sprzedaż netto | 180,00 zł, cała 15.10 |
+| liczba zamówień i średnia wartość | 1 zamówienie, 180,00 zł |
+| koszt i marża | 120,00 zł i 60,00 zł (33,33%), segment B2C |
+| po korekcie z 24.10 | sprzedaż 90,00 zł, marża 30,00 zł |
+| po kosztach paczek | 60,00 − 22,00 = 38,00 zł |
+| wskaźnik zwrotów | 90 / 180 = 50% |
+| terminowość dostaw | 100% |
+
+W listopadzie raport pokazuje 100 zł sprzedaży z marketplace, marżę 48 zł liczoną tylko z pełnego kosztu i jedną pozycję z kosztem niepełnym obok.
+
+## Lista przypadków od zespołu
+
+| Przypadek | Gdzie sprawdzony | Wynik |
+| --- | --- | --- |
+| granica wersji kosztu i segmentu | `t_e7_03` | zamówienie z 14.10 o 23:59 bierze koszt 30 zł, a z 15.10 o 00:00 koszt 32 zł; 1.11 o 00:00 w Warszawie to już B2B, choć w UTC jest jeszcze 31.10 |
+| atrybucja ze zgodą | `t_e7_03`, `t_e7_01` | sesja bez zgody daje „nieprzypisane”, sesja ze zgodą bez kampanii „brak kampanii” |
+| pozycja w dwóch paczkach | `t_e7_03` | dwie paczki po jednej sztuce przechodzą, trzecia jest odrzucana |
+| dwie pozycje tego samego SKU | `t_e7_05` | sprzedaż 126 zł liczona raz mimo dwóch paczek, zwrot jednej sztuki koryguje tylko właściwą pozycję |
+| powtórny import | `t_e7_04` | po drugim wczytaniu liczba wierszy we wszystkich tabelach i wszystkie sumy bez zmian |
+| prowizja co do grosza | `t_e7_03`, `t_e7_01` | 500 losowych podziałów sumuje się dokładnie; MP-000777 ma 8 + 2 = 10 zł |
+| uzgodnienie dla finansów (TC-FR-30-01) | `t_e7_01` | różnica +100 zł w uzgodnieniu, a sprzedaż w raporcie zostaje 100 zł |
+| role | `t_e7_01`, `t_gb13` | category manager Audio widzi 260 zł bez kabla z Akcesoriów; marketing widzi sprzedaż, ale nie prowizję |
+
+Test powtórnego importu znalazł błąd w pierwszej wersji wyzwalacza paczek. Wyzwalacz działa przed sprawdzeniem duplikatu, więc ponowne wstawienie tej samej paczki liczył jako drugą. Teraz pomija wiersz o tym samym kluczu.
+
+## Jak uruchomić
+
+W katalogu `db`:
+
+```powershell
+.\Uruchom-GadgetBox.ps1 -Action Start -Database gadgetbox_etap7_test
+.\Uruchom-GadgetBox.ps1 -Action Report -Database gadgetbox_etap7_test
+```
+
+`Start` uruchamia serwer, jeśli nie działa, tworzy bazę, wykonuje migracje 001–008, wczytuje dane demo i uruchamia wszystkie testy `t_*.sql`. Przełącznik `-Verbose` pokazuje pełny wynik testów, a przy błędzie skrypt wypisuje go zawsze.
+
+Baza `gadgetbox_dev` założona przed etapem 7 ma jeszcze model startowy. `Start` to wykrywa i zatrzymuje się z poleceniem, żeby użyć `Reset`. `Reset` usuwa wskazaną bazę i tworzy ją od nowa z danymi demo. Bazę testową usuwamy tak samo albo poleceniem `DROP DATABASE`.
+
+Wynik z 12.12.2026 na PostgreSQL 17.11: `Start` i drugi `Start` na tej samej bazie bez błędów, potem `Reset` od zera, za każdym razem `Testy OK (7)`. Na bazie `gadgetbox_dev` skrypt zatrzymał się przed migracjami z komunikatem o `Reset`.
+
+## Pytania do recenzji
+
+1. Do autorów transformacji: czy funkcje z migracji 008 (dzień warszawski, wersja z dnia, podział co do grosza) wystarczą, czy potrzebujecie innych?
+2. Do autora importu: czy kontrole jakości mają trafiać do `reject_log` jako osobne wpisy, czy wystarczy ich wynik w raporcie z przebiegu?
