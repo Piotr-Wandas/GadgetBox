@@ -3,7 +3,7 @@
 | Pole | Wartość |
 | --- | --- |
 | Karta | GB-06 · Wybór technologii i próba dostępu prowadzącego |
-| Status | Przyjęta dla bazy; narzędzie BI — propozycja na Sprint Review |
+| Status | Przyjęta: PostgreSQL 17 (8.12.2026) i Power BI (9.12.2026) |
 | Data | 8.12.2026 |
 | Autor | C (Michał Piszczek), recenzent: B (Michał Gorgoń) |
 | Powiązania | NFR-05 i DEL-04 z karty GB-06; katalog NFR: NFR-01, NFR-03, NFR-04, NFR-06, NFR-07 |
@@ -59,9 +59,9 @@ Wybieramy **PostgreSQL 17** uruchamiany lokalnie skryptem `db/Uruchom-GadgetBox.
 | Windows PowerShell 5.1 | część Windows | 0 zł |
 | Dane | syntetyczne, wygenerowane przez zespół | 0 zł, brak danych osobowych |
 
-## Narzędzie BI — propozycja do decyzji na Sprint Review
+## Narzędzie BI: Power BI
 
-W repozytorium i na Confluence nie ma jeszcze wybranego narzędzia BI. Poniżej rekomendacja C; decyzję podejmuje zespół z PO.
+Wybraliśmy Power BI. Piotr Wandas (PO) potwierdził wybór 9.12.2026 w karcie „Wybór technologii”. Porównaliśmy trzy opcje:
 
 | Opcja | Licencja i koszt | Model jako tekst w Git (NFR-06) | Uwagi |
 | --- | --- | --- | --- |
@@ -69,7 +69,7 @@ W repozytorium i na Confluence nie ma jeszcze wybranego narzędzia BI. Poniżej 
 | Metabase (wersja open source) | AGPL, 0 zł; uruchamiany jako aplikacja Java lub kontener | Nie w wersji bezpłatnej (pytania i pulpity zapisuje we własnej bazie) | Prosty w obsłudze, działa w przeglądarce |
 | Apache Superset | Apache 2.0, 0 zł | Częściowo (eksport pulpitów do YAML) | Wymaga Dockera; najwięcej pracy przy instalacji |
 
-**Rekomendacja:** Power BI Desktop z zapisem w formacie PBIP. Spełnia wymóg modelu tekstowego w Git, nie wymaga dodatkowego serwera i działa na komputerach zespołu. Prowadzący dostaje plik projektu w repozytorium i eksport raportu do PDF; publikacja w usłudze Power BI tylko wtedy, gdy uczelnia daje licencję.
+**Decyzja:** Power BI Desktop z zapisem w formacie PBIP. Spełnia wymóg modelu tekstowego w Git, nie wymaga dodatkowego serwera i działa na komputerach zespołu. Prowadzący dostaje plik projektu w repozytorium i eksport raportu do PDF; publikacja w usłudze Power BI tylko wtedy, gdy uczelnia daje licencję.
 
 ## Dostęp prowadzącego
 
