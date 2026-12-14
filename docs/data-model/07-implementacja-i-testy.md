@@ -7,7 +7,7 @@
 | Recenzent | B (Michał Gorgoń) |
 | Data | 12.12.2026 |
 | Status | do recenzji |
-| Confluence | [Etap 7: Implementacja i testy](https://gadget-box.atlassian.net/wiki/spaces/~712020c39e4f7f92814f55b7bce7b3f7ebe444/pages/27525121) (na razie w przestrzeni osobistej, do przeniesienia pod „Projekt bazy danych”) |
+| Confluence | [Etap 7: Implementacja i testy](https://gadget-box.atlassian.net/wiki/spaces/~7120203c1da530eb5e4b6aba8cb7cb4f7376c2/pages/27656222) |
 | Poprzednie dokumenty | [Etap 4: Projekt logiczny](04-projekt-logiczny.md), [Etap 5: Kontrakty źródeł](05-kontrakty-zrodel.md), [Etap 6: Projekt fizyczny](06-projekt-fizyczny.md), [ADR-003](../adr/ADR-003-data-sprzedazy-pierwsza-platnosc.md), [ADR-004](../adr/ADR-004-scd2-koszt-produktu-i-segment-klienta.md) |
 
 W tym etapie baza z etapu 6 zaczyna działać na danych. Skrypt `Start` buduje ją z nowych migracji, wczytuje dane demo z przykładowym zamówieniem SKL-000123 i uruchamia wszystkie testy. Doszły reguły, których nie da się zapisać jako zwykłego ograniczenia na jednym wierszu, oraz kontrole jakości, które transformacja uruchomi po każdym przebiegu.

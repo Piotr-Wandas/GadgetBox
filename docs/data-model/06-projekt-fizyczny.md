@@ -7,7 +7,7 @@
 | Recenzent | B (Michał Gorgoń) |
 | Data | 9.12.2026 |
 | Status | zaakceptowany 9.12.2026; zmiany z 12.12.2026 po odpowiedziach zespołu czekają na recenzję B |
-| Confluence | [Etap 6: Projekt fizyczny](https://gadget-box.atlassian.net/wiki/spaces/~712020c39e4f7f92814f55b7bce7b3f7ebe444/pages/24444929) (na razie w przestrzeni osobistej, do przeniesienia pod „Projekt bazy danych”) |
+| Confluence | [Etap 6: Projekt fizyczny](https://gadget-box.atlassian.net/wiki/spaces/~7120203c1da530eb5e4b6aba8cb7cb4f7376c2/pages/27656207) |
 | Poprzednie dokumenty | [Etap 4: Projekt logiczny](04-projekt-logiczny.md), [Etap 5: Kontrakty źródeł](05-kontrakty-zrodel.md), [ADR-001](../adr/ADR-001-silnik-bazy-postgresql-17.md), [ADR-002](../adr/ADR-002-strefy-staging-core-mart.md), [ADR-004](../adr/ADR-004-scd2-koszt-produktu-i-segment-klienta.md), [ADR-005](../adr/ADR-005-run-id-i-rejestr-odrzucen.md), [ADR-006](../adr/ADR-006-pseudonimizacja-dane-osobowe-w-staging.md) |
 
 Projekt logiczny zapisaliśmy od razu jako migracje SQL dla PostgreSQL 17: schematy, role, typy, klucze, ograniczenia, indeksy, RLS i opisy tabel. Nie robiliśmy osobnej tabeli z typami kolumn, bo powtarzałaby to, co jest w migracjach. Poniżej opisujemy decyzje, różnice względem etapu 4 i sposób sprawdzenia.
