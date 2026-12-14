@@ -1,0 +1,18 @@
+GB-06 | Dowod: probny raport odczytuje tabele z bazy
+Polecenie: .\db\Uruchom-GadgetBox.ps1 -Action Report
+Galaz: feature/GB-06-technologia
+Komputer: PC | Windows PowerShell 5.1.26100.9818
+Data uruchomienia: 2026-12-08 17:46:36
+
+GB-06 | probny raport: sprzedaz netto i liczba zamowien wg dnia i kanalu
+   dzien    | kanal | liczba_zamowien | sztuki | sprzedaz_netto_pln 
+------------+-------+-----------------+--------+--------------------
+ 2026-10-15 | SHOP  |               1 |      3 |             300.00
+(1 wiersz)
+
+Srodowisko:
+     baza      |   uzytkownik    |   host    | port  |               wersja               | kodowanie |   czas_odczytu_warszawa    
+---------------+-----------------+-----------+-------+------------------------------------+-----------+----------------------------
+ gadgetbox_dev | gadgetbox_admin | 127.0.0.1 | 55432 | PostgreSQL 17.11 on x86_64-windows | UTF8      | 2026-12-08 17:46:36.008363
+(1 wiersz)
+
