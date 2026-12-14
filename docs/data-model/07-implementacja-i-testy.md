@@ -20,7 +20,7 @@ Wszystkie dane demo są syntetyczne: kody, kwoty, miasta i skróty klientów są
 | --- | --- |
 | [`db/migrations/008_reguly_i_kontrole_jakosci.sql`](../../db/migrations/008_reguly_i_kontrole_jakosci.sql) | funkcje wspólne dla transformacji, wyzwalacz reguły paczek i funkcja `core.quality_check()` z 14 kontrolami |
 | [`db/demo/001_dane_demo.sql`](../../db/demo/001_dane_demo.sql) | dane demo w staging, core i mart: SKL-000123, SKL-000124, MP-000777 i stany magazynów z 15.10.2026 |
-| [`db/checks/t_e7_01_raport_skl000123.sql`](../../db/checks/t_e7_01_raport_skl000123.sql) | wynik raportu za październik i listopad oraz to, co widzą odbiorcy raportu (23 sprawdzenia) |
+| [`db/checks/t_e7_01_raport_skl000123.sql`](../../db/checks/t_e7_01_raport_skl000123.sql) | wynik raportu za październik i listopad oraz to, co widzą odbiorcy raportu (26 sprawdzeń) |
 | [`db/checks/t_e7_02_kontrole_jakosci.sql`](../../db/checks/t_e7_02_kontrole_jakosci.sql) | każda kontrola jakości wykrywa swój błąd (17 sprawdzeń) |
 | [`db/checks/t_e7_03_granice_i_podzialy.sql`](../../db/checks/t_e7_03_granice_i_podzialy.sql) | przypadki z listy zespołu: granice wersji, atrybucja, dwie paczki, podział co do grosza (29 sprawdzeń) |
 | [`db/checks/t_e7_04_powtorny_import.sql`](../../db/checks/t_e7_04_powtorny_import.sql) | ponowne wczytanie tej samej dostawy niczego nie dubluje (4 sprawdzenia) |
@@ -120,6 +120,7 @@ W listopadzie raport pokazuje 100 zł sprzedaży z marketplace, marżę 48 zł l
 | powtórny import | `t_e7_04` | po drugim wczytaniu liczba wierszy we wszystkich tabelach i wszystkie sumy bez zmian |
 | prowizja co do grosza | `t_e7_03`, `t_e7_01` | 500 losowych podziałów sumuje się dokładnie; MP-000777 ma 8 + 2 = 10 zł |
 | uzgodnienie dla finansów (TC-FR-30-01) | `t_e7_01` | różnica +100 zł w uzgodnieniu, a sprzedaż w raporcie zostaje 100 zł |
+| lejek karty produktu (FR-18) | `t_e7_01` | dwie sztuki słuchawek w jednej pozycji to jeden zakup; głośnik kupiony bez wyświetlenia karty ma „brak podstawy” zamiast procentu |
 | role | `t_e7_01`, `t_gb13` | category manager Audio widzi 260 zł bez kabla z Akcesoriów; marketing widzi sprzedaż, ale nie prowizję |
 
 Test powtórnego importu znalazł błąd w pierwszej wersji wyzwalacza paczek. Wyzwalacz działa przed sprawdzeniem duplikatu, więc ponowne wstawienie tej samej paczki liczył jako drugą. Teraz pomija wiersz o tym samym kluczu.
@@ -135,9 +136,9 @@ W katalogu `db`:
 
 `Start` uruchamia serwer, jeśli nie działa, tworzy bazę, wykonuje migracje 001–008, wczytuje dane demo i uruchamia wszystkie testy `t_*.sql`. Przełącznik `-Verbose` pokazuje pełny wynik testów, a przy błędzie skrypt wypisuje go zawsze.
 
-Baza `gadgetbox_dev` założona przed etapem 7 ma jeszcze model startowy. `Start` to wykrywa i zatrzymuje się z poleceniem, żeby użyć `Reset`. `Reset` usuwa wskazaną bazę i tworzy ją od nowa z danymi demo. Bazę testową usuwamy tak samo albo poleceniem `DROP DATABASE`.
+Baza `gadgetbox_dev` założona przed etapem 7 ma jeszcze model startowy, a założona przed 14.12.2026 starszą wersję lejka produktu. `Start` wykrywa oba przypadki i zatrzymuje się z poleceniem, żeby użyć `Reset`. `Reset` usuwa wskazaną bazę i tworzy ją od nowa z danymi demo. Bazę testową usuwamy tak samo albo poleceniem `DROP DATABASE`.
 
-Wynik z 12.12.2026 na PostgreSQL 17.11: `Start` i drugi `Start` na tej samej bazie bez błędów, potem `Reset` od zera, za każdym razem `Testy OK (7)`. Na bazie `gadgetbox_dev` skrypt zatrzymał się przed migracjami z komunikatem o `Reset`.
+Wynik z 12.12.2026 na PostgreSQL 17.11: `Start` i drugi `Start` na tej samej bazie bez błędów, potem `Reset` od zera, za każdym razem `Testy OK (7)`. Na bazie `gadgetbox_dev` skrypt zatrzymał się przed migracjami z komunikatem o `Reset`. Po poprawce lejka z 14.12.2026 powtórzyliśmy to samo na bazie tymczasowej, także z wynikiem `Testy OK (7)`. Na bazie ze starszą wersją lejka `Start` zatrzymał się z poleceniem `Reset`.
 
 ## Pytania do recenzji
 

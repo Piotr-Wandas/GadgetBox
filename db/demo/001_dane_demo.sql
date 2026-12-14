@@ -395,8 +395,10 @@ VALUES (7001, 20261014, 801, 'desktop', 'search', 'cpc', true, true, true, true,
        (7002, 20261020, -1, 'mobile', '(brak)', '(brak)', false, false, false, false, false, 1)
 ON CONFLICT DO NOTHING;
 
-INSERT INTO mart.fact_product_funnel_daily (date_key, product_key, product_views, add_to_cart, units_ordered)
-VALUES (20261014, 1101, 1, 1, 2)
+-- Kupione pozycje, a nie sztuki: 2 szt. SKU A to jedna pozycja (FR-18). SKU B kupiono bez wyświetlenia karty.
+INSERT INTO mart.fact_product_funnel_daily (date_key, product_key, product_views, add_to_cart, purchased_lines)
+VALUES (20261014, 1101, 1, 1, 1),
+       (20261014, 1201, 0, 0, 1)
 ON CONFLICT DO NOTHING;
 
 INSERT INTO mart.fact_cart (cart_id, created_date_key, item_count, is_converted, is_abandoned)

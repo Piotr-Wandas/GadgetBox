@@ -15,7 +15,7 @@ Wymagany PostgreSQL 17 (sprawdzono na 17.11) i Windows PowerShell 5.1 lub nowszy
 .\Uruchom-GadgetBox.ps1 -Action Stop     # zatrzymanie instancji projektu
 ```
 
-Parametr `-Database` wskazuje inną bazę na tej samej instancji, na przykład `-Database gadgetbox_test`. Baza utworzona na modelu startowym z GB-06 nie przejdzie na nowy model sama: `Start` to wykrywa i prosi o `Reset`.
+Parametr `-Database` wskazuje inną bazę na tej samej instancji, na przykład `-Database gadgetbox_test`. Baza utworzona na modelu startowym z GB-06 albo przed poprawką lejka produktu z 14.12.2026 nie przejdzie na nowy model sama: `Start` to wykrywa i prosi o `Reset`.
 
 Jeśli folder `bin` PostgreSQL jest w innym miejscu, podaj go w `-PostgresBin`. Katalog danych i `pgpass.conf` są w `%LOCALAPPDATA%\GadgetBox\PostgreSQL17`, poza repozytorium. Kolejne uruchomienie `Start` zachowuje dane, a dane demo wczytuje bez dublowania.
 

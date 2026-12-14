@@ -244,7 +244,7 @@ CREATE TABLE IF NOT EXISTS mart.fact_product_funnel_daily (
     product_key     bigint   NOT NULL REFERENCES mart.dim_product(product_key),
     product_views   integer  NOT NULL CHECK (product_views >= 0),
     add_to_cart     integer  NOT NULL CHECK (add_to_cart >= 0),
-    units_ordered   integer  NOT NULL CHECK (units_ordered >= 0),
+    purchased_lines integer  NOT NULL CHECK (purchased_lines >= 0),
     PRIMARY KEY (date_key, product_key)
 );
 
@@ -402,6 +402,7 @@ COMMENT ON TABLE mart.fact_shipment IS 'Jeden wiersz to paczka; brak wysyłki lu
 COMMENT ON TABLE mart.fact_sales_plan IS 'Jeden wiersz to plan: miesiąc × kanał × wersja; kanał 0 = cała firma (FR-07, L-09)';
 COMMENT ON TABLE mart.fact_web_session IS 'Jeden wiersz to sesja na stronie z flagami etapów lejka (FR-11)';
 COMMENT ON TABLE mart.fact_product_funnel_daily IS 'Jeden wiersz to dzień × SKU ze zdarzeń ze zgodą (FR-18, L-07)';
+COMMENT ON COLUMN mart.fact_product_funnel_daily.purchased_lines IS 'Liczba pozycji zamówień z tym SKU złożonych w sesjach ze zgodą; pozycja z trzema sztukami liczy się raz (FR-18)';
 COMMENT ON TABLE mart.fact_cart IS 'Jeden wiersz to koszyk; porzucony = bez zamówienia w 24 h i co najmniej 1 produkt (R-09)';
 COMMENT ON TABLE mart.fact_campaign_cost IS 'Jeden wiersz to koszt kampanii za dzień (FR-16)';
 COMMENT ON TABLE mart.fact_rma_line IS 'Jeden wiersz to pozycja sprawy RMA z oknami od pierwszej płatności (FR-26, FR-27)';

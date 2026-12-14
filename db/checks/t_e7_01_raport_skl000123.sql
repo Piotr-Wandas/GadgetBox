@@ -93,6 +93,27 @@ SELECT pg_temp.expect(NOT is_paid AND is_cancelled_before_payment AND sale_date_
                       'SKL-000124: nieopłacone, bez dnia sprzedaży, nieprzypisane (sesja bez zgody)')
 FROM mart.fact_order WHERE order_number = 'SKL-000124';
 
+\echo '--- Lejek karty produktu (FR-18): kupione pozycje, a nie sztuki'
+SELECT pg_temp.expect(count(*) = 2 AND bool_and(c.lines IS NOT DISTINCT FROM m.lines),
+                      'kupione pozycje w mart zgadzają się z zamówieniami ze zgodą w core, dzień po dniu i dla każdego SKU')
+FROM (SELECT core.date_key(core.warsaw_date(o.ordered_at)) AS date_key, l.sku_id, count(*) AS lines
+      FROM core.sales_order AS o
+      JOIN core.web_session AS w ON w.session_id = o.session_id AND w.has_consent
+      JOIN core.sales_order_line AS l USING (order_id)
+      GROUP BY 1, 2) AS c
+FULL JOIN (SELECT f.date_key, p.sku_id, sum(f.purchased_lines) AS lines
+           FROM mart.fact_product_funnel_daily AS f JOIN mart.dim_product AS p USING (product_key)
+           WHERE f.purchased_lines > 0
+           GROUP BY 1, 2) AS m USING (date_key, sku_id);
+SELECT pg_temp.expect(f.purchased_lines = 1 AND s.quantity = 2 AND 100.0 * f.purchased_lines / nullif(f.product_views, 0) = 100,
+                      'SKU A: 2 sztuki w jednej pozycji to 1 zakup na 1 wyświetlenie (100%, a nie 200%)')
+FROM mart.fact_product_funnel_daily AS f
+JOIN mart.fact_sales_line AS s ON s.order_line_id = 90011 AND s.product_key = f.product_key
+WHERE f.date_key = 20261014;
+SELECT pg_temp.expect(purchased_lines = 1 AND 100.0 * purchased_lines / nullif(product_views, 0) IS NULL,
+                      'SKU B: zakup bez wyświetlenia karty daje „brak podstawy”, a nie zero')
+FROM mart.fact_product_funnel_daily WHERE date_key = 20261014 AND product_key = 1201;
+
 \echo '--- Listopad: marketplace, prowizja (FR-29), niepełny koszt (FR-04), segment B2B, uzgodnienie (FR-30)'
 SELECT pg_temp.expect(sum(line_net_pln) = 100.00 AND sum(commission_pln) = 10.00
                       AND array_agg(commission_pln ORDER BY order_line_id) = ARRAY[8.00, 2.00]::numeric[],

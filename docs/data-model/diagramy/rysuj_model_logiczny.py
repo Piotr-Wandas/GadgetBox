@@ -249,7 +249,7 @@ TABELE: dict[str, tuple[str, list[str]]] = {
         "reached_add_to_cart flaga", "reached_checkout flaga", "placed_order flaga", "event_count liczba"]),
     "mart.fact_product_funnel_daily": ("FAKT", [
         "date_key klucz PK FK mart.dim_date", "product_key klucz PK FK mart.dim_product",
-        "product_views liczba", "add_to_cart liczba", "units_ordered liczba"]),
+        "product_views liczba", "add_to_cart liczba", "purchased_lines liczba"]),
     "mart.fact_cart": ("FAKT", [
         "cart_id id PK", "created_date_key klucz FK mart.dim_date", "item_count liczba",
         "is_converted flaga", "is_abandoned flaga"]),

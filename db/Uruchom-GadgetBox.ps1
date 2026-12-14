@@ -103,11 +103,12 @@ try {
             & $createdb @connection --maintenance-db=postgres $database
             if ($LASTEXITCODE -ne 0) { throw 'Nie udało się utworzyć bazy projektu.' }
         }
-        # Baza z modelu startowego ma inne tabele o tych samych nazwach, a migracje IF NOT EXISTS by ich nie poprawiły.
-        $oldModel = & $psql @connection -X -qAt -v ON_ERROR_STOP=1 -d $database -c "SELECT 1 FROM pg_tables WHERE schemaname = 'core' AND tablename = 'product_variant'"
+        # Baza z modelu startowego albo sprzed poprawki lejka produktu (units_ordered) ma inne tabele o tych samych
+        # nazwach, a migracje IF NOT EXISTS by ich nie poprawiły.
+        $oldModel = & $psql @connection -X -qAt -v ON_ERROR_STOP=1 -d $database -c "SELECT 1 WHERE EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'core' AND tablename = 'product_variant') OR EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'mart' AND column_name = 'units_ordered')"
         if ($LASTEXITCODE -ne 0) { throw 'Nie udało się sprawdzić wersji modelu w bazie.' }
         if ($oldModel -eq '1') {
-            throw "Baza $database ma jeszcze model startowy. Uruchom skrypt z -Action Reset: usunie bazę $database i utworzy ją od nowa z danymi demo."
+            throw "Baza $database ma starszą wersję modelu. Uruchom skrypt z -Action Reset: usunie bazę $database i utworzy ją od nowa z danymi demo."
         }
         foreach ($file in Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'migrations') -Filter '*.sql' | Sort-Object Name) {
             & $psql @connection -X -q -v ON_ERROR_STOP=1 -d $database -f $file.FullName

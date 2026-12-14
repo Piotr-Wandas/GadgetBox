@@ -81,6 +81,8 @@ Zmiany wprowadziliśmy bezpośrednio w migracjach, bo nie były jeszcze wdrożon
 | marketing bez dostępu do prowizji zamówienia | NFR-04, tak samo jak `commission_pln` |
 | 4 nowe sprawdzenia w teście schematu | koszt pełny bez kwoty, nieopłacone zamówienie z datą sprzedaży, znak różnicy w FR-30, prowizja niewidoczna dla marketingu |
 
+14.12.2026 poprawiliśmy jeszcze lejek karty produktu. W `mart.fact_product_funnel_daily` kolumnę `units_ordered` (sztuki) zastąpiła `purchased_lines` (pozycje zamówień), bo według FR-18 pozycja z trzema sztukami liczy się raz. Baza założona przed tą zmianą wymaga `Reset`.
+
 ## Jak sprawdzić
 
 Test uruchamiamy na lokalnej instancji z GB-06, na osobnej bazie testowej. Baza `gadgetbox_dev` zostaje bez zmian. Polecenia wykonujemy w PowerShell z katalogu repozytorium:

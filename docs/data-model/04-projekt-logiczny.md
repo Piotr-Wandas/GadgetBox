@@ -229,7 +229,7 @@ Przykład z testu TC-FR-30-01: w kopii źródła zamówienie na 120 zł występu
 ![Mart: ruch na stronie i marketing](diagramy/M4-mart-ruch.png)
 
 - `fact_web_session` ma flagi kolejnych etapów lejka w obrębie jednej sesji (FR-11). Sesje bez zgody też są w fakcie, z `has_consent = false`, ale lejek, konwersja i atrybucja je pomijają (NFR-05). Ruch łączny raport pokaże dopiero wtedy, gdy zespół potwierdzi, że takie sesje to dozwolone źródło. Do tego czasu ma status „niedostępny”.
-- `fact_product_funnel_daily` to agregat dzień × SKU, liczony tylko ze zdarzeń ze zgodą (FR-18). Raport nie musi wtedy czytać miliona zdarzeń (NFR-01).
+- `fact_product_funnel_daily` to agregat dzień × SKU, liczony tylko ze zdarzeń ze zgodą (FR-18). Raport nie musi wtedy czytać miliona zdarzeń (NFR-01). `purchased_lines` to liczba pozycji zamówień, a nie sztuk, więc pozycja z trzema sztukami liczy się raz. Zakup przypisujemy do dnia złożenia zamówienia. Dla kategorii raport dzieli sumę zakupów przez sumę wyświetleń, a przy zerowej liczbie wyświetleń pokazuje „brak podstawy”.
 - W `fact_cart` porzucony koszyk to koszyk z co najmniej jednym produktem, z którego w ciągu 24 h nie powstało zamówienie (R-09).
 - CAC i ROAS raport liczy z `fact_campaign_cost` i `fact_sales_line`, łącząc je przez wymiary daty i kampanii (FR-17).
 
