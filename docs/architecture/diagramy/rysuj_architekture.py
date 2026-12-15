@@ -285,11 +285,11 @@ C4_KONTEKST = {
 
 # ---------------------------------------------------------------- C4 kontenery
 GEN_X, GEN_W = 40, 240
-SRCF_X, SRCF_W, SRCF_H, SRCF_Y0, SRCF_DY = 370, 290, 86, 130, 108
-ETL_X, ETL_W = 750, 230
-PG_X, PG_W = 1170, 400
-Z_X, Z_W, Z_H = 1200, 340, 150
-BI_X, BI_W = 1720, 250
+SRCF_X, SRCF_W, SRCF_H, SRCF_Y0, SRCF_DY = 600, 290, 86, 130, 108
+ETL_X, ETL_W = 980, 230
+PG_X, PG_W = 1400, 400
+Z_X, Z_W, Z_H = 1430, 340, 150
+BI_X, BI_W = 1950, 250
 
 pliki = [
     ("p_rel", "Relacyjne źródło", "[baza · sklep + marketplace]", ["klienci, oferty, ceny, promocje, zamówienia, pozycje, płatności, statusy"], "SQL"),
@@ -313,16 +313,34 @@ for i, (nid, _t, _g, _l, fmt) in enumerate(pliki):
     y = SRCF_Y0 + i * SRCF_DY + SRCF_H / 2
     ce.append({"z": nid, "do": "etl", "koniec": ("l", (y - etl_top) / (etl_bot - etl_top)), "etykieta": fmt, "szer": 80})
 
+# Każda strzałka generatora ma podpis: jakie dane trafiają do danego źródła (tabela w c4-container.md).
+# (cel, podpis, wyjście z generatora, wejście do źródła, pionowy tor albo None dla linii prostej, podpis nad/pod)
 gens = [
-    ("g10", "Generator GB-10", ["katalog, klienci, zamówienia, płatności, statusy"], 150, ["p_rel", "p_erp"]),
-    ("g11", "Generator GB-11", ["zdarzenia WWW, magazyn, koszty, paczki, koszty kampanii"], 395, ["p_erp", "p_www", "p_prz", "p_rek"]),
-    ("g12", "Generator GB-12", ["sprawy RMA, plan sprzedaży"], 670, ["p_rma"]),
+    ("g10", "Generator GB-10", ["katalog, klienci, zamówienia, płatności, statusy"], 150, [
+        ("p_rel", "klienci, oferty, ceny, promocje, zamówienia, pozycje, płatności, statusy", 0.23, 0.5, None, "nad"),
+        ("p_erp", "katalog: kategorie, marki, produkty, SKU, zestawy, EAN", 0.75, 0.3, 300, "nad"),
+    ]),
+    ("g11", "Generator GB-11", ["zdarzenia WWW, magazyn, koszty, paczki, koszty kampanii"], 395, [
+        ("p_erp", "stany dzienne, przyjęcia z kosztem, paczki z pozycjami", 0.2, 0.75, 320, "pod"),
+        ("p_www", "sesje, zdarzenia, koszyki, kampanie", 0.4, 0.5, 340, "nad"),
+        ("p_prz", "statusy, terminy i koszty paczek", 0.6, 0.5, 330, "nad"),
+        ("p_rek", "dzienny koszt kampanii", 0.8, 0.5, 310, "nad"),
+    ]),
+    ("g12", "Generator GB-12", ["sprawy RMA, plan sprzedaży"], 670, [
+        ("p_rma", "sprawy RMA, pozycje spraw, statusy, plan sprzedaży", 0.43, 0.5, None, "nad"),
+    ]),
 ]
 for nid, tyt, linie, y, cele in gens:
     cn[nid] = node(GEN_X, y, GEN_W, 100, tyt, "gen", "[skrypt zespołu · ziarno losowania]", linie)
-    for k, cel in enumerate(cele):
-        frac = (k + 1) / (len(cele) + 1)
-        ce.append({"z": nid, "do": cel, "start": ("r", frac), "kolor": (172, 107, 8)})
+    for cel, podpis, z_frac, do_frac, tor, gdzie in cele:
+        e = {"z": nid, "do": cel, "start": ("r", z_frac), "koniec": ("l", do_frac), "kolor": (172, 107, 8),
+             "etykieta": podpis, "szer": 220, "gdzie": gdzie}
+        if tor is not None:
+            y_z = y + 100 * z_frac
+            y_do = cn[cel]["y"] + SRCF_H * do_frac
+            e["przez"] = [(tor, y_z), (tor, y_do)]
+            e["odcinek"] = 2
+        ce.append(e)
 
 st_y, co_y, ma_y = 160, 405, 650
 cn["stg"] = node(Z_X, st_y, Z_W, Z_H, "staging", "strefa", "[schemat PostgreSQL]",
@@ -356,7 +374,7 @@ C4_KONTENERY = {
     "plik": "c4-kontenery.png",
     "tytul": "C4 · poziom 2: kontenery",
     "podtytul": "Generatory tworzą źródła, import ładuje je do staging, transformacje budują core i mart, raport czyta tylko mart.",
-    "rozmiar": (2010, 920),
+    "rozmiar": (2240, 920),
     "ramki": [{"x": PG_X, "y": 110, "w": PG_W, "h": 720, "tytul": "PostgreSQL 17 · gadgetbox_dev · 127.0.0.1:55432"}],
     "wezly": cn,
     "krawedzie": ce,
@@ -374,7 +392,7 @@ kroki = [
      "kopia 1:1 z typami; 2 pozycje przyjęte, 0 odrzuconych; load_count: odczytane = przyjęte + odrzucone"),
     ("c", "3. core", "strefa", ["sales_order, sales_payment, sales_order_line", "klucz (kanał, numer), SKU przez alias, koszt SCD2"],
      "paid_at = 15.10 00:20 (najwcześniejsza płatność); rabat 10 + 10 zł; line_net_pln 90 + 90 zł; koszt 60 + 60 zł"),
-    ("m", "4. mart", "strefa", ["fact_sales_line (dziś widok v_sales_line)", "ziarno: pozycja zamówienia"],
+    ("m", "4. mart", "strefa", ["fact_sales_line", "ziarno: pozycja zamówienia"],
      "sale_date_key = 20261015, a nie 14.10; 2 wiersze, paczki nie mnożą wierszy"),
     ("bi", "5. Raport BI", "proces", ["Sprzedaż netto = SUM(line_net_pln)"],
      "180,00 zł; 1 zamówienie; AOV 180,00 zł; marża 60,00 zł (33,33%)"),
