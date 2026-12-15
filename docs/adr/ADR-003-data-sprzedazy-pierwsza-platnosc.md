@@ -5,7 +5,7 @@
 | Karta | GB-08 |
 | Status | Przyjęta |
 | Data | 8.12.2026 |
-| Autor / recenzent | C / B |
+| Autor / recenzent | C / E |
 | Aktualizacja | 8.12.2026, etap 3 projektu bazy: podstawa w katalogu FR, płatność jako osobna encja, reguła anulowania z katalogu |
 | Podstawa | FR-01 i FR-02 (katalog GB-03 z 8.12), FR-ZAR-02 (INT-01), decyzja zarządu z 2.12.2026 (komentarz w karcie INT-01), FR-OBS-04 (INT-05) |
 

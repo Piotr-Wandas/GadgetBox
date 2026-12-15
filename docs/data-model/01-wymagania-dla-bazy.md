@@ -4,7 +4,7 @@
 | --- | --- |
 | Karta | GB-09 ERD, ziarna i kontrakty danych (etap 1 z 7) |
 | Autorzy | C (Michał Piszczek), D (Dariusz Rolka) |
-| Recenzent | B (Michał Gorgoń) |
+| Recenzent | E (Piotr Wandas) |
 | Data | 8.12.2026 |
 | Status | zaakceptowany 8.12.2026; zmiany z 12.12.2026 po odpowiedziach zespołu czekają na recenzję B |
 | Confluence | [Etap 1: Wymagania dla bazy danych](https://gadget-box.atlassian.net/wiki/spaces/~7120203c1da530eb5e4b6aba8cb7cb4f7376c2/pages/22773761) |

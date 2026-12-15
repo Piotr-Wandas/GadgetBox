@@ -4,7 +4,7 @@
 | --- | --- |
 | Karta | GB-08 Architektura i lineage (etap 3 z 7 projektu bazy) |
 | Autor | C (Michał Piszczek) |
-| Recenzent | B (Michał Gorgoń) |
+| Recenzent | E (Piotr Wandas) |
 | Data | 8.12.2026 |
 | Status | zaakceptowany 8.12.2026; zmiany z 12.12.2026 po odpowiedziach zespołu czekają na recenzję B |
 | Confluence | [Etap 3: Weryfikacja architektury](https://gadget-box.atlassian.net/wiki/spaces/~7120203c1da530eb5e4b6aba8cb7cb4f7376c2/pages/22839343) |

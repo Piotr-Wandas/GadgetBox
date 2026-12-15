@@ -5,7 +5,7 @@
 | Karta | GB-08 (decyzja), GB-09 (model), GB-26 (wdrożenie) |
 | Status | Przyjęta |
 | Data | 8.12.2026 |
-| Autor / recenzent | C / B |
+| Autor / recenzent | C / E |
 | Aktualizacja | 8.12.2026, etap 3 projektu bazy: dodana cena SKU, segment B2C/B2B, zasada braku kosztu z FR-04; 12.12.2026: koszt niepełny po odpowiedziach zespołu |
 | Podstawa | NFR-08 (historia kosztów niezmienna), Zasady KPI pkt 4 i 6, GB-26 |
 

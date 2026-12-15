@@ -4,7 +4,7 @@
 | --- | --- |
 | Karta | GB-09 ERD, ziarna i kontrakty danych (etap 6 z 7), razem z wdrożeniem stref i ról z GB-13 |
 | Autorzy | C (Michał Piszczek), D (Dariusz Rolka) |
-| Recenzent | B (Michał Gorgoń) |
+| Recenzent | E (Piotr Wandas) |
 | Data | 9.12.2026 |
 | Status | zaakceptowany 9.12.2026; zmiany z 12.12.2026 po odpowiedziach zespołu czekają na recenzję B |
 | Confluence | [Etap 6: Projekt fizyczny](https://gadget-box.atlassian.net/wiki/spaces/~7120203c1da530eb5e4b6aba8cb7cb4f7376c2/pages/27656207) |

@@ -15,7 +15,7 @@ Rabat koszykowy: 20,00 zł. Zamówienie wysłano w dwóch paczkach.
 
 ![Lineage pozycji zamówienia](diagramy/lineage-pozycja-zamowienia.png)
 
-Rysunek generuje skrypt [diagramy/rysuj_architekture.py](diagramy/rysuj_architekture.py). Nazwy encji pochodzą z [modelu koncepcyjnego](../data-model/02-model-koncepcyjny.md), a nazwy tabel są robocze do etapu 4.
+Rysunek generuje skrypt [diagramy/rysuj_architekture.py](diagramy/rysuj_architekture.py). Nazwy encji pochodzą z [modelu koncepcyjnego](../data-model/02-model-koncepcyjny.md), a nazwy tabel są takie jak w migracjach z etapu 7 (`db/migrations`).
 
 ## Krok po kroku
 
@@ -26,7 +26,7 @@ Rysunek generuje skrypt [diagramy/rysuj_architekture.py](diagramy/rysuj_architek
 | 3a. Core: zamówienie | `core.sales_order` | (`channel_id`, `order_number`) → `order_id` | kanał w kluczu, więc ten sam numer w sklepie i na marketplace się nie zderza; `ordered_at` = złożenie, `paid_at` = **najwcześniejsza** potwierdzona płatność z encji Płatność (`core.sales_payment`, ADR-003, K-05); klient jako klucz pseudonimizowany (ADR-006); zamówienie bez pozycji albo z nieznanym statusem trafia do `reject_log` jako błąd biznesowy | `SHOP`, `SKL-000123`, `paid_at` = 15.10 00:20 |
 | 3b. Core: pozycja | `core.sales_order_line` | `order_line_id`; unikalne (`order_id`, `line_no`) | alias SKU → wspólny SKU (GB-17), a nieznany alias daje SKU „nieznany” i rozbieżność w `reject_log`, nie odrzucenie; rabat koszykowy dzielony proporcjonalnie do wartości netto pozycji po rabatach produktowych, grosze metodą największych reszt, przy remisie według rosnącego `line_no` (FR-01, NFR-09); `line_net_pln` = wartość − rabat produktowy − przydział rabatu koszykowego; bez VAT i dostawy | rabat 10,00 + 10,00 zł; `line_net_pln` = 90,00 i 90,00 zł |
 | 3c. Core: koszt | `core.sku_cost_version`, SCD2 (GB-09, GB-26) | (`sku_id`, `valid_from`) | koszt z wersji obowiązującej w dniu złożenia zamówienia (ADR-004), kopiowany na pozycję jako `unit_cost_pln`; zestaw = suma kosztów składników; brak wersji = pusty koszt z oznaczeniem, nie 0 zł | COGS 2 × 30 = 60 zł i 1 × 60 = 60 zł |
-| 4. Mart | `mart.fact_sales_line` (dziś `mart.v_sales_line`) | `order_line_id` + klucze wymiarów | tylko zamówienia typu „sprzedaż” z potwierdzoną płatnością; anulowanie przed płatnością wyklucza zamówienie, anulowanie po płatności nie (zwrot to osobna korekta, FR-02, FR-08); `sale_date_key` = data `paid_at` w strefie Europe/Warsaw; paczki łączą się przez encję „pozycja w paczce” w osobnym fakcie, więc nie mnożą wierszy sprzedaży | 2 wiersze, `sale_date_key` = **20261015** (nie 14.10) |
+| 4. Mart | `mart.fact_sales_line` | `order_line_id` + klucze wymiarów | tylko zamówienia typu „sprzedaż” z potwierdzoną płatnością; anulowanie przed płatnością wyklucza zamówienie, anulowanie po płatności nie (zwrot to osobna korekta, FR-02, FR-08); `sale_date_key` = data `paid_at` w strefie Europe/Warsaw; paczki łączą się przez encję „pozycja w paczce” w osobnym fakcie, więc nie mnożą wierszy sprzedaży | 2 wiersze, `sale_date_key` = **20261015** (nie 14.10) |
 | 5. Raport | miara „Sprzedaż netto” | — | `SUM(line_net_pln)`; liczba zamówień = `COUNT(DISTINCT order_id)`; marża = sprzedaż − COGS, marża % z sum | 180,00 zł, 1 zamówienie, AOV 180,00 zł, marża 60,00 zł (33,33%) |
 
 ## Kontrole po drodze
@@ -39,10 +39,14 @@ Rysunek generuje skrypt [diagramy/rysuj_architekture.py](diagramy/rysuj_architek
 
 ## Co już działa, a co powstanie później
 
+Stan po etapie 7 (GB-13), czyli po scaleniu pull requestu 2 z 14.12.2026. Poprzednia wersja tej tabeli opisywała model startowy z GB-06, w którym mart był jeszcze widokiem `mart.v_sales_line`, a data sprzedaży liczyła się od złożenia zamówienia.
+
 | Element | Stan |
 | --- | --- |
-| `core.sales_order` z `ordered_at` i `paid_at`, `core.sales_order_line` z `line_net_pln`, widok `mart.v_sales_line` | działa w modelu startowym (GB-06); `sale_date` liczony jeszcze od złożenia zamówienia |
-| `sale_date` z pierwszej płatności (ADR-003) i test brzegowy | etap 7 (GB-13), po zatwierdzeniu projektu |
-| Tabele staging sklepu, `load_run`, `reject_log` | GB-13 i GB-14 |
-| Rabaty na pozycji, koszt SCD2, zestawy, aliasy SKU, paczki | GB-09 (projekt), GB-17–GB-20 (wdrożenie) |
-| `mart.fact_sales_line` jako tabela z kluczami wymiarów | GB-20 |
+| Tabele z kroków 2–4: staging sklepu, `load_run`, `load_count`, `reject_log`, `core.sales_order`, `core.sales_payment`, `core.sales_order_line`, `core.sku_cost_version`, `mart.fact_sales_line` z kluczami wymiarów | działa, migracje 002–006 (GB-13) |
+| Reguły z kroków 3–4: podział rabatu koszykowego metodą największych reszt (`core.allocate_amount`), koszt z wersji ważnej w dniu złożenia zamówienia (`core.sku_cost_on`), data w strefie Europe/Warsaw (`core.warsaw_date`), kontrole jakości | działa, migracja 008; testy `t_e7_02`, `t_e7_03`, `t_e7_05` |
+| Przykład SKL-000123: 180,00 zł zaksięgowane 15.10, 1 zamówienie mimo dwóch paczek, marża 60,00 zł, zwrot jako osobna korekta | działa na danych demo, test `t_e7_01` |
+| Ponowne wczytanie tej samej dostawy bez duplikatów | działa na danych demo, test `t_e7_04` |
+| Import plików źródłowych do staging (krok 1 → 2) | GB-14, GB-16, GB-18. Do tego czasu dane demo (`db/demo/001_dane_demo.sql`) zapisują rejestr dostawy w staging, a rekordy od razu w core i mart |
+| Transformacje staging → core → mart (kroki 2 → 4): mapowanie aliasów SKU, wyliczenie rabatów i kosztu na pozycji, ładowanie faktów | GB-17–GB-20. Reguły, z których korzystają, już są w bazie (wiersz wyżej) |
+| Uzgodnienie mart ze źródłem (NFR-02) | tabela `mart.fact_source_reconciliation` jest, obliczanie jej w każdym przebiegu to GB-32 |
