@@ -3,7 +3,7 @@
 -- a do staging trafiają tylko wiersze bez błędów technicznych (ADR-005).
 -- Kolumny z danymi osobowymi mają komentarz DANE OSOBOWE i nie przechodzą do core (ADR-006).
 BEGIN;
-SET LOCAL client_min_messages TO WARNING;
+SET LOCAL client_min_messages TO warning;
 
 CREATE TABLE IF NOT EXISTS staging.shop_orders (
     load_file_id  bigint   NOT NULL REFERENCES staging.load_file(load_file_id),

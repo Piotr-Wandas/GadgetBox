@@ -2,7 +2,7 @@
 -- RLS kategorii dla category managera (R-13) i odczyt bez kosztu zakupu i marży dla marketingu (NFR-04).
 -- Migracja jest idempotentna i nadaje uprawnienia także tabelom dodanym przez wcześniejsze migracje.
 BEGIN;
-SET LOCAL client_min_messages TO WARNING;
+SET LOCAL client_min_messages TO warning;
 
 DO $$
 BEGIN
@@ -69,7 +69,7 @@ DROP POLICY IF EXISTS odczyt_wlasnych ON mart.security_user_category;
 CREATE POLICY odczyt_wlasnych ON mart.security_user_category FOR SELECT
     USING (report_user = current_user OR NOT pg_has_role(current_user, 'gb_category_manager', 'MEMBER'));
 DROP POLICY IF EXISTS transformacja ON mart.security_user_category;
-CREATE POLICY transformacja ON mart.security_user_category FOR ALL TO gb_transform USING (true) WITH CHECK (true);
+CREATE POLICY transformacja ON mart.security_user_category FOR ALL TO gb_transform USING (TRUE) WITH CHECK (TRUE);
 
 ALTER TABLE mart.dim_product ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS kategorie_uzytkownika ON mart.dim_product;
@@ -78,7 +78,7 @@ CREATE POLICY kategorie_uzytkownika ON mart.dim_product FOR SELECT
            OR EXISTS (SELECT 1 FROM mart.security_user_category AS s
                       WHERE s.category_id = dim_product.category_id AND s.report_user = current_user));
 DROP POLICY IF EXISTS transformacja ON mart.dim_product;
-CREATE POLICY transformacja ON mart.dim_product FOR ALL TO gb_transform USING (true) WITH CHECK (true);
+CREATE POLICY transformacja ON mart.dim_product FOR ALL TO gb_transform USING (TRUE) WITH CHECK (TRUE);
 
 DO $$
 DECLARE

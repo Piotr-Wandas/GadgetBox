@@ -22,8 +22,8 @@ ORDER BY d.date_day, c.channel_code;
 
 SELECT d.date_day             AS dzien_korekty,
        count(*)               AS korekty,
-       sum(net_amount_pln)    AS korekta_sprzedazy_pln,
-       sum(cogs_reversal_pln) AS korekta_kosztu_pln
+       sum(k.net_amount_pln)    AS korekta_sprzedazy_pln,
+       sum(k.cogs_reversal_pln) AS korekta_kosztu_pln
 FROM mart.fact_sales_correction AS k
 JOIN mart.dim_date AS d ON d.date_key = k.approval_date_key
 GROUP BY d.date_day

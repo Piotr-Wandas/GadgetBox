@@ -16,8 +16,8 @@ WITH sales AS (
     WHERE (r.case_type = 'withdrawal' AND r.days_since_sale <= 45)
        OR (r.case_type = 'complaint' AND r.days_since_sale <= 90)
 )
-SELECT (SELECT sum(quantity) FROM sales) AS sold_units,
-       (SELECT sum(line_net_pln) FROM sales) AS sold_value_pln,
+SELECT (SELECT sum(sales.quantity) FROM sales) AS sold_units,
+       (SELECT sum(sales.line_net_pln) FROM sales) AS sold_value_pln,
        coalesce(sum(counted_quantity) FILTER (WHERE case_type = 'withdrawal'), 0) AS returned_units,
        coalesce(sum(original_net_value_pln * counted_quantity / quantity) FILTER (WHERE case_type = 'withdrawal'), 0)
            AS returned_value_pln,

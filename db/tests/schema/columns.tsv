@@ -1,0 +1,842 @@
+table	column	type	required
+staging.load_run	run_id	bigint	t
+staging.load_run	source_system	character varying(40)	t
+staging.load_run	started_at	timestamp with time zone	t
+staging.load_run	finished_at	timestamp with time zone	f
+staging.load_run	status	character varying(20)	t
+staging.delivery	delivery_id	bigint	t
+staging.delivery	run_id	bigint	t
+staging.delivery	generator	character varying(40)	t
+staging.delivery	generator_version	character varying(40)	t
+staging.delivery	seed	bigint	t
+staging.delivery	data_date	date	t
+staging.delivery	manifest_hash	character(64)	t
+staging.delivery	is_synthetic	boolean	t
+staging.delivery	loaded_at	timestamp with time zone	t
+staging.load_file	load_file_id	bigint	t
+staging.load_file	run_id	bigint	t
+staging.load_file	delivery_id	bigint	t
+staging.load_file	source_system	character varying(40)	t
+staging.load_file	file_name	character varying(200)	t
+staging.load_file	file_hash	character(64)	t
+staging.load_file	scope_code	character varying(40)	t
+staging.load_file	data_date	date	t
+staging.load_file	row_count	integer	t
+staging.load_count	run_id	bigint	t
+staging.load_count	step	character varying(20)	t
+staging.load_count	table_name	character varying(80)	t
+staging.load_count	rows_read	integer	t
+staging.load_count	rows_accepted	integer	t
+staging.load_count	rows_rejected	integer	t
+staging.reject_log	reject_id	bigint	t
+staging.reject_log	run_id	bigint	t
+staging.reject_log	load_file_id	bigint	f
+staging.reject_log	step	character varying(20)	t
+staging.reject_log	source_system	character varying(40)	t
+staging.reject_log	table_name	character varying(80)	t
+staging.reject_log	record_key	character varying(200)	t
+staging.reject_log	kind	character varying(20)	t
+staging.reject_log	reason_code	character varying(10)	t
+staging.reject_log	reason_text	character varying(500)	t
+staging.reject_log	logged_at	timestamp with time zone	t
+staging.control_case	load_file_id	bigint	t
+staging.control_case	row_no	integer	t
+staging.control_case	run_id	bigint	t
+staging.control_case	source_system	text	f
+staging.control_case	file_name	text	f
+staging.control_case	record_key	text	f
+staging.control_case	expected_code	text	f
+staging.shop_orders	load_file_id	bigint	t
+staging.shop_orders	row_no	integer	t
+staging.shop_orders	run_id	bigint	t
+staging.shop_orders	order_number	text	f
+staging.shop_orders	order_type	text	f
+staging.shop_orders	rma_case_number	text	f
+staging.shop_orders	customer_ref	text	f
+staging.shop_orders	guest_email	text	f
+staging.shop_orders	ordered_at	text	f
+staging.shop_orders	basket_discount_pln	text	f
+staging.shop_orders	shipping_fee_pln	text	f
+staging.shop_orders	order_net_pln	text	f
+staging.shop_orders	delivery_name	text	f
+staging.shop_orders	delivery_phone	text	f
+staging.shop_orders	delivery_street	text	f
+staging.shop_orders	delivery_city	text	f
+staging.shop_orders	delivery_postal_code	text	f
+staging.shop_orders	updated_at	text	f
+staging.shop_order_lines	load_file_id	bigint	t
+staging.shop_order_lines	row_no	integer	t
+staging.shop_order_lines	run_id	bigint	t
+staging.shop_order_lines	order_number	text	f
+staging.shop_order_lines	line_no	text	f
+staging.shop_order_lines	offer_code	text	f
+staging.shop_order_lines	quantity	text	f
+staging.shop_order_lines	unit_price_net_pln	text	f
+staging.shop_order_lines	product_discount_pln	text	f
+staging.shop_order_lines	promotion_code	text	f
+staging.shop_order_lines	original_order_number	text	f
+staging.shop_order_lines	original_line_no	text	f
+staging.shop_order_lines	updated_at	text	f
+staging.shop_payments	load_file_id	bigint	t
+staging.shop_payments	row_no	integer	t
+staging.shop_payments	run_id	bigint	t
+staging.shop_payments	payment_id	text	f
+staging.shop_payments	order_number	text	f
+staging.shop_payments	confirmed_at	text	f
+staging.shop_payments	amount_gross_pln	text	f
+staging.shop_order_status_history	load_file_id	bigint	t
+staging.shop_order_status_history	row_no	integer	t
+staging.shop_order_status_history	run_id	bigint	t
+staging.shop_order_status_history	order_number	text	f
+staging.shop_order_status_history	status_code	text	f
+staging.shop_order_status_history	changed_at	text	f
+staging.shop_customers	load_file_id	bigint	t
+staging.shop_customers	row_no	integer	t
+staging.shop_customers	run_id	bigint	t
+staging.shop_customers	customer_ref	text	f
+staging.shop_customers	email	text	f
+staging.shop_customers	first_name	text	f
+staging.shop_customers	last_name	text	f
+staging.shop_customers	phone	text	f
+staging.shop_customers	street	text	f
+staging.shop_customers	city	text	f
+staging.shop_customers	postal_code	text	f
+staging.shop_customers	segment	text	f
+staging.shop_customers	segment_since	text	f
+staging.shop_customers	updated_at	text	f
+staging.shop_offers	load_file_id	bigint	t
+staging.shop_offers	row_no	integer	t
+staging.shop_offers	run_id	bigint	t
+staging.shop_offers	offer_code	text	f
+staging.shop_offers	sku_code	text	f
+staging.shop_prices	load_file_id	bigint	t
+staging.shop_prices	row_no	integer	t
+staging.shop_prices	run_id	bigint	t
+staging.shop_prices	offer_code	text	f
+staging.shop_prices	valid_from	text	f
+staging.shop_prices	list_price_net_pln	text	f
+staging.shop_promotions	load_file_id	bigint	t
+staging.shop_promotions	row_no	integer	t
+staging.shop_promotions	run_id	bigint	t
+staging.shop_promotions	promotion_code	text	f
+staging.shop_promotions	promotion_name	text	f
+staging.shop_promotions	valid_from	text	f
+staging.shop_promotions	valid_to	text	f
+staging.marketplace_orders	load_file_id	bigint	t
+staging.marketplace_orders	row_no	integer	t
+staging.marketplace_orders	run_id	bigint	t
+staging.marketplace_orders	order_number	text	f
+staging.marketplace_orders	order_type	text	f
+staging.marketplace_orders	rma_case_number	text	f
+staging.marketplace_orders	customer_ref	text	f
+staging.marketplace_orders	ordered_at	text	f
+staging.marketplace_orders	basket_discount_pln	text	f
+staging.marketplace_orders	shipping_fee_pln	text	f
+staging.marketplace_orders	order_net_pln	text	f
+staging.marketplace_orders	order_commission_net_pln	text	f
+staging.marketplace_orders	delivery_name	text	f
+staging.marketplace_orders	delivery_phone	text	f
+staging.marketplace_orders	delivery_street	text	f
+staging.marketplace_orders	delivery_city	text	f
+staging.marketplace_orders	delivery_postal_code	text	f
+staging.marketplace_orders	updated_at	text	f
+staging.marketplace_order_lines	load_file_id	bigint	t
+staging.marketplace_order_lines	row_no	integer	t
+staging.marketplace_order_lines	run_id	bigint	t
+staging.marketplace_order_lines	order_number	text	f
+staging.marketplace_order_lines	line_no	text	f
+staging.marketplace_order_lines	offer_code	text	f
+staging.marketplace_order_lines	quantity	text	f
+staging.marketplace_order_lines	unit_price_net_pln	text	f
+staging.marketplace_order_lines	product_discount_pln	text	f
+staging.marketplace_order_lines	promotion_code	text	f
+staging.marketplace_order_lines	original_order_number	text	f
+staging.marketplace_order_lines	original_line_no	text	f
+staging.marketplace_order_lines	commission_net_pln	text	f
+staging.marketplace_order_lines	updated_at	text	f
+staging.marketplace_payments	load_file_id	bigint	t
+staging.marketplace_payments	row_no	integer	t
+staging.marketplace_payments	run_id	bigint	t
+staging.marketplace_payments	payment_id	text	f
+staging.marketplace_payments	order_number	text	f
+staging.marketplace_payments	confirmed_at	text	f
+staging.marketplace_payments	amount_gross_pln	text	f
+staging.marketplace_order_status_history	load_file_id	bigint	t
+staging.marketplace_order_status_history	row_no	integer	t
+staging.marketplace_order_status_history	run_id	bigint	t
+staging.marketplace_order_status_history	order_number	text	f
+staging.marketplace_order_status_history	status_code	text	f
+staging.marketplace_order_status_history	changed_at	text	f
+staging.marketplace_customers	load_file_id	bigint	t
+staging.marketplace_customers	row_no	integer	t
+staging.marketplace_customers	run_id	bigint	t
+staging.marketplace_customers	customer_ref	text	f
+staging.marketplace_customers	email	text	f
+staging.marketplace_customers	first_name	text	f
+staging.marketplace_customers	last_name	text	f
+staging.marketplace_customers	phone	text	f
+staging.marketplace_customers	street	text	f
+staging.marketplace_customers	city	text	f
+staging.marketplace_customers	postal_code	text	f
+staging.marketplace_customers	segment	text	f
+staging.marketplace_customers	segment_since	text	f
+staging.marketplace_customers	updated_at	text	f
+staging.marketplace_offers	load_file_id	bigint	t
+staging.marketplace_offers	row_no	integer	t
+staging.marketplace_offers	run_id	bigint	t
+staging.marketplace_offers	offer_code	text	f
+staging.marketplace_offers	sku_code	text	f
+staging.marketplace_prices	load_file_id	bigint	t
+staging.marketplace_prices	row_no	integer	t
+staging.marketplace_prices	run_id	bigint	t
+staging.marketplace_prices	offer_code	text	f
+staging.marketplace_prices	valid_from	text	f
+staging.marketplace_prices	list_price_net_pln	text	f
+staging.marketplace_promotions	load_file_id	bigint	t
+staging.marketplace_promotions	row_no	integer	t
+staging.marketplace_promotions	run_id	bigint	t
+staging.marketplace_promotions	promotion_code	text	f
+staging.marketplace_promotions	promotion_name	text	f
+staging.marketplace_promotions	valid_from	text	f
+staging.marketplace_promotions	valid_to	text	f
+staging.erp_categories	load_file_id	bigint	t
+staging.erp_categories	row_no	integer	t
+staging.erp_categories	run_id	bigint	t
+staging.erp_categories	category_code	text	f
+staging.erp_categories	category_name	text	f
+staging.erp_categories	parent_category_code	text	f
+staging.erp_categories	slow_moving_days	text	f
+staging.erp_categories	is_active	text	f
+staging.erp_brands	load_file_id	bigint	t
+staging.erp_brands	row_no	integer	t
+staging.erp_brands	run_id	bigint	t
+staging.erp_brands	brand_code	text	f
+staging.erp_brands	brand_name	text	f
+staging.erp_products	load_file_id	bigint	t
+staging.erp_products	row_no	integer	t
+staging.erp_products	run_id	bigint	t
+staging.erp_products	product_code	text	f
+staging.erp_products	product_name	text	f
+staging.erp_products	category_code	text	f
+staging.erp_products	brand_code	text	f
+staging.erp_skus	load_file_id	bigint	t
+staging.erp_skus	row_no	integer	t
+staging.erp_skus	run_id	bigint	t
+staging.erp_skus	sku_code	text	f
+staging.erp_skus	product_code	text	f
+staging.erp_skus	variant_name	text	f
+staging.erp_skus	is_bundle	text	f
+staging.erp_skus	is_seasonal	text	f
+staging.erp_skus	is_active	text	f
+staging.erp_skus	withdrawn_on	text	f
+staging.erp_skus	updated_at	text	f
+staging.erp_bundle_components	load_file_id	bigint	t
+staging.erp_bundle_components	row_no	integer	t
+staging.erp_bundle_components	run_id	bigint	t
+staging.erp_bundle_components	bundle_sku_code	text	f
+staging.erp_bundle_components	component_sku_code	text	f
+staging.erp_bundle_components	quantity	text	f
+staging.erp_sku_ean	load_file_id	bigint	t
+staging.erp_sku_ean	row_no	integer	t
+staging.erp_sku_ean	run_id	bigint	t
+staging.erp_sku_ean	ean	text	f
+staging.erp_sku_ean	sku_code	text	f
+staging.erp_warehouses	load_file_id	bigint	t
+staging.erp_warehouses	row_no	integer	t
+staging.erp_warehouses	run_id	bigint	t
+staging.erp_warehouses	warehouse_code	text	f
+staging.erp_warehouses	warehouse_name	text	f
+staging.erp_goods_receipts	load_file_id	bigint	t
+staging.erp_goods_receipts	row_no	integer	t
+staging.erp_goods_receipts	run_id	bigint	t
+staging.erp_goods_receipts	receipt_id	text	f
+staging.erp_goods_receipts	warehouse_code	text	f
+staging.erp_goods_receipts	sku_code	text	f
+staging.erp_goods_receipts	received_on	text	f
+staging.erp_goods_receipts	quantity	text	f
+staging.erp_goods_receipts	unit_cost_pln	text	f
+staging.erp_goods_receipts	is_cost_complete	text	f
+staging.erp_stock	load_file_id	bigint	t
+staging.erp_stock	row_no	integer	t
+staging.erp_stock	run_id	bigint	t
+staging.erp_stock	snapshot_date	text	f
+staging.erp_stock	warehouse_code	text	f
+staging.erp_stock	sku_code	text	f
+staging.erp_stock	qty_physical	text	f
+staging.erp_stock	qty_reserved	text	f
+staging.erp_stock	qty_available	text	f
+staging.erp_stock	qty_damaged	text	f
+staging.erp_shipments	load_file_id	bigint	t
+staging.erp_shipments	row_no	integer	t
+staging.erp_shipments	run_id	bigint	t
+staging.erp_shipments	shipment_id	text	f
+staging.erp_shipments	channel_code	text	f
+staging.erp_shipments	order_number	text	f
+staging.erp_shipments	warehouse_code	text	f
+staging.erp_shipments	carrier_code	text	f
+staging.erp_shipments	delivery_method	text	f
+staging.erp_shipments	split_reason	text	f
+staging.erp_shipment_lines	load_file_id	bigint	t
+staging.erp_shipment_lines	row_no	integer	t
+staging.erp_shipment_lines	run_id	bigint	t
+staging.erp_shipment_lines	shipment_id	text	f
+staging.erp_shipment_lines	line_no	text	f
+staging.erp_shipment_lines	quantity	text	f
+staging.erp_item_units	load_file_id	bigint	t
+staging.erp_item_units	row_no	integer	t
+staging.erp_item_units	run_id	bigint	t
+staging.erp_item_units	sku_code	text	f
+staging.erp_item_units	serial_number	text	f
+staging.erp_item_units	shipment_id	text	f
+staging.erp_item_units	line_no	text	f
+staging.web_sessions	load_file_id	bigint	t
+staging.web_sessions	row_no	integer	t
+staging.web_sessions	run_id	bigint	t
+staging.web_sessions	session_id	text	f
+staging.web_sessions	started_at	text	f
+staging.web_sessions	device	text	f
+staging.web_sessions	utm_source	text	f
+staging.web_sessions	utm_medium	text	f
+staging.web_sessions	utm_campaign	text	f
+staging.web_sessions	has_consent	text	f
+staging.web_events	load_file_id	bigint	t
+staging.web_events	row_no	integer	t
+staging.web_events	run_id	bigint	t
+staging.web_events	event_id	text	f
+staging.web_events	session_id	text	f
+staging.web_events	event_type	text	f
+staging.web_events	event_at	text	f
+staging.web_events	offer_code	text	f
+staging.web_events	cart_id	text	f
+staging.web_events	order_number	text	f
+staging.web_events	has_consent	text	f
+staging.web_carts	load_file_id	bigint	t
+staging.web_carts	row_no	integer	t
+staging.web_carts	run_id	bigint	t
+staging.web_carts	cart_id	text	f
+staging.web_carts	session_id	text	f
+staging.web_carts	created_at	text	f
+staging.web_carts	item_count	text	f
+staging.web_carts	order_number	text	f
+staging.ads_campaigns	load_file_id	bigint	t
+staging.ads_campaigns	row_no	integer	t
+staging.ads_campaigns	run_id	bigint	t
+staging.ads_campaigns	campaign_code	text	f
+staging.ads_campaigns	platform	text	f
+staging.ads_campaigns	campaign_name	text	f
+staging.ads_campaigns	utm_source	text	f
+staging.ads_campaigns	utm_medium	text	f
+staging.ads_campaign_costs	load_file_id	bigint	t
+staging.ads_campaign_costs	row_no	integer	t
+staging.ads_campaign_costs	run_id	bigint	t
+staging.ads_campaign_costs	cost_date	text	f
+staging.ads_campaign_costs	campaign_code	text	f
+staging.ads_campaign_costs	cost_net_pln	text	f
+staging.carrier_carriers	load_file_id	bigint	t
+staging.carrier_carriers	row_no	integer	t
+staging.carrier_carriers	run_id	bigint	t
+staging.carrier_carriers	carrier_code	text	f
+staging.carrier_carriers	carrier_name	text	f
+staging.carrier_shipment_status	load_file_id	bigint	t
+staging.carrier_shipment_status	row_no	integer	t
+staging.carrier_shipment_status	run_id	bigint	t
+staging.carrier_shipment_status	shipment_id	text	f
+staging.carrier_shipment_status	carrier_code	text	f
+staging.carrier_shipment_status	response_at	text	f
+staging.carrier_shipment_status	shipped_at	text	f
+staging.carrier_shipment_status	delivered_at	text	f
+staging.carrier_shipment_status	promised_delivery_on	text	f
+staging.carrier_shipment_status	region	text	f
+staging.carrier_shipment_status	cost_net_pln	text	f
+staging.rma_cases	load_file_id	bigint	t
+staging.rma_cases	row_no	integer	t
+staging.rma_cases	run_id	bigint	t
+staging.rma_cases	case_number	text	f
+staging.rma_cases	channel_code	text	f
+staging.rma_cases	order_number	text	f
+staging.rma_cases	case_type	text	f
+staging.rma_cases	source_type_code	text	f
+staging.rma_cases	reported_at	text	f
+staging.rma_cases	contact_name	text	f
+staging.rma_cases	contact_email	text	f
+staging.rma_cases	contact_phone	text	f
+staging.rma_cases	description	text	f
+staging.rma_case_lines	load_file_id	bigint	t
+staging.rma_case_lines	row_no	integer	t
+staging.rma_case_lines	run_id	bigint	t
+staging.rma_case_lines	channel_code	text	f
+staging.rma_case_lines	case_number	text	f
+staging.rma_case_lines	line_no	text	f
+staging.rma_case_lines	order_line_no	text	f
+staging.rma_case_lines	quantity	text	f
+staging.rma_case_lines	serial_number	text	f
+staging.rma_case_lines	reported_reason_code	text	f
+staging.rma_case_lines	verified_reason_code	text	f
+staging.rma_case_lines	resolution_code	text	f
+staging.rma_case_lines	fulfilment_method	text	f
+staging.rma_case_lines	reported_on	text	f
+staging.rma_case_lines	verified_on	text	f
+staging.rma_case_lines	decided_on	text	f
+staging.rma_case_lines	returned_to_sale_on	text	f
+staging.rma_case_lines	correction_net_pln	text	f
+staging.rma_case_status_history	load_file_id	bigint	t
+staging.rma_case_status_history	row_no	integer	t
+staging.rma_case_status_history	run_id	bigint	t
+staging.rma_case_status_history	channel_code	text	f
+staging.rma_case_status_history	case_number	text	f
+staging.rma_case_status_history	status_code	text	f
+staging.rma_case_status_history	changed_at	text	f
+staging.rma_reason_codes	load_file_id	bigint	t
+staging.rma_reason_codes	row_no	integer	t
+staging.rma_reason_codes	run_id	bigint	t
+staging.rma_reason_codes	source_system	text	f
+staging.rma_reason_codes	source_code	text	f
+staging.rma_reason_codes	reason_code	text	f
+staging.rma_reason_codes	reason_name	text	f
+staging.rma_reason_codes	is_quality	text	f
+staging.plan_sales_plan	load_file_id	bigint	t
+staging.plan_sales_plan	row_no	integer	t
+staging.plan_sales_plan	run_id	bigint	t
+staging.plan_sales_plan	plan_month	text	f
+staging.plan_sales_plan	channel_code	text	f
+staging.plan_sales_plan	plan_version	text	f
+staging.plan_sales_plan	net_plan_pln	text	f
+core.category	category_id	bigint	t
+core.category	category_code	character varying(40)	t
+core.category	category_name	character varying(200)	t
+core.category	parent_category_id	bigint	f
+core.category	slow_moving_days	integer	f
+core.category	is_active	boolean	t
+core.brand	brand_id	bigint	t
+core.brand	brand_code	character varying(40)	t
+core.brand	brand_name	character varying(200)	t
+core.product	product_id	bigint	t
+core.product	product_code	character varying(40)	t
+core.product	product_name	character varying(200)	t
+core.product	category_id	bigint	t
+core.product	brand_id	bigint	t
+core.sku	sku_id	bigint	t
+core.sku	sku_code	character varying(40)	t
+core.sku	product_id	bigint	t
+core.sku	variant_name	character varying(200)	t
+core.sku	is_bundle	boolean	t
+core.sku	is_seasonal	boolean	t
+core.sku	is_active	boolean	t
+core.sku	withdrawn_on	date	f
+core.channel	channel_id	bigint	t
+core.channel	channel_code	character varying(40)	t
+core.channel	channel_name	character varying(200)	t
+core.sku_alias	sku_alias_id	bigint	t
+core.sku_alias	source_system	character varying(40)	t
+core.sku_alias	alias_type	character varying(20)	t
+core.sku_alias	alias_code	character varying(40)	t
+core.sku_alias	sku_id	bigint	t
+core.bundle_component	bundle_sku_id	bigint	t
+core.bundle_component	component_sku_id	bigint	t
+core.bundle_component	quantity	integer	t
+core.sku_cost_version	sku_cost_version_id	bigint	t
+core.sku_cost_version	sku_id	bigint	t
+core.sku_cost_version	valid_from	date	t
+core.sku_cost_version	valid_to	date	f
+core.sku_cost_version	is_current	boolean	t
+core.sku_cost_version	unit_cost_pln	numeric(14,2)	t
+core.sku_cost_version	is_complete	boolean	t
+core.sku_price_version	sku_price_version_id	bigint	t
+core.sku_price_version	sku_id	bigint	t
+core.sku_price_version	channel_id	bigint	t
+core.sku_price_version	valid_from	date	t
+core.sku_price_version	valid_to	date	f
+core.sku_price_version	is_current	boolean	t
+core.sku_price_version	list_price_net_pln	numeric(14,2)	t
+core.customer	customer_id	bigint	t
+core.customer	customer_hash	character(64)	t
+core.customer	city	character varying(200)	f
+core.customer	postal_code	character varying(6)	f
+core.customer	first_paid_at	timestamp with time zone	f
+core.customer_segment_version	customer_segment_version_id	bigint	t
+core.customer_segment_version	customer_id	bigint	t
+core.customer_segment_version	valid_from	date	t
+core.customer_segment_version	valid_to	date	f
+core.customer_segment_version	is_current	boolean	t
+core.customer_segment_version	segment	character varying(3)	t
+core.customer_channel_account	account_id	bigint	t
+core.customer_channel_account	channel_id	bigint	t
+core.customer_channel_account	account_hash	character(64)	t
+core.customer_channel_account	customer_id	bigint	t
+core.campaign	campaign_id	bigint	t
+core.campaign	campaign_code	character varying(40)	t
+core.campaign	platform	character varying(40)	t
+core.campaign	campaign_name	character varying(200)	t
+core.campaign	source	character varying(40)	t
+core.campaign	medium	character varying(40)	t
+core.campaign_cost	campaign_id	bigint	t
+core.campaign_cost	cost_date	date	t
+core.campaign_cost	cost_net_pln	numeric(14,2)	t
+core.campaign_cost	run_id	bigint	t
+core.web_session	session_id	bigint	t
+core.web_session	source_session_id	character varying(40)	t
+core.web_session	started_at	timestamp with time zone	t
+core.web_session	device	character varying(10)	t
+core.web_session	traffic_source	character varying(40)	f
+core.web_session	medium	character varying(40)	f
+core.web_session	campaign_id	bigint	f
+core.web_session	has_consent	boolean	t
+core.web_event	event_id	bigint	t
+core.web_event	source_event_id	character varying(40)	t
+core.web_event	session_id	bigint	t
+core.web_event	event_type	character varying(20)	t
+core.web_event	event_at	timestamp with time zone	t
+core.web_event	sku_id	bigint	f
+core.web_event	has_consent	boolean	t
+core.promotion	promotion_id	bigint	t
+core.promotion	promotion_code	character varying(40)	t
+core.promotion	promotion_name	character varying(200)	t
+core.promotion	valid_from	date	t
+core.promotion	valid_to	date	f
+core.sales_order	order_id	bigint	t
+core.sales_order	channel_id	bigint	t
+core.sales_order	order_number	character varying(40)	t
+core.sales_order	order_type	character varying(10)	t
+core.sales_order	is_guest	boolean	t
+core.sales_order	customer_id	bigint	f
+core.sales_order	session_id	bigint	f
+core.sales_order	rma_case_id	bigint	f
+core.sales_order	ordered_at	timestamp with time zone	t
+core.sales_order	paid_at	timestamp with time zone	f
+core.sales_order	current_status	character varying(10)	t
+core.sales_order	basket_discount_pln	numeric(14,2)	t
+core.sales_order	shipping_fee_pln	numeric(14,2)	t
+core.sales_order	source_commission_pln	numeric(14,2)	f
+core.sales_order	unassigned_commission_pln	numeric(14,2)	t
+core.sales_order	run_id	bigint	t
+core.sales_payment	payment_id	bigint	t
+core.sales_payment	order_id	bigint	t
+core.sales_payment	source_payment_id	character varying(40)	t
+core.sales_payment	confirmed_at	timestamp with time zone	t
+core.sales_payment	amount_pln	numeric(14,2)	t
+core.sales_payment	run_id	bigint	t
+core.sales_order_status	order_status_id	bigint	t
+core.sales_order_status	order_id	bigint	t
+core.sales_order_status	status_code	character varying(10)	t
+core.sales_order_status	changed_at	timestamp with time zone	t
+core.sales_order_status	run_id	bigint	t
+core.sales_order_line	order_line_id	bigint	t
+core.sales_order_line	order_id	bigint	t
+core.sales_order_line	line_no	integer	t
+core.sales_order_line	sku_id	bigint	t
+core.sales_order_line	source_sku_code	character varying(40)	t
+core.sales_order_line	promotion_id	bigint	f
+core.sales_order_line	original_order_line_id	bigint	f
+core.sales_order_line	quantity	integer	t
+core.sales_order_line	unit_price_net_pln	numeric(14,2)	t
+core.sales_order_line	product_discount_pln	numeric(14,2)	t
+core.sales_order_line	basket_discount_alloc_pln	numeric(14,2)	t
+core.sales_order_line	line_net_pln	numeric(14,2)	t
+core.sales_order_line	unit_cost_pln	numeric(14,2)	f
+core.sales_order_line	cost_status	character varying(10)	t
+core.sales_order_line	commission_pln	numeric(14,2)	f
+core.sales_order_line	run_id	bigint	t
+core.cart	cart_id	bigint	t
+core.cart	source_cart_id	character varying(40)	t
+core.cart	session_id	bigint	t
+core.cart	order_id	bigint	f
+core.cart	created_at	timestamp with time zone	t
+core.cart	item_count	integer	t
+core.sales_plan	plan_id	bigint	t
+core.sales_plan	plan_month	date	t
+core.sales_plan	channel_id	bigint	f
+core.sales_plan	plan_version	character varying(40)	t
+core.sales_plan	net_plan_pln	numeric(14,2)	t
+core.warehouse	warehouse_id	bigint	t
+core.warehouse	warehouse_code	character varying(40)	t
+core.warehouse	warehouse_name	character varying(200)	t
+core.stock_file	stock_file_id	bigint	t
+core.stock_file	warehouse_id	bigint	t
+core.stock_file	snapshot_date	date	t
+core.stock_file	load_file_id	bigint	t
+core.stock_file	row_count	integer	t
+core.stock_snapshot	stock_file_id	bigint	t
+core.stock_snapshot	sku_id	bigint	t
+core.stock_snapshot	qty_physical	integer	t
+core.stock_snapshot	qty_reserved	integer	t
+core.stock_snapshot	qty_available	integer	t
+core.stock_snapshot	qty_damaged	integer	t
+core.goods_receipt	receipt_id	bigint	t
+core.goods_receipt	source_receipt_id	character varying(40)	t
+core.goods_receipt	warehouse_id	bigint	t
+core.goods_receipt	sku_id	bigint	t
+core.goods_receipt	received_on	date	t
+core.goods_receipt	quantity	integer	t
+core.goods_receipt	unit_cost_pln	numeric(14,2)	t
+core.goods_receipt	is_cost_complete	boolean	t
+core.carrier	carrier_id	bigint	t
+core.carrier	carrier_code	character varying(40)	t
+core.carrier	carrier_name	character varying(200)	t
+core.shipment	shipment_id	bigint	t
+core.shipment	source_shipment_id	character varying(40)	t
+core.shipment	order_id	bigint	t
+core.shipment	warehouse_id	bigint	t
+core.shipment	carrier_id	bigint	t
+core.shipment	delivery_method	character varying(20)	t
+core.shipment	split_reason	character varying(20)	f
+core.shipment	shipped_at	timestamp with time zone	f
+core.shipment	delivered_at	timestamp with time zone	f
+core.shipment	promised_delivery_on	date	f
+core.shipment	region	character(2)	f
+core.shipment	shipment_cost_pln	numeric(14,2)	f
+core.shipment_line	shipment_id	bigint	t
+core.shipment_line	order_line_id	bigint	t
+core.shipment_line	quantity	integer	t
+core.return_reason	reason_id	bigint	t
+core.return_reason	reason_code	character varying(40)	t
+core.return_reason	reason_name	character varying(200)	t
+core.return_reason	is_quality	boolean	t
+core.item_unit	unit_id	bigint	t
+core.item_unit	sku_id	bigint	t
+core.item_unit	serial_number	character varying(40)	t
+core.item_unit	order_line_id	bigint	f
+core.rma_case	rma_case_id	bigint	t
+core.rma_case	channel_id	bigint	t
+core.rma_case	source_case_id	character varying(40)	t
+core.rma_case	order_id	bigint	t
+core.rma_case	case_type	character varying(20)	t
+core.rma_case	source_type_code	character varying(40)	t
+core.rma_case	reported_at	timestamp with time zone	t
+core.rma_line	rma_line_id	bigint	t
+core.rma_line	rma_case_id	bigint	t
+core.rma_line	line_no	integer	t
+core.rma_line	order_line_id	bigint	t
+core.rma_line	unit_id	bigint	f
+core.rma_line	quantity	integer	t
+core.rma_line	resolution_code	character varying(20)	f
+core.rma_line	fulfilment_method	character varying(20)	t
+core.rma_line	reported_reason_id	bigint	f
+core.rma_line	verified_reason_id	bigint	f
+core.rma_line	source_reason_code	character varying(40)	f
+core.rma_line	reported_on	date	t
+core.rma_line	verified_on	date	f
+core.rma_line	returned_to_sale_on	date	f
+core.rma_status	rma_status_id	bigint	t
+core.rma_status	rma_case_id	bigint	t
+core.rma_status	status_code	character varying(20)	t
+core.rma_status	changed_at	timestamp with time zone	t
+core.sales_correction	correction_id	bigint	t
+core.sales_correction	order_line_id	bigint	t
+core.sales_correction	rma_line_id	bigint	t
+core.sales_correction	approved_on	date	t
+core.sales_correction	quantity	integer	t
+core.sales_correction	net_amount_pln	numeric(14,2)	t
+core.sales_correction	cost_amount_pln	numeric(14,2)	f
+core.sales_correction	returned_to_stock	boolean	t
+core.source_completeness	completeness_id	bigint	t
+core.source_completeness	source_system	character varying(40)	t
+core.source_completeness	channel_id	bigint	f
+core.source_completeness	complete_through	date	t
+core.source_completeness	updated_run_id	bigint	t
+core.calendar_day	date_day	date	t
+core.calendar_day	iso_week	smallint	t
+core.calendar_day	month_start	date	t
+core.calendar_day	year	smallint	t
+core.calendar_day	is_working_day	boolean	t
+core.calendar_day	is_holiday	boolean	t
+core.calendar_day	holiday_name	character varying(200)	f
+mart.dim_date	date_key	integer	t
+mart.dim_date	date_day	date	f
+mart.dim_date	iso_week	smallint	f
+mart.dim_date	month_start	date	f
+mart.dim_date	year	smallint	f
+mart.dim_date	is_working_day	boolean	t
+mart.dim_date	is_holiday	boolean	t
+mart.dim_product	product_key	bigint	t
+mart.dim_product	sku_id	bigint	t
+mart.dim_product	sku_code	character varying(40)	t
+mart.dim_product	sku_name	character varying(200)	t
+mart.dim_product	product_name	character varying(200)	t
+mart.dim_product	brand_name	character varying(200)	t
+mart.dim_product	category_id	bigint	t
+mart.dim_product	category_name	character varying(200)	t
+mart.dim_product	subcategory_name	character varying(200)	f
+mart.dim_product	is_bundle	boolean	t
+mart.dim_product	is_seasonal	boolean	t
+mart.dim_product	is_active	boolean	t
+mart.dim_product	unit_cost_pln	numeric(14,2)	f
+mart.dim_product	valid_from	date	t
+mart.dim_product	valid_to	date	f
+mart.dim_product	is_current	boolean	t
+mart.dim_customer	customer_key	bigint	t
+mart.dim_customer	customer_id	bigint	t
+mart.dim_customer	segment	character varying(12)	t
+mart.dim_customer	city	character varying(200)	f
+mart.dim_customer	postal_code	character varying(6)	f
+mart.dim_customer	valid_from	date	t
+mart.dim_customer	valid_to	date	f
+mart.dim_customer	is_current	boolean	t
+mart.dim_channel	channel_key	bigint	t
+mart.dim_channel	channel_code	character varying(40)	t
+mart.dim_channel	channel_name	character varying(200)	t
+mart.dim_campaign	campaign_key	bigint	t
+mart.dim_campaign	campaign_code	character varying(40)	t
+mart.dim_campaign	platform	character varying(40)	t
+mart.dim_campaign	campaign_name	character varying(200)	t
+mart.dim_campaign	source	character varying(40)	t
+mart.dim_campaign	medium	character varying(40)	t
+mart.dim_promotion	promotion_key	bigint	t
+mart.dim_promotion	promotion_code	character varying(40)	t
+mart.dim_promotion	promotion_name	character varying(200)	t
+mart.dim_warehouse	warehouse_key	bigint	t
+mart.dim_warehouse	warehouse_code	character varying(40)	t
+mart.dim_warehouse	warehouse_name	character varying(200)	t
+mart.dim_carrier	carrier_key	bigint	t
+mart.dim_carrier	carrier_code	character varying(40)	t
+mart.dim_carrier	carrier_name	character varying(200)	t
+mart.dim_return_reason	reason_key	bigint	t
+mart.dim_return_reason	reason_code	character varying(40)	t
+mart.dim_return_reason	reason_name	character varying(200)	t
+mart.dim_return_reason	is_quality	boolean	t
+mart.fact_sales_line	order_line_id	bigint	t
+mart.fact_sales_line	order_id	bigint	t
+mart.fact_sales_line	order_number	character varying(40)	t
+mart.fact_sales_line	sale_date_key	integer	t
+mart.fact_sales_line	order_date_key	integer	t
+mart.fact_sales_line	product_key	bigint	t
+mart.fact_sales_line	customer_key	bigint	t
+mart.fact_sales_line	channel_key	bigint	t
+mart.fact_sales_line	campaign_key	bigint	t
+mart.fact_sales_line	promotion_key	bigint	t
+mart.fact_sales_line	is_first_order	boolean	t
+mart.fact_sales_line	quantity	integer	t
+mart.fact_sales_line	gross_value_pln	numeric(14,2)	t
+mart.fact_sales_line	product_discount_pln	numeric(14,2)	t
+mart.fact_sales_line	basket_discount_pln	numeric(14,2)	t
+mart.fact_sales_line	line_net_pln	numeric(14,2)	t
+mart.fact_sales_line	unit_cost_pln	numeric(14,2)	f
+mart.fact_sales_line	cogs_pln	numeric(14,2)	f
+mart.fact_sales_line	cost_status	character varying(10)	t
+mart.fact_sales_line	commission_pln	numeric(14,2)	f
+mart.fact_sales_line	shipment_cost_pln	numeric(14,2)	f
+mart.fact_sales_line	run_id	bigint	t
+mart.fact_order	order_id	bigint	t
+mart.fact_order	order_number	character varying(40)	t
+mart.fact_order	order_type	character varying(10)	t
+mart.fact_order	order_date_key	integer	t
+mart.fact_order	sale_date_key	integer	t
+mart.fact_order	channel_key	bigint	t
+mart.fact_order	customer_key	bigint	t
+mart.fact_order	campaign_key	bigint	t
+mart.fact_order	session_id	bigint	f
+mart.fact_order	is_paid	boolean	t
+mart.fact_order	is_cancelled_before_payment	boolean	t
+mart.fact_order	source_commission_pln	numeric(14,2)	f
+mart.fact_order	unassigned_commission_pln	numeric(14,2)	t
+mart.fact_order	run_id	bigint	t
+mart.fact_sales_correction	correction_id	bigint	t
+mart.fact_sales_correction	order_line_id	bigint	t
+mart.fact_sales_correction	approval_date_key	integer	t
+mart.fact_sales_correction	sale_date_key	integer	t
+mart.fact_sales_correction	product_key	bigint	t
+mart.fact_sales_correction	customer_key	bigint	t
+mart.fact_sales_correction	channel_key	bigint	t
+mart.fact_sales_correction	quantity	integer	t
+mart.fact_sales_correction	net_amount_pln	numeric(14,2)	t
+mart.fact_sales_correction	cogs_reversal_pln	numeric(14,2)	f
+mart.fact_sales_correction	returned_to_stock	boolean	t
+mart.fact_stock_daily	date_key	integer	t
+mart.fact_stock_daily	warehouse_key	bigint	t
+mart.fact_stock_daily	product_key	bigint	t
+mart.fact_stock_daily	qty_physical	integer	t
+mart.fact_stock_daily	qty_reserved	integer	t
+mart.fact_stock_daily	qty_available	integer	t
+mart.fact_stock_daily	qty_damaged	integer	t
+mart.fact_stock_daily	unit_cost_pln	numeric(14,2)	f
+mart.fact_stock_daily	stock_value_pln	numeric(14,2)	f
+mart.fact_stock_daily	is_available	boolean	t
+mart.fact_stock_file	date_key	integer	t
+mart.fact_stock_file	warehouse_key	bigint	t
+mart.fact_stock_file	file_status	character varying(12)	t
+mart.fact_stock_file	row_count	integer	f
+mart.fact_stock_file	missing_rows	integer	f
+mart.fact_goods_receipt	receipt_id	bigint	t
+mart.fact_goods_receipt	date_key	integer	t
+mart.fact_goods_receipt	warehouse_key	bigint	t
+mart.fact_goods_receipt	product_key	bigint	t
+mart.fact_goods_receipt	quantity	integer	t
+mart.fact_goods_receipt	unit_cost_pln	numeric(14,2)	t
+mart.fact_shipment	shipment_id	bigint	t
+mart.fact_shipment	order_id	bigint	t
+mart.fact_shipment	channel_key	bigint	t
+mart.fact_shipment	warehouse_key	bigint	t
+mart.fact_shipment	carrier_key	bigint	t
+mart.fact_shipment	order_date_key	integer	t
+mart.fact_shipment	ship_date_key	integer	t
+mart.fact_shipment	delivery_date_key	integer	t
+mart.fact_shipment	promised_date_key	integer	t
+mart.fact_shipment	region	character(2)	f
+mart.fact_shipment	delivery_method	character varying(20)	t
+mart.fact_shipment	shipped_by_cutoff	boolean	f
+mart.fact_shipment	is_on_time	boolean	f
+mart.fact_shipment	working_days_to_delivery	integer	f
+mart.fact_shipment	shipment_cost_pln	numeric(14,2)	f
+mart.fact_shipment	units	integer	t
+mart.fact_sales_plan	month_date_key	integer	t
+mart.fact_sales_plan	channel_key	bigint	t
+mart.fact_sales_plan	plan_version	character varying(40)	t
+mart.fact_sales_plan	net_plan_pln	numeric(14,2)	t
+mart.fact_web_session	session_id	bigint	t
+mart.fact_web_session	date_key	integer	t
+mart.fact_web_session	campaign_key	bigint	t
+mart.fact_web_session	device	character varying(10)	t
+mart.fact_web_session	traffic_source	character varying(40)	t
+mart.fact_web_session	medium	character varying(40)	t
+mart.fact_web_session	has_consent	boolean	t
+mart.fact_web_session	reached_product_view	boolean	t
+mart.fact_web_session	reached_add_to_cart	boolean	t
+mart.fact_web_session	reached_checkout	boolean	t
+mart.fact_web_session	placed_order	boolean	t
+mart.fact_web_session	event_count	integer	t
+mart.fact_product_funnel_daily	date_key	integer	t
+mart.fact_product_funnel_daily	product_key	bigint	t
+mart.fact_product_funnel_daily	product_views	integer	t
+mart.fact_product_funnel_daily	add_to_cart	integer	t
+mart.fact_product_funnel_daily	purchased_lines	integer	t
+mart.fact_cart	cart_id	bigint	t
+mart.fact_cart	created_date_key	integer	t
+mart.fact_cart	item_count	integer	t
+mart.fact_cart	is_converted	boolean	t
+mart.fact_cart	is_abandoned	boolean	t
+mart.fact_campaign_cost	date_key	integer	t
+mart.fact_campaign_cost	campaign_key	bigint	t
+mart.fact_campaign_cost	cost_net_pln	numeric(14,2)	t
+mart.fact_rma_line	rma_line_id	bigint	t
+mart.fact_rma_line	rma_case_id	bigint	t
+mart.fact_rma_line	case_type	character varying(20)	t
+mart.fact_rma_line	order_line_id	bigint	t
+mart.fact_rma_line	report_date_key	integer	t
+mart.fact_rma_line	verify_date_key	integer	t
+mart.fact_rma_line	sale_date_key	integer	t
+mart.fact_rma_line	product_key	bigint	t
+mart.fact_rma_line	customer_key	bigint	t
+mart.fact_rma_line	channel_key	bigint	t
+mart.fact_rma_line	reported_reason_key	bigint	t
+mart.fact_rma_line	verified_reason_key	bigint	t
+mart.fact_rma_line	resolution_code	character varying(20)	f
+mart.fact_rma_line	fulfilment_method	character varying(20)	t
+mart.fact_rma_line	serial_number	character varying(40)	f
+mart.fact_rma_line	quantity	integer	t
+mart.fact_rma_line	counted_quantity	integer	t
+mart.fact_rma_line	original_net_value_pln	numeric(14,2)	t
+mart.fact_rma_line	days_since_sale	integer	t
+mart.fact_source_reconciliation	reconciliation_id	bigint	t
+mart.fact_source_reconciliation	month_date_key	integer	t
+mart.fact_source_reconciliation	channel_key	bigint	t
+mart.fact_source_reconciliation	record_type	character varying(12)	t
+mart.fact_source_reconciliation	source_record_id	character varying(200)	t
+mart.fact_source_reconciliation	source_amount_pln	numeric(14,2)	t
+mart.fact_source_reconciliation	reported_amount_pln	numeric(14,2)	t
+mart.fact_source_reconciliation	difference_pln	numeric(14,2)	t
+mart.fact_source_reconciliation	reason_code	character varying(10)	t
+mart.fact_source_reconciliation	reason_text	character varying(500)	t
+mart.fact_source_reconciliation	run_id	bigint	t
+mart.fact_source_reconciliation	load_file_id	bigint	f
+mart.fact_source_reconciliation	row_no	integer	f
+mart.security_user_category	report_user	character varying(63)	t
+mart.security_user_category	category_id	bigint	t
