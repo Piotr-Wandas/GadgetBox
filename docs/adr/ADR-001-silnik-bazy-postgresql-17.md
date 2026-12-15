@@ -5,7 +5,7 @@
 | Karta | GB-06 · Wybór technologii i próba dostępu prowadzącego |
 | Status | Przyjęta: PostgreSQL 17 (8.12.2026) i Power BI (9.12.2026) |
 | Data | 8.12.2026 |
-| Autor | C (Michał Piszczek), recenzent: B (Michał Gorgoń) |
+| Autor | C (Michał Piszczek), recenzent: E (Piotr Wandas) |
 | Powiązania | NFR-05 i DEL-04 z karty GB-06; katalog NFR: NFR-01, NFR-03, NFR-04, NFR-06, NFR-07 |
 
 ## Kontekst

@@ -5,7 +5,7 @@
 | Karta | GB-08 (decyzja), GB-13 (role), GB-33 (odbiór) |
 | Status | Przyjęta |
 | Data | 8.12.2026 |
-| Autor / recenzent | C / B |
+| Autor / recenzent | C / E |
 | Aktualizacja | 8.12.2026, etap 3 projektu bazy: identyfikatory klienta w kanale jako skrót |
 | Podstawa | NFR-04 (katalog), NFR-OBS-01 (INT-05), GB-33 |
 

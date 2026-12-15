@@ -5,7 +5,7 @@
 | Karta | GB-08 (decyzja), GB-13 (tabele), GB-14 i GB-18 (użycie) |
 | Status | Przyjęta |
 | Data | 8.12.2026 |
-| Autor / recenzent | C / B |
+| Autor / recenzent | C / E |
 | Aktualizacja | 8.12.2026, etap 3 projektu bazy: rejestr plików (K-09), dwa miejsca walidacji, rozbieżności bez odrzucenia, brak pliku |
 | Podstawa | R-02 (log odrzuconych rekordów), NFR-02, NFR-03, NFR-OBS-02, GB-14 |
 
