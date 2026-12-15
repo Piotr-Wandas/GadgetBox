@@ -63,11 +63,28 @@ W przypadku zmiany istniejącej tabeli stosować kolejną migrację ALTER, nie
 jedynie CREATE TABLE IF NOT EXISTS. Test upgrade kontroluje zachowanie liczby rekordów przed ponownym seedem i zgodność modelu z czystą instalacją; nie dowodzi zachowania
 każdego historycznego rekordu ani wsparcia modeli sprzed obecnego main.
 
-## Kontrole doradcze i kolejne etapy
+## Standard linterów i kolejne etapy
 
-SQLFluff, PSScriptAnalyzer, markdownlint i kontrola lokalnych linków raportują
-problemy bez blokowania merge; po usunięciu istniejących naruszeń można je
-włączyć jako obowiązkowe. Kontrola linków offline nie sprawdza dostępności WWW.
+SQLFluff, PSScriptAnalyzer, markdownlint i kontrola lokalnych linków są
+wymaganymi zadaniami workflow PR Code Quality (bez continue-on-error).
+W Rulesets warto dodać te statusy po udanym reteście. Sama zmiana workflow
+nie zmienia ustawień repozytorium. Kontrola linków offline nie sprawdza WWW.
+
+- SQLFluff: PostgreSQL, 160 znaków na linię, słowa kluczowe i literały logiczne
+  wielkimi literami, identyfikatory i typy małymi literami. Skan wszystkich
+  plików SQL bez limitu rozmiaru. Wyrównanie definicji DDL zostaje zachowane.
+  Reguły narzucające styl JOIN, kolejność kolumn, aliasy pozycyjnych
+  INSERT SELECT lub przebudowę zapytania są wyłączone ze względu na zgodność
+  z kontraktami i istniejącą specyfiką raportów. Kontrola kwalifikacji
+  niejednoznacznych kolumn i poprawności parsowania pozostaje aktywna.
+- Skrypty psql: tymczasowa kopia do lintowania zastępuje polecenie gset
+  średnikiem i podstawia przykładowe wartości zmiennych; oryginalny SQL
+  jest nadal wykonywany przez psql w pełnym CI.
+- PowerShell: komunikaty użytkownika przez strumień informacji, bez
+  ignorowania ostrzeżeń PSScriptAnalyzer.
+- Markdown: dozwolone długie wiersze z uwagi na tabele kontraktów,
+  odnośniki i semantyczne wiersze opisów. Pozostałe standardowe reguły
+  pozostają aktywne.
 
 Brak implementacji ETL i dashboardu w tej wersji repozytorium: testy parsowania
 plików źródłowych, restartu po awarii, pełnej transformacji i UI pozostają do

@@ -93,7 +93,7 @@ try {
         # Usuwa tylko bazę wskazaną parametrem -Database; klaster, role i plik logowania zostają.
         & $psql @connection -X -q -v ON_ERROR_STOP=1 -d postgres -c "DROP DATABASE IF EXISTS $database WITH (FORCE)"
         if ($LASTEXITCODE -ne 0) { throw "Nie udało się usunąć bazy $database." }
-        Write-Host "Baza $database usunięta. Tworzę ją od nowa."
+        Write-Information -InformationAction Continue -MessageData "Baza $database usunięta. Tworzę ją od nowa."
     }
 
     if ($Action -in 'Start', 'Reset') {
@@ -133,11 +133,11 @@ try {
     foreach ($test in $tests) {
         $output = & $psql @connection -X -q -P pager=off -v ON_ERROR_STOP=1 -d $database -f $test.FullName
         $failed = $LASTEXITCODE -ne 0
-        if ($failed -or $VerbosePreference -eq 'Continue') { $output | ForEach-Object { Write-Host $_ } }
+        if ($failed -or $VerbosePreference -eq 'Continue') { $output | ForEach-Object { Write-Information -InformationAction Continue -MessageData $_ } }
         if ($failed) { throw "Test $($test.BaseName) zakończył się błędem." }
-        Write-Host "$($test.BaseName) OK"
+        Write-Information -InformationAction Continue -MessageData "$($test.BaseName) OK"
     }
-    Write-Host "Testy OK ($($tests.Count)). Baza $database na 127.0.0.1:$Port. Użytkownik $role."
+    Write-Information -InformationAction Continue -MessageData "Testy OK ($($tests.Count)). Baza $database na 127.0.0.1:$Port. Użytkownik $role."
 } finally {
     $env:PGPASSFILE = $originalPassfile
     $env:PGCLIENTENCODING = $originalEncoding

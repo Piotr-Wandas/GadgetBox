@@ -3,7 +3,7 @@
 -- Role są grupami bez logowania. Konta osób i kont testowych dostają członkostwo w tych grupach.
 -- Migracja jest idempotentna: można ją uruchomić wiele razy.
 BEGIN;
-SET LOCAL client_min_messages TO WARNING;
+SET LOCAL client_min_messages TO warning;
 
 CREATE SCHEMA IF NOT EXISTS staging;
 CREATE SCHEMA IF NOT EXISTS core;
@@ -39,7 +39,7 @@ END $$;
 GRANT gb_reader TO gb_category_manager;
 
 -- Nikt poza właścicielem nie tworzy obiektów w schemacie public i nie zagląda do stref bez nadania.
-REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-REVOKE ALL ON SCHEMA staging, core, mart FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM public;
+REVOKE ALL ON SCHEMA staging, core, mart FROM public;
 
 COMMIT;

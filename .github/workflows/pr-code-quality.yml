@@ -24,22 +24,20 @@ jobs:
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
           "$(go env GOPATH)/bin/actionlint"
   sql-style:
-    name: SQL style (advisory)
+    name: SQL style
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - run: |
-          python3 -m pip install 'sqlfluff>=3.3,<4'
-          sqlfluff lint --dialect postgres db/migrations db/demo
+          python3 -m pip install 'sqlfluff==3.5.0'
+          python3 scripts/lint_sql.py
   powershell:
-    name: PowerShell static analysis (advisory)
+    name: PowerShell static analysis
     runs-on: windows-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,10 +49,9 @@ jobs:
           $issues | Format-Table -AutoSize
           if ($issues.Count) { exit 1 }
   docs:
-    name: Documentation style and links (advisory)
+    name: Documentation style and links
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:

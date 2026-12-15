@@ -2,7 +2,7 @@
 -- Wymiary mają klucz <nazwa>_key i rekordy specjalne (-1, -2, 0). Klucz obcy faktu nigdy nie jest pusty (L-02).
 -- Fakty są tabelami ładowanymi przez transformację (gb_transform); raport tylko je czyta.
 BEGIN;
-SET LOCAL client_min_messages TO WARNING;
+SET LOCAL client_min_messages TO warning;
 
 -- Wymiary ----------------------------------------------------------------------------
 
@@ -348,7 +348,7 @@ CREATE INDEX IF NOT EXISTS dim_product_cat_idx   ON mart.dim_product (category_i
 -- Rekordy specjalne wymiarów (L-02, L-09) ---------------------------------------------
 
 INSERT INTO mart.dim_date (date_key, date_day, is_working_day, is_holiday)
-VALUES (-1, NULL, false, false) ON CONFLICT DO NOTHING;
+VALUES (-1, NULL, FALSE, FALSE) ON CONFLICT DO NOTHING;
 INSERT INTO mart.dim_date (date_key, date_day, iso_week, month_start, year, is_working_day, is_holiday)
 SELECT to_char(date_day, 'YYYYMMDD')::integer, date_day, iso_week, month_start, year, is_working_day, is_holiday
 FROM core.calendar_day
@@ -357,11 +357,11 @@ ON CONFLICT DO NOTHING;
 INSERT INTO mart.dim_product (product_key, sku_id, sku_code, sku_name, product_name, brand_name, category_id,
                               category_name, is_bundle, is_seasonal, is_active, valid_from, is_current)
 VALUES (-1, -1, 'NIEZNANY', 'Nieznany SKU', 'Nieznany produkt', 'Nieznana marka', -1,
-        'Nieznana kategoria', false, false, false, DATE '1900-01-01', true)
+        'Nieznana kategoria', FALSE, FALSE, FALSE, date '1900-01-01', TRUE)
 ON CONFLICT DO NOTHING;
 
 INSERT INTO mart.dim_customer (customer_key, customer_id, segment, valid_from, is_current)
-VALUES (-1, -1, 'nieustalony', DATE '1900-01-01', true) ON CONFLICT DO NOTHING;
+VALUES (-1, -1, 'nieustalony', date '1900-01-01', TRUE) ON CONFLICT DO NOTHING;
 
 INSERT INTO mart.dim_channel (channel_key, channel_code, channel_name)
 VALUES (0, 'ALL', 'Cała firma'), (-1, 'NIEZNANY', 'Nieznany kanał') ON CONFLICT DO NOTHING;
@@ -378,7 +378,7 @@ VALUES (-1, 'NIEZNANY', 'Nieznany magazyn') ON CONFLICT DO NOTHING;
 INSERT INTO mart.dim_carrier (carrier_key, carrier_code, carrier_name)
 VALUES (-1, 'NIEZNANY', 'Nieznany przewoźnik') ON CONFLICT DO NOTHING;
 INSERT INTO mart.dim_return_reason (reason_key, reason_code, reason_name, is_quality)
-VALUES (-1, 'NIEZNANA', 'Nieznana przyczyna', false) ON CONFLICT DO NOTHING;
+VALUES (-1, 'NIEZNANA', 'Nieznana przyczyna', FALSE) ON CONFLICT DO NOTHING;
 
 -- Opisy (NFR-12) ---------------------------------------------------------------------
 
@@ -392,7 +392,8 @@ COMMENT ON TABLE mart.dim_warehouse IS 'Jeden wiersz to magazyn; -1 = nieznany';
 COMMENT ON TABLE mart.dim_carrier IS 'Jeden wiersz to przewoźnik; -1 = nieznany';
 COMMENT ON TABLE mart.dim_return_reason IS 'Jeden wiersz to przyczyna ze wspólnego słownika; -1 = nieznana (RZ-04)';
 COMMENT ON TABLE mart.fact_sales_line IS 'Jeden wiersz to pozycja opłaconego zamówienia sprzedaży; dzień sprzedaży = pierwsza płatność (ADR-003)';
-COMMENT ON TABLE mart.fact_order IS 'Jeden wiersz to złożone zamówienie, także nieopłacone i nieprzypisane; licznik konwersji (FR-12) i prowizja nieprzypisana (FR-29)';
+COMMENT ON TABLE mart.fact_order IS
+    'Jeden wiersz to złożone zamówienie, także nieopłacone i nieprzypisane; licznik konwersji (FR-12) i prowizja nieprzypisana (FR-29)';
 COMMENT ON TABLE mart.fact_source_reconciliation IS 'Jeden wiersz to rekord źródłowy, którego kwota różni się od raportu, z przyczyną i przebiegiem (FR-30)';
 COMMENT ON TABLE mart.fact_sales_correction IS 'Jeden wiersz to korekta z zatwierdzonej pozycji sprawy; kwoty ujemne (FR-08, L-05)';
 COMMENT ON TABLE mart.fact_stock_daily IS 'Migawka: jeden wiersz to stan SKU w magazynie na koniec dnia, tylko z dostarczonego pliku (FR-19)';
@@ -402,7 +403,8 @@ COMMENT ON TABLE mart.fact_shipment IS 'Jeden wiersz to paczka; brak wysyłki lu
 COMMENT ON TABLE mart.fact_sales_plan IS 'Jeden wiersz to plan: miesiąc × kanał × wersja; kanał 0 = cała firma (FR-07, L-09)';
 COMMENT ON TABLE mart.fact_web_session IS 'Jeden wiersz to sesja na stronie z flagami etapów lejka (FR-11)';
 COMMENT ON TABLE mart.fact_product_funnel_daily IS 'Jeden wiersz to dzień × SKU ze zdarzeń ze zgodą (FR-18, L-07)';
-COMMENT ON COLUMN mart.fact_product_funnel_daily.purchased_lines IS 'Liczba pozycji zamówień z tym SKU złożonych w sesjach ze zgodą; pozycja z trzema sztukami liczy się raz (FR-18)';
+COMMENT ON COLUMN mart.fact_product_funnel_daily.purchased_lines IS
+    'Liczba pozycji zamówień z tym SKU złożonych w sesjach ze zgodą; pozycja z trzema sztukami liczy się raz (FR-18)';
 COMMENT ON TABLE mart.fact_cart IS 'Jeden wiersz to koszyk; porzucony = bez zamówienia w 24 h i co najmniej 1 produkt (R-09)';
 COMMENT ON TABLE mart.fact_campaign_cost IS 'Jeden wiersz to koszt kampanii za dzień (FR-16)';
 COMMENT ON TABLE mart.fact_rma_line IS 'Jeden wiersz to pozycja sprawy RMA z oknami od pierwszej płatności (FR-26, FR-27)';
@@ -410,12 +412,15 @@ COMMENT ON TABLE mart.security_user_category IS 'Jeden wiersz to prawo użytkown
 COMMENT ON VIEW mart.source_completeness IS 'Dzień, do którego źródło i kanał są kompletne; raport oznacza późniejsze okresy jako w trakcie obserwacji (FR-28)';
 
 COMMENT ON COLUMN mart.fact_sales_line.cogs_pln IS 'quantity × unit_cost_pln; pusty, gdy brak kosztu (FR-04). Marżę liczymy tylko z wierszy z kosztem';
-COMMENT ON COLUMN mart.fact_sales_line.cost_status IS 'pełny, niepełny (przyjęcie bez transportu albo cła) albo brak; marżę liczymy tylko dla kosztu pełnego (FR-04)';
+COMMENT ON COLUMN mart.fact_sales_line.cost_status IS
+    'pełny, niepełny (przyjęcie bez transportu albo cła) albo brak; marżę liczymy tylko dla kosztu pełnego (FR-04)';
 COMMENT ON COLUMN mart.fact_sales_line.commission_pln IS 'Prowizja kanału netto; pusta = brak danych, a nie 0 zł (FR-29, NFR-11)';
-COMMENT ON COLUMN mart.fact_order.unassigned_commission_pln IS 'Prowizja zamówienia bez podstawy podziału (wartość netto pozycji 0 zł); suma pozycji + ta kwota = prowizja ze źródła';
+COMMENT ON COLUMN mart.fact_order.unassigned_commission_pln IS
+    'Prowizja zamówienia bez podstawy podziału (wartość netto pozycji 0 zł); suma pozycji + ta kwota = prowizja ze źródła';
 COMMENT ON COLUMN mart.fact_source_reconciliation.difference_pln IS 'Kwota źródła minus kwota raportu, w PLN (FR-30)';
 COMMENT ON COLUMN mart.fact_sales_line.shipment_cost_pln IS 'Koszt paczek przydzielony proporcjonalnie do wartości netto części pozycji w paczce (FR-29, L-08)';
-COMMENT ON COLUMN mart.fact_rma_line.counted_quantity IS 'Sztuki liczone raz: z numerem seryjnym pierwsza sprawa, bez numeru najwyżej tyle, ile sprzedano (FR-27)';
+COMMENT ON COLUMN mart.fact_rma_line.counted_quantity IS
+    'Sztuki liczone raz: z numerem seryjnym pierwsza sprawa, bez numeru najwyżej tyle, ile sprzedano (FR-27)';
 COMMENT ON COLUMN mart.dim_product.category_id IS 'Kategoria główna; według niej działa RLS category managera (R-13)';
 
 COMMIT;
