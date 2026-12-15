@@ -1,0 +1,23 @@
+name: Nightly Database Performance
+on:
+  schedule:
+    - cron: '30 1 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  performance:
+    name: SQL benchmark (synthetic)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/run_ci_tests.py --performance
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-performance
+          path: ci-results/
+          if-no-files-found: warn

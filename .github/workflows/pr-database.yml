@@ -1,0 +1,61 @@
+name: PR Database
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database:
+    name: PostgreSQL 17 / full regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run migrations, contract checks and all SQL tests
+        run: python3 scripts/run_ci_tests.py
+      - name: Upload SQL results (JUnit and summary)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-regression
+          path: ci-results/
+          if-no-files-found: warn
+  upgrade:
+    name: PostgreSQL 17 / upgrade from base
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout target branch snapshot
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: ci-base
+          persist-credentials: false
+      - name: Test upgrade on existing demo database
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/run_ci_tests.py --base-dir ci-base --report ci-results/upgrade
+      - name: Test migrations on current branch when not a PR
+        if: github.event_name != 'pull_request'
+        run: python3 scripts/run_ci_tests.py --report ci-results/upgrade
+      - name: Upload upgrade results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-upgrade
+          path: ci-results/upgrade/
+          if-no-files-found: warn

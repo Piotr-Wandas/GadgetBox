@@ -1,0 +1,69 @@
+name: PR Code Quality
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  workflow-validation:
+    name: Workflow and CI scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Python syntax and CI unit tests
+        run: |
+          python3 -m compileall -q scripts
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Validate GitHub Actions
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          "$(go env GOPATH)/bin/actionlint"
+  sql-style:
+    name: SQL style (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m pip install 'sqlfluff>=3.3,<4'
+          sqlfluff lint --dialect postgres db/migrations db/demo
+  powershell:
+    name: PowerShell static analysis (advisory)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          $issues = @(Invoke-ScriptAnalyzer -Path db/Uruchom-GadgetBox.ps1 -Severity Warning,Error)
+          $issues | Format-Table -AutoSize
+          if ($issues.Count) { exit 1 }
+  docs:
+    name: Documentation style and links (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Markdown style
+        run: npx --yes markdownlint-cli@0.45.0 '**/*.md'
+      - name: Check documentation links
+        if: always()
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --offline '**/*.md'
+          fail: true

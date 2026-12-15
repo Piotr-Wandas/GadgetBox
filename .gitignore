@@ -24,3 +24,6 @@ __pycache__/
 .venv/
 .vscode/
 .idea/
+
+# CI output
+ci-results/
