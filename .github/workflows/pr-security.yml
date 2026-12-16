@@ -6,6 +6,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.24.3@sha256:e1b35e12a8c6fa8901f060459cfb6b2fc4c484d3afbe3b029733a3bbfab07055
 jobs:
   secret-scan:
     name: Gitleaks / secret scan
@@ -16,12 +18,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Pull verified Gitleaks image
+        run: python3 scripts/pull_ci_image.py "$GITLEAKS_IMAGE"
       - name: Scan tracked files and PR history for secrets
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          docker run --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 dir /repo --redact
+          docker run --pull=never --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo -v "$PWD:/repo:ro" "$GITLEAKS_IMAGE" dir /repo --redact
           if [[ -n "$BASE_SHA" && -n "$HEAD_SHA" ]]; then
-            docker run --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git /repo --redact --log-opts="$BASE_SHA..$HEAD_SHA"
+            docker run --pull=never --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo -v "$PWD:/repo:ro" "$GITLEAKS_IMAGE" git /repo --redact --log-opts="$BASE_SHA..$HEAD_SHA"
           fi
