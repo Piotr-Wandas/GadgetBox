@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  GADGETBOX_POSTGRES_IMAGE: public.ecr.aws/docker/library/postgres:17
+
 concurrency:
   group: database-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true

@@ -21,6 +21,22 @@ FAIL zwraca kod 1. Testy są wykonywane w oddzielnych sesjach psql,
 z `ON_ERROR_STOP=1`. Zestaw testów jest wykrywany automatycznie.
 Nie należy maskować błędów SQL ani usuwać istniejących asercji.
 
+## Rejestry obrazów i odporność CI
+
+GitHub Actions pobiera oficjalny obraz PostgreSQL 17 z Amazon ECR Public
+(`public.ecr.aws/docker/library/postgres:17`) zarówno dla PR, jak i benchmarków.
+Lokalny runner domyślnie używa `postgres:17`; można nadpisać obraz zmienną
+`GADGETBOX_POSTGRES_IMAGE`. Gitleaks pochodzi z oficjalnego GHCR, z wersją
+8.24.3 i przypiętym digestem w workflow. Żaden z tych workflow nie wymaga
+logowania do Docker Hub.
+
+Pobieranie obrazu ma trzy próby, limit 120 s na próbę i przerwy 5 oraz 10 s.
+Kontener uruchamia się wyłącznie po udanym pobraniu (`--pull=never`).
+Nieudane pobranie PostgreSQL jest osobnym przypadkiem w raporcie JUnit;
+nie oznacza wykonania testów SQL. Błąd pobrania lub skanowania Gitleaks
+nadal blokuje wymagany status. W razie awarii rejestru należy sprawdzić logi
+i ponowić nieudane zadania po przywróceniu dostępności.
+
 ## Obowiązkowe kontrole
 
 | Status check | Zakres |

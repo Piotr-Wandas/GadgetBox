@@ -11,6 +11,8 @@ import time
 import uuid
 import xml.etree.ElementTree as ET
 
+from pull_ci_image import pull_image
+
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS = "'staging','core','mart'"
 REQUIRED = {"t_e7_01_raport_skl000123.sql", "t_e7_02_kontrole_jakosci.sql",
@@ -58,17 +60,18 @@ class Runner:
         self.container = "gadgetbox-ci-" + uuid.uuid4().hex[:12]
         self.results = []
         self.database = "gadgetbox_ci"
+        self.image = os.getenv("GADGETBOX_POSTGRES_IMAGE", "postgres:17")
 
     def docker(self, *args, **kwargs):
         return run(["docker", *args], **kwargs)
 
     def start(self):
-        args = ["run", "--rm", "-d", "--name", self.container, "--network", "none",
+        args = ["run", "--pull=never", "--rm", "-d", "--name", self.container, "--network", "none",
                 "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "-e", "POSTGRES_DB=gadgetbox_ci",
                 "-v", f"{ROOT}:/repo:ro"]
         if self.base:
             args += ["-v", f"{self.base}:/base:ro"]
-        self.docker(*args, "postgres:17", timeout=300)
+        self.docker(*args, self.image, timeout=120)
         for _ in range(60):
             try:
                 self.docker("exec", self.container, "pg_isready", "-U", "postgres", "-d", self.database)
@@ -190,6 +193,8 @@ class Runner:
             self.case(rel, lambda rel=rel: self.psql("-f", "/repo/" + rel))
 
     def execute(self, performance=False):
+        if not self.case("postgresql 17 image pull", lambda: pull_image(self.image)):
+            return
         if not self.case("postgresql 17 startup", self.start):
             return
         previous = None
