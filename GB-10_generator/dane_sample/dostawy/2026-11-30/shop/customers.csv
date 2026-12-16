@@ -1,0 +1,259 @@
+customer_ref,email,first_name,last_name,phone,street,city,postal_code,segment,segment_since,updated_at
+K-000080,adam.lewandowski9270@example.test,Adam,Lewandowski,+48 000 593 912,ul. Szkolna 60,Łódź,90-870,B2B,2026-11-08,2026-11-08T15:15:00+01:00
+K-000338,maria.wojcik4640@example.test,Maria,Wójcik,+48 000 887 596,ul. Kolejowa 12,Płock,09-166,B2B,2026-11-19,2026-11-19T13:49:00+01:00
+K-000372,magdalena.wozniak147@example.test,Magdalena,Woźniak,+48 000 310 557,ul. Polna 13,Kielce,25-553,B2B,2026-11-01,2026-11-01T09:23:00+01:00
+K-000601,weronika.krol6346@example.test,Weronika,Król,+48 000 340 864,ul. Jasna 52,Warszawa,00-737,B2B,2026-11-06,2026-11-06T09:18:00+01:00
+K-000643,anna.piotrowska5@example.test,Anna,Piotrowska,+48 000 608 206,ul. Kościuszki 59,Kraków,30-731,B2B,2026-11-17,2026-11-17T14:23:00+01:00
+K-000715,lukasz.kowalski9371@example.test,Łukasz,Kowalski,+48 000 165 134,ul. Kwiatowa 112,Bydgoszcz,85-339,B2B,2026-11-27,2026-11-27T15:55:00+01:00
+K-000772,marcin.kaminski2411@example.test,Marcin,Kamiński,+48 000 502 745,ul. Kościuszki 72,Poznań,60-652,B2C,2026-11-01,2026-11-01T02:30:11+01:00
+K-000773,biuro.alfatrade666@example.test,,Alfa Trade sp.j.,+48 000 316 075,ul. Szkolna 101/62,Bielsko-Biała,43-243,B2B,2026-11-01,2026-11-01T15:55:09+01:00
+K-000774,mateusz.krawczyk9116@example.test,Mateusz,Krawczyk,+48 000 197 750,ul. Zielona 45/44,Rzeszów,35-513,B2C,2026-11-01,2026-11-01T10:27:29+01:00
+K-000775,lukasz.majewski5062@example.test,Łukasz,Majewski,+48 000 850 815,ul. Parkowa 82/78,Szczecin,70-208,B2C,2026-11-01,2026-11-01T20:42:04+01:00
+K-000776,aleksandra.wrobel2195@example.test,Aleksandra,Wróbel,+48 000 572 219,ul. Kwiatowa 95,Gdańsk,80-844,B2C,2026-11-01,2026-11-01T20:51:27+01:00
+K-000777,zofia.wojcik3040@example.test,Zofia,Wójcik,+48 000 491 871,ul. Polna 4/37,Kielce,25-419,B2C,2026-11-02,2026-11-02T07:32:07+01:00
+K-000778,szymon.wrobel701@example.test,Szymon,Wróbel,+48 000 663 916,ul. Parkowa 10/78,Koszalin,75-509,B2C,2026-11-02,2026-11-02T03:31:47+01:00
+K-000779,karolina.majewska6073@example.test,Karolina,Majewska,+48 000 723 245,ul. Zielona 55/25,Opole,45-111,B2C,2026-11-02,2026-11-02T09:11:13+01:00
+K-000780,biuro.novalogistics889@example.test,,Nova Logistics sp. z o.o.,+48 000 139 872,ul. Kwiatowa 51,Kraków,30-417,B2B,2026-11-02,2026-11-02T11:27:24+01:00
+K-000781,karolina.nowak6638@example.test,Karolina,Nowak,+48 000 274 918,ul. Leśna 24/17,Gdańsk,80-626,B2C,2026-11-02,2026-11-02T12:56:32+01:00
+K-000782,aleksandra.wrobel2076@example.test,Aleksandra,Wróbel,+48 000 220 057,ul. Jasna 18,Opole,45-021,B2C,2026-11-02,2026-11-02T21:26:15+01:00
+K-000783,szymon.wozniak519@example.test,Szymon,Woźniak,+48 000 355 643,ul. Brzozowa 82,Warszawa,00-152,B2C,2026-11-02,2026-11-02T18:49:17+01:00
+K-000784,rafal.zielinski3369@example.test,Rafał,Zieliński,+48 000 186 792,ul. Ogrodowa 9,Warszawa,00-901,B2C,2026-11-03,2026-11-03T03:47:29+01:00
+K-000785,malgorzata.kozlowska6192@example.test,Małgorzata,Kozłowska,+48 000 330 278,ul. Piłsudskiego 37,Poznań,60-279,B2C,2026-11-03,2026-11-03T11:57:01+01:00
+K-000786,marta.szymanska5442@example.test,Marta,Szymańska,+48 000 645 244,ul. Zielona 79/61,Łódź,90-133,B2C,2026-11-03,2026-11-03T13:30:55+01:00
+K-000787,maria.piotrowska1681@example.test,Maria,Piotrowska,+48 000 039 608,ul. Piłsudskiego 88,Katowice,40-976,B2C,2026-11-03,2026-11-03T16:37:06+01:00
+K-000788,monika.kwiatkowska2558@example.test,Monika,Kwiatkowska,+48 000 334 392,ul. Słoneczna 5/5,Częstochowa,42-492,B2C,2026-11-03,2026-11-03T20:13:04+01:00
+K-000789,jakub.majewski9910@example.test,Jakub,Majewski,+48 000 025 528,ul. Mickiewicza 32/79,Bydgoszcz,85-569,B2C,2026-11-03,2026-11-03T20:03:57+01:00
+K-000790,lukasz.pawlowski2812@example.test,Łukasz,Pawłowski,+48 000 123 703,ul. Sienkiewicza 12,Poznań,60-672,B2C,2026-11-03,2026-11-03T14:39:34+01:00
+K-000791,lukasz.wieczorek6578@example.test,Łukasz,Wieczorek,+48 000 273 271,ul. Leśna 85,Wrocław,50-614,B2C,2026-11-04,2026-11-04T00:33:23+01:00
+K-000792,grzegorz.kowalczyk7789@example.test,Grzegorz,Kowalczyk,+48 000 959 496,ul. Wiejska 32/8,Zabrze,41-692,B2C,2026-11-04,2026-11-04T11:48:13+01:00
+K-000793,sebastian.kaminski627@example.test,Sebastian,Kamiński,+48 000 407 982,ul. Szkolna 115,Sosnowiec,41-105,B2C,2026-11-04,2026-11-04T12:13:32+01:00
+K-000794,krystyna.jankowska4735@example.test,Krystyna,Jankowska,+48 000 626 929,ul. Jasna 65,Warszawa,00-916,B2C,2026-11-04,2026-11-04T12:28:22+01:00
+K-000795,agnieszka.wrobel1372@example.test,Agnieszka,Wróbel,+48 000 343 985,ul. Parkowa 11/64,Warszawa,00-636,B2C,2026-11-04,2026-11-04T14:04:22+01:00
+K-000796,zofia.jaworska5094@example.test,Zofia,Jaworska,+48 000 723 678,ul. Polna 52/69,Kielce,25-839,B2C,2026-11-04,2026-11-04T21:26:09+01:00
+K-000797,zofia.pawlowska826@example.test,Zofia,Pawłowska,+48 000 519 506,ul. Lipowa 46,Gdynia,81-760,B2C,2026-11-04,2026-11-04T23:17:23+01:00
+K-000798,karolina.krol2519@example.test,Karolina,Król,+48 000 432 606,ul. Szkolna 44/69,Częstochowa,42-441,B2C,2026-11-05,2026-11-05T08:28:57+01:00
+K-000799,maciej.wisniewski6010@example.test,Maciej,Wiśniewski,+48 000 179 991,ul. Polna 66,Poznań,60-436,B2C,2026-11-05,2026-11-05T11:08:32+01:00
+K-000800,barbara.wozniak9709@example.test,Barbara,Woźniak,+48 000 589 494,ul. Szkolna 5/8,Gdańsk,80-693,B2C,2026-11-05,2026-11-05T17:27:29+01:00
+K-000801,kamil.kozlowski1991@example.test,Kamil,Kozłowski,+48 000 296 313,ul. Krótka 9,Warszawa,00-254,B2C,2026-11-05,2026-11-05T18:20:38+01:00
+K-000802,marta.olszewska424@example.test,Marta,Olszewska,+48 000 341 680,ul. Słoneczna 15/79,Warszawa,00-127,B2C,2026-11-05,2026-11-05T18:45:29+01:00
+K-000803,biuro.vectorhandel644@example.test,,Vector Handel sp.j.,+48 000 615 330,ul. Wiejska 105,Wrocław,50-306,B2B,2026-11-05,2026-11-05T20:14:41+01:00
+K-000804,agnieszka.michalska4946@example.test,Agnieszka,Michalska,+48 000 440 810,ul. Brzozowa 78/63,Poznań,60-692,B2C,2026-11-06,2026-11-06T08:45:09+01:00
+K-000805,lukasz.wisniewski3596@example.test,Łukasz,Wiśniewski,+48 000 879 061,ul. Ogrodowa 99,Gorzów Wielkopolski,66-054,B2C,2026-11-06,2026-11-06T08:48:28+01:00
+K-000806,anna.malinowska8654@example.test,Anna,Malinowska,+48 000 112 775,ul. Kolejowa 18/78,Łódź,90-006,B2C,2026-11-06,2026-11-06T14:42:37+01:00
+K-000807,kamil.majewski8045@example.test,Kamil,Majewski,+48 000 533 411,ul. Zielona 38/59,Olsztyn,10-849,B2C,2026-11-06,2026-11-06T11:31:42+01:00
+K-000808,monika.mazur3406@example.test,Monika,Mazur,+48 000 805 256,ul. Parkowa 41,Wrocław,50-338,B2C,2026-11-07,2026-11-07T16:13:34+01:00
+K-000809,barbara.wieczorek9300@example.test,Barbara,Wieczorek,+48 000 259 635,ul. Długa 18/49,Bielsko-Biała,43-302,B2C,2026-11-07,2026-11-07T17:19:51+01:00
+K-000810,weronika.kowalska3536@example.test,Weronika,Kowalska,+48 000 975 503,ul. Szkolna 107,Kraków,30-745,B2C,2026-11-08,2026-11-08T04:04:33+01:00
+K-000811,barbara.krawczyk6951@example.test,Barbara,Krawczyk,+48 000 998 038,ul. Długa 64,Opole,45-627,B2C,2026-11-08,2026-11-08T10:42:27+01:00
+K-000812,michal.malinowski451@example.test,Michał,Malinowski,+48 000 068 944,ul. Kościuszki 79,Warszawa,00-300,B2C,2026-11-08,2026-11-08T14:58:06+01:00
+K-000813,monika.kowalska6926@example.test,Monika,Kowalska,+48 000 691 788,ul. Zielona 8,Kraków,30-201,B2C,2026-11-08,2026-11-08T22:04:46+01:00
+K-000814,anna.wozniak1673@example.test,Anna,Woźniak,+48 000 411 328,ul. Długa 117,Kraków,30-548,B2C,2026-11-09,2026-11-09T09:25:38+01:00
+K-000815,maciej.jaworski4005@example.test,Maciej,Jaworski,+48 000 965 003,ul. Kościuszki 22,Gdynia,81-707,B2C,2026-11-09,2026-11-09T09:59:49+01:00
+K-000816,piotr.stepien8215@example.test,Piotr,Stępień,+48 000 435 226,ul. Brzozowa 78,Katowice,40-002,B2C,2026-11-09,2026-11-09T18:41:24+01:00
+K-000817,biuro.argostudio648@example.test,,Argo Studio sp.j.,+48 000 308 984,ul. Krótka 48,Radom,26-529,B2B,2026-11-10,2026-11-10T07:02:21+01:00
+K-000818,agnieszka.jankowska9342@example.test,Agnieszka,Jankowska,+48 000 645 679,ul. Mostowa 111,Zielona Góra,65-563,B2C,2026-11-10,2026-11-10T07:43:14+01:00
+K-000819,natalia.wieczorek3472@example.test,Natalia,Wieczorek,+48 000 314 164,ul. Lipowa 83/26,Poznań,60-578,B2C,2026-11-10,2026-11-10T11:54:21+01:00
+K-000820,natalia.piotrowska8409@example.test,Natalia,Piotrowska,+48 000 788 051,ul. Szkolna 29/24,Toruń,87-196,B2C,2026-11-10,2026-11-10T13:04:49+01:00
+K-000821,dariusz.jankowski1648@example.test,Dariusz,Jankowski,+48 000 878 476,ul. Mickiewicza 106,Warszawa,00-680,B2C,2026-11-10,2026-11-10T15:30:40+01:00
+K-000822,joanna.jablonska8038@example.test,Joanna,Jabłońska,+48 000 740 773,ul. Polna 2,Poznań,60-097,B2C,2026-11-10,2026-11-10T18:04:38+01:00
+K-000823,marcin.olszewski7973@example.test,Marcin,Olszewski,+48 000 426 442,ul. Kwiatowa 73/63,Opole,45-645,B2C,2026-11-10,2026-11-10T11:29:13+01:00
+K-000824,szymon.grabowski5517@example.test,Szymon,Grabowski,+48 000 888 208,ul. Sienkiewicza 66,Wrocław,50-566,B2C,2026-11-10,2026-11-10T20:56:51+01:00
+K-000825,jakub.jankowski656@example.test,Jakub,Jankowski,+48 000 043 310,ul. Kwiatowa 42/47,Warszawa,00-280,B2C,2026-11-10,2026-11-10T21:31:01+01:00
+K-000826,dariusz.krawczyk7148@example.test,Dariusz,Krawczyk,+48 000 385 159,ul. Leśna 5,Wrocław,50-051,B2C,2026-11-10,2026-11-10T21:49:59+01:00
+K-000827,jakub.dabrowski9127@example.test,Jakub,Dąbrowski,+48 000 976 929,ul. Słoneczna 115,Wrocław,50-439,B2C,2026-11-11,2026-11-11T13:45:34+01:00
+K-000828,marcin.malinowski5008@example.test,Marcin,Malinowski,+48 000 638 093,ul. Polna 72,Warszawa,00-557,B2C,2026-11-11,2026-11-11T15:57:52+01:00
+K-000829,michal.wrobel6018@example.test,Michał,Wróbel,+48 000 959 872,ul. Leśna 75/51,Bydgoszcz,85-746,B2C,2026-11-11,2026-11-11T21:55:56+01:00
+K-000830,ewa.majewska4087@example.test,Ewa,Majewska,+48 000 723 442,ul. Wiejska 46,Radom,26-732,B2C,2026-11-11,2026-11-11T04:03:20+01:00
+K-000831,sebastian.krawczyk6545@example.test,Sebastian,Krawczyk,+48 000 516 974,ul. Słoneczna 98,Poznań,60-976,B2C,2026-11-12,2026-11-12T10:07:16+01:00
+K-000832,malgorzata.kozlowska9732@example.test,Małgorzata,Kozłowska,+48 000 610 751,ul. Zielona 41/25,Radom,26-764,B2C,2026-11-12,2026-11-12T16:19:18+01:00
+K-000833,marcin.jankowski3619@example.test,Marcin,Jankowski,+48 000 780 673,ul. Kolejowa 28,Bydgoszcz,85-301,B2C,2026-11-12,2026-11-12T09:44:37+01:00
+K-000834,malgorzata.stepien3513@example.test,Małgorzata,Stępień,+48 000 667 640,ul. Mickiewicza 109/58,Toruń,87-058,B2C,2026-11-12,2026-11-12T05:14:27+01:00
+K-000835,maciej.jankowski7041@example.test,Maciej,Jankowski,+48 000 587 485,ul. Kwiatowa 98/79,Sosnowiec,41-876,B2C,2026-11-13,2026-11-13T09:11:27+01:00
+K-000836,anna.jaworska138@example.test,Anna,Jaworska,+48 000 938 441,ul. Mickiewicza 67,Bielsko-Biała,43-527,B2C,2026-11-13,2026-11-13T03:52:51+01:00
+K-000837,lukasz.wojcik6033@example.test,Łukasz,Wójcik,+48 000 005 642,ul. Kwiatowa 6,Toruń,87-057,B2C,2026-11-13,2026-11-13T13:40:51+01:00
+K-000838,sebastian.kaminski5805@example.test,Sebastian,Kamiński,+48 000 655 872,ul. Mostowa 22/33,Gdańsk,80-191,B2C,2026-11-13,2026-11-13T14:31:48+01:00
+K-000839,magdalena.jankowska4699@example.test,Magdalena,Jankowska,+48 000 588 256,ul. Wiejska 86,Gliwice,44-187,B2C,2026-11-13,2026-11-13T18:15:33+01:00
+K-000840,weronika.wojcik2038@example.test,Weronika,Wójcik,+48 000 279 161,ul. Jasna 97,Gdańsk,80-283,B2C,2026-11-13,2026-11-13T11:37:19+01:00
+K-000841,maria.malinowska1977@example.test,Maria,Malinowska,+48 000 523 093,ul. Mickiewicza 90/28,Bielsko-Biała,43-954,B2C,2026-11-13,2026-11-13T20:24:00+01:00
+K-000842,zofia.mazur5455@example.test,Zofia,Mazur,+48 000 323 787,ul. Szkolna 102,Wrocław,50-193,B2C,2026-11-13,2026-11-13T20:29:27+01:00
+K-000843,biuro.kappamarket699@example.test,,Kappa Market S.A.,+48 000 766 085,ul. Piłsudskiego 46/2,Częstochowa,42-349,B2B,2026-11-13,2026-11-13T21:17:10+01:00
+K-000844,krystyna.krawczyk1515@example.test,Krystyna,Krawczyk,+48 000 716 837,ul. Lipowa 108,Gdańsk,80-158,B2C,2026-11-13,2026-11-13T22:43:13+01:00
+K-000845,anna.jankowska4828@example.test,Anna,Jankowska,+48 000 593 659,ul. Ogrodowa 41,Częstochowa,42-302,B2C,2026-11-14,2026-11-14T05:48:10+01:00
+K-000846,biuro.vectorbiuro273@example.test,,Vector Biuro sp. z o.o.,+48 000 492 614,ul. Kościuszki 7/23,Gdańsk,80-270,B2B,2026-11-14,2026-11-14T06:56:05+01:00
+K-000847,bartosz.jablonski5255@example.test,Bartosz,Jabłoński,+48 000 108 168,ul. Piłsudskiego 68,Bielsko-Biała,43-408,B2C,2026-11-14,2026-11-14T10:17:54+01:00
+K-000848,lukasz.kowalczyk2604@example.test,Łukasz,Kowalczyk,+48 000 173 090,ul. Wiejska 28/19,Tychy,43-029,B2C,2026-11-13,2026-11-13T12:45:17+01:00
+K-000849,barbara.wieczorek4099@example.test,Barbara,Wieczorek,+48 000 110 276,ul. Mickiewicza 20,Poznań,60-532,B2C,2026-11-14,2026-11-14T05:28:17+01:00
+K-000850,magdalena.stepien2978@example.test,Magdalena,Stępień,+48 000 541 616,ul. Kościuszki 79,Gdynia,81-493,B2C,2026-11-14,2026-11-14T14:27:28+01:00
+K-000851,piotr.kowalczyk6975@example.test,Piotr,Kowalczyk,+48 000 426 571,ul. Szkolna 90,Tychy,43-141,B2C,2026-11-14,2026-11-14T20:06:36+01:00
+K-000852,grzegorz.wrobel8303@example.test,Grzegorz,Wróbel,+48 000 517 476,ul. Mostowa 118/74,Płock,09-049,B2C,2026-11-15,2026-11-15T11:52:35+01:00
+K-000853,weronika.zajac1411@example.test,Weronika,Zając,+48 000 691 627,ul. Kościuszki 87/19,Wrocław,50-763,B2C,2026-11-15,2026-11-15T20:50:09+01:00
+K-000854,natalia.grabowska4359@example.test,Natalia,Grabowska,+48 000 655 003,ul. Parkowa 116,Lublin,20-192,B2C,2026-11-16,2026-11-16T11:29:44+01:00
+K-000855,anna.michalska5885@example.test,Anna,Michalska,+48 000 805 342,ul. Mostowa 100/70,Warszawa,00-417,B2C,2026-11-16,2026-11-16T16:59:15+01:00
+K-000856,mateusz.zielinski9594@example.test,Mateusz,Zieliński,+48 000 754 018,ul. Słoneczna 68/56,Warszawa,00-606,B2C,2026-11-16,2026-11-16T17:40:21+01:00
+K-000857,weronika.pawlowska7631@example.test,Weronika,Pawłowska,+48 000 149 512,ul. Szkolna 31,Bydgoszcz,85-816,B2C,2026-11-16,2026-11-16T18:34:01+01:00
+K-000858,biuro.argohandel367@example.test,,Argo Handel sp. z o.o.,+48 000 862 489,ul. Długa 21,Bydgoszcz,85-306,B2B,2026-11-16,2026-11-16T18:58:01+01:00
+K-000859,kamil.wisniewski8383@example.test,Kamil,Wiśniewski,+48 000 334 874,ul. Krótka 79,Lublin,20-798,B2C,2026-11-16,2026-11-16T21:35:13+01:00
+K-000860,agnieszka.wrobel6938@example.test,Agnieszka,Wróbel,+48 000 922 547,ul. Kwiatowa 32/2,Białystok,15-850,B2C,2026-11-17,2026-11-17T08:03:51+01:00
+K-000861,pawel.wisniewski1276@example.test,Paweł,Wiśniewski,+48 000 209 244,ul. Jasna 15,Szczecin,70-924,B2C,2026-11-17,2026-11-17T10:09:21+01:00
+K-000862,mateusz.piotrowski8424@example.test,Mateusz,Piotrowski,+48 000 118 528,ul. Sienkiewicza 13,Opole,45-252,B2C,2026-11-16,2026-11-16T23:03:11+01:00
+K-000863,weronika.jaworska9287@example.test,Weronika,Jaworska,+48 000 415 917,ul. Kościuszki 60/33,Kraków,30-983,B2C,2026-11-17,2026-11-17T11:59:52+01:00
+K-000864,pawel.michalski6891@example.test,Paweł,Michalski,+48 000 627 518,ul. Krótka 38/14,Warszawa,00-310,B2C,2026-11-17,2026-11-17T00:47:43+01:00
+K-000865,maria.mazur6224@example.test,Maria,Mazur,+48 000 182 273,ul. Długa 112,Lublin,20-587,B2C,2026-11-17,2026-11-17T21:15:25+01:00
+K-000866,kamil.wozniak9793@example.test,Kamil,Woźniak,+48 000 122 502,ul. Mostowa 7,Tychy,43-837,B2C,2026-11-17,2026-11-17T21:56:34+01:00
+K-000867,marcin.wojcik7626@example.test,Marcin,Wójcik,+48 000 506 715,ul. Kolejowa 18,Lublin,20-386,B2C,2026-11-17,2026-11-17T22:56:37+01:00
+K-000868,adam.kozlowski9815@example.test,Adam,Kozłowski,+48 000 804 726,ul. Wiejska 50/45,Szczecin,70-900,B2C,2026-11-18,2026-11-18T08:51:37+01:00
+K-000869,krystyna.mazur7754@example.test,Krystyna,Mazur,+48 000 287 454,ul. Lipowa 51/16,Warszawa,00-465,B2C,2026-11-18,2026-11-18T09:54:44+01:00
+K-000870,maria.wieczorek5587@example.test,Maria,Wieczorek,+48 000 713 521,ul. Lipowa 52/9,Bielsko-Biała,43-437,B2C,2026-11-18,2026-11-18T01:10:50+01:00
+K-000871,biuro.sigmaserwis671@example.test,,Sigma Serwis S.A.,+48 000 057 045,ul. Kwiatowa 87/28,Toruń,87-485,B2B,2026-11-18,2026-11-18T17:10:44+01:00
+K-000872,malgorzata.wrobel9150@example.test,Małgorzata,Wróbel,+48 000 359 540,ul. Leśna 115/71,Radom,26-275,B2C,2026-11-18,2026-11-18T17:47:56+01:00
+K-000873,dorota.michalska6858@example.test,Dorota,Michalska,+48 000 416 790,ul. Słoneczna 71,Poznań,60-968,B2C,2026-11-18,2026-11-18T17:46:37+01:00
+K-000874,jakub.wisniewski5444@example.test,Jakub,Wiśniewski,+48 000 658 299,ul. Brzozowa 98,Olsztyn,10-821,B2C,2026-11-18,2026-11-18T22:48:20+01:00
+K-000875,ewa.wisniewska9674@example.test,Ewa,Wiśniewska,+48 000 478 739,ul. Szkolna 23/36,Tarnów,33-901,B2C,2026-11-18,2026-11-18T23:32:36+01:00
+K-000876,maria.nowak5738@example.test,Maria,Nowak,+48 000 753 569,ul. Brzozowa 54/25,Gdynia,81-019,B2C,2026-11-19,2026-11-19T07:23:42+01:00
+K-000877,dariusz.kowalczyk988@example.test,Dariusz,Kowalczyk,+48 000 126 144,ul. Leśna 82,Gorzów Wielkopolski,66-382,B2C,2026-11-19,2026-11-19T10:24:10+01:00
+K-000878,zofia.jankowska8085@example.test,Zofia,Jankowska,+48 000 409 936,ul. Szkolna 60,Toruń,87-514,B2C,2026-11-18,2026-11-18T23:18:28+01:00
+K-000879,andrzej.pawlowski7368@example.test,Andrzej,Pawłowski,+48 000 129 896,ul. Piłsudskiego 49,Bydgoszcz,85-526,B2C,2026-11-19,2026-11-19T13:59:37+01:00
+K-000880,piotr.wojcik5037@example.test,Piotr,Wójcik,+48 000 058 335,ul. Kwiatowa 6,Wrocław,50-385,B2C,2026-11-19,2026-11-19T15:59:25+01:00
+K-000881,biuro.novaserwis554@example.test,,Nova Serwis sp.j.,+48 000 117 527,ul. Polna 65,Zabrze,41-338,B2B,2026-11-19,2026-11-19T17:19:56+01:00
+K-000882,rafal.michalski5113@example.test,Rafał,Michalski,+48 000 544 522,ul. Polna 16,Poznań,60-010,B2C,2026-11-19,2026-11-19T21:14:44+01:00
+K-000883,natalia.wozniak38@example.test,Natalia,Woźniak,+48 000 046 250,ul. Polna 46,Gdańsk,80-786,B2C,2026-11-19,2026-11-19T23:17:20+01:00
+K-000884,krzysztof.zajac1215@example.test,Krzysztof,Zając,+48 000 518 691,ul. Mickiewicza 3,Bydgoszcz,85-680,B2C,2026-11-19,2026-11-19T07:52:56+01:00
+K-000885,maria.michalska4587@example.test,Maria,Michalska,+48 000 131 636,ul. Krótka 86/27,Rzeszów,35-454,B2C,2026-11-20,2026-11-20T09:17:05+01:00
+K-000886,bartosz.pawlowski2235@example.test,Bartosz,Pawłowski,+48 000 289 788,ul. Sienkiewicza 63,Łódź,90-734,B2C,2026-11-19,2026-11-19T18:50:21+01:00
+K-000887,dariusz.majewski622@example.test,Dariusz,Majewski,+48 000 589 482,ul. Leśna 15/5,Warszawa,00-545,B2C,2026-11-20,2026-11-20T13:22:58+01:00
+K-000888,kamil.krawczyk4833@example.test,Kamil,Krawczyk,+48 000 019 376,ul. Słoneczna 32/68,Warszawa,00-637,B2C,2026-11-20,2026-11-20T14:32:57+01:00
+K-000889,zofia.dabrowska4553@example.test,Zofia,Dąbrowska,+48 000 023 990,ul. Kwiatowa 14/14,Gdańsk,80-962,B2C,2026-11-20,2026-11-20T19:31:40+01:00
+K-000890,malgorzata.michalska1616@example.test,Małgorzata,Michalska,+48 000 467 165,ul. Szkolna 107,Gdynia,81-458,B2C,2026-11-20,2026-11-20T21:26:09+01:00
+K-000891,paulina.jankowska7557@example.test,Paulina,Jankowska,+48 000 204 232,ul. Jasna 93/29,Gliwice,44-780,B2C,2026-11-21,2026-11-21T11:24:38+01:00
+K-000892,biuro.vectormarket776@example.test,,Vector Market S.A.,+48 000 764 419,ul. Brzozowa 75/15,Częstochowa,42-899,B2B,2026-11-21,2026-11-21T12:36:01+01:00
+K-000893,sebastian.kwiatkowski2349@example.test,Sebastian,Kwiatkowski,+48 000 638 570,ul. Kościuszki 34/46,Gorzów Wielkopolski,66-218,B2C,2026-11-20,2026-11-20T21:31:36+01:00
+K-000894,agnieszka.jablonska7646@example.test,Agnieszka,Jabłońska,+48 000 857 468,ul. Wiejska 37/1,Kraków,30-344,B2C,2026-11-21,2026-11-21T18:59:04+01:00
+K-000895,filip.zielinski7223@example.test,Filip,Zieliński,+48 000 542 666,ul. Leśna 90,Częstochowa,42-789,B2C,2026-11-22,2026-11-22T07:08:33+01:00
+K-000896,magdalena.mazur2110@example.test,Magdalena,Mazur,+48 000 436 134,ul. Kwiatowa 27/45,Wrocław,50-174,B2C,2026-11-22,2026-11-22T10:28:49+01:00
+K-000897,krzysztof.grabowski4791@example.test,Krzysztof,Grabowski,+48 000 711 789,ul. Sienkiewicza 58,Wrocław,50-806,B2C,2026-11-22,2026-11-22T08:48:31+01:00
+K-000898,kamil.kozlowski7151@example.test,Kamil,Kozłowski,+48 000 270 391,ul. Zielona 23,Gliwice,44-446,B2C,2026-11-22,2026-11-22T11:00:50+01:00
+K-000899,krzysztof.pawlowski6011@example.test,Krzysztof,Pawłowski,+48 000 357 792,ul. Szkolna 19/71,Warszawa,00-268,B2C,2026-11-22,2026-11-22T15:03:52+01:00
+K-000900,natalia.piotrowska1070@example.test,Natalia,Piotrowska,+48 000 190 422,ul. Jasna 11/8,Wrocław,50-259,B2C,2026-11-22,2026-11-22T18:56:48+01:00
+K-000901,joanna.wisniewska3945@example.test,Joanna,Wiśniewska,+48 000 922 103,ul. Mostowa 108,Katowice,40-506,B2C,2026-11-22,2026-11-22T09:47:37+01:00
+K-000902,barbara.zajac4388@example.test,Barbara,Zając,+48 000 540 903,ul. Lipowa 5,Gdańsk,80-408,B2C,2026-11-22,2026-11-22T20:22:47+01:00
+K-000903,agnieszka.lewandowska8058@example.test,Agnieszka,Lewandowska,+48 000 499 483,ul. Lipowa 72/65,Lublin,20-286,B2C,2026-11-22,2026-11-22T00:49:01+01:00
+K-000904,malgorzata.zielinska7530@example.test,Małgorzata,Zielińska,+48 000 296 849,ul. Kolejowa 25,Gorzów Wielkopolski,66-962,B2C,2026-11-23,2026-11-23T07:44:20+01:00
+K-000905,zofia.grabowska5778@example.test,Zofia,Grabowska,+48 000 634 413,ul. Kolejowa 9/42,Łódź,90-303,B2C,2026-11-23,2026-11-23T07:55:36+01:00
+K-000906,maciej.grabowski5183@example.test,Maciej,Grabowski,+48 000 253 749,ul. Wiejska 4,Kraków,30-122,B2C,2026-11-23,2026-11-23T09:25:57+01:00
+K-000907,dorota.wrobel1567@example.test,Dorota,Wróbel,+48 000 780 440,ul. Parkowa 87,Sosnowiec,41-253,B2C,2026-11-22,2026-11-22T11:55:41+01:00
+K-000908,sebastian.majewski1801@example.test,Sebastian,Majewski,+48 000 909 320,ul. Kolejowa 102/69,Opole,45-285,B2C,2026-11-23,2026-11-23T13:10:05+01:00
+K-000909,szymon.jaworski1644@example.test,Szymon,Jaworski,+48 000 034 142,ul. Polna 10/13,Łódź,90-084,B2C,2026-11-23,2026-11-23T13:54:17+01:00
+K-000910,justyna.stepien3158@example.test,Justyna,Stępień,+48 000 698 898,ul. Kościuszki 117,Toruń,87-091,B2C,2026-11-23,2026-11-23T15:05:51+01:00
+K-000911,mateusz.majewski9226@example.test,Mateusz,Majewski,+48 000 265 032,ul. Słoneczna 99,Sosnowiec,41-287,B2C,2026-11-23,2026-11-23T15:19:59+01:00
+K-000912,magdalena.kowalska5403@example.test,Magdalena,Kowalska,+48 000 635 153,ul. Ogrodowa 56/41,Gdańsk,80-256,B2C,2026-11-23,2026-11-23T15:14:48+01:00
+K-000913,agnieszka.kwiatkowska2172@example.test,Agnieszka,Kwiatkowska,+48 000 410 167,ul. Jasna 50/56,Kraków,30-210,B2C,2026-11-23,2026-11-23T17:44:46+01:00
+K-000914,katarzyna.wrobel4938@example.test,Katarzyna,Wróbel,+48 000 448 155,ul. Polna 68,Gdańsk,80-235,B2C,2026-11-23,2026-11-23T18:25:47+01:00
+K-000915,dorota.kwiatkowska4883@example.test,Dorota,Kwiatkowska,+48 000 645 722,ul. Słoneczna 36,Lublin,20-080,B2C,2026-11-23,2026-11-23T18:48:31+01:00
+K-000916,andrzej.majewski461@example.test,Andrzej,Majewski,+48 000 339 711,ul. Krótka 32/6,Warszawa,00-239,B2C,2026-11-23,2026-11-23T19:58:23+01:00
+K-000917,pawel.jankowski5763@example.test,Paweł,Jankowski,+48 000 696 011,ul. Sienkiewicza 11,Zabrze,41-035,B2C,2026-11-23,2026-11-23T23:23:02+01:00
+K-000918,dorota.mazur7148@example.test,Dorota,Mazur,+48 000 260 758,ul. Polna 15,Warszawa,00-814,B2C,2026-11-24,2026-11-24T08:06:52+01:00
+K-000919,maciej.zielinski800@example.test,Maciej,Zieliński,+48 000 267 833,ul. Długa 81,Warszawa,00-259,B2C,2026-11-24,2026-11-24T08:50:59+01:00
+K-000920,jakub.jablonski5140@example.test,Jakub,Jabłoński,+48 000 746 330,ul. Piłsudskiego 100,Warszawa,00-317,B2C,2026-11-24,2026-11-24T08:47:43+01:00
+K-000921,dorota.kowalczyk483@example.test,Dorota,Kowalczyk,+48 000 258 191,ul. Brzozowa 58/9,Bielsko-Biała,43-993,B2C,2026-11-24,2026-11-24T09:54:29+01:00
+K-000922,kamil.kozlowski5433@example.test,Kamil,Kozłowski,+48 000 431 277,ul. Piłsudskiego 33,Wrocław,50-205,B2C,2026-11-23,2026-11-23T13:18:20+01:00
+K-000923,jakub.stepien4505@example.test,Jakub,Stępień,+48 000 931 886,ul. Mostowa 114,Szczecin,70-741,B2C,2026-11-24,2026-11-24T11:30:47+01:00
+K-000924,zofia.wisniewska2195@example.test,Zofia,Wiśniewska,+48 000 434 903,ul. Kwiatowa 32,Szczecin,70-846,B2C,2026-11-24,2026-11-24T01:37:59+01:00
+K-000925,tomasz.kaminski4079@example.test,Tomasz,Kamiński,+48 000 323 023,ul. Lipowa 109,Gdynia,81-638,B2C,2026-11-24,2026-11-24T19:49:09+01:00
+K-000926,aleksandra.jaworska1175@example.test,Aleksandra,Jaworska,+48 000 198 374,ul. Polna 99/27,Kielce,25-773,B2C,2026-11-24,2026-11-24T12:53:56+01:00
+K-000927,michal.stepien1355@example.test,Michał,Stępień,+48 000 904 375,ul. Jasna 35,Zielona Góra,65-171,B2C,2026-11-24,2026-11-24T22:23:17+01:00
+K-000928,aleksandra.wisniewska516@example.test,Aleksandra,Wiśniewska,+48 000 403 976,ul. Leśna 37,Warszawa,00-303,B2C,2026-11-24,2026-11-24T13:10:32+01:00
+K-000929,maria.zajac7950@example.test,Maria,Zając,+48 000 000 316,ul. Szkolna 92/69,Białystok,15-409,B2C,2026-11-24,2026-11-24T23:50:18+01:00
+K-000930,dorota.lewandowska8006@example.test,Dorota,Lewandowska,+48 000 641 402,ul. Kolejowa 95,Zielona Góra,65-094,B2C,2026-11-25,2026-11-25T00:03:16+01:00
+K-000931,andrzej.pawlowski2572@example.test,Andrzej,Pawłowski,+48 000 416 740,ul. Sienkiewicza 72/47,Warszawa,00-515,B2C,2026-11-25,2026-11-25T05:56:48+01:00
+K-000932,magdalena.kaminska7803@example.test,Magdalena,Kamińska,+48 000 364 597,ul. Lipowa 21,Katowice,40-408,B2C,2026-11-25,2026-11-25T05:57:45+01:00
+K-000933,mateusz.kozlowski7938@example.test,Mateusz,Kozłowski,+48 000 036 363,ul. Kolejowa 62,Gdynia,81-546,B2C,2026-11-24,2026-11-24T17:57:28+01:00
+K-000934,kamil.jablonski7820@example.test,Kamil,Jabłoński,+48 000 686 338,ul. Słoneczna 16,Płock,09-151,B2C,2026-11-25,2026-11-25T09:33:47+01:00
+K-000935,karolina.jablonska6570@example.test,Karolina,Jabłońska,+48 000 404 940,ul. Leśna 116/64,Łódź,90-202,B2C,2026-11-25,2026-11-25T10:19:11+01:00
+K-000936,monika.jablonska5012@example.test,Monika,Jabłońska,+48 000 356 935,ul. Mostowa 49/23,Zielona Góra,65-615,B2C,2026-11-25,2026-11-25T11:01:26+01:00
+K-000937,michal.kaminski6380@example.test,Michał,Kamiński,+48 000 480 337,ul. Kolejowa 5,Gliwice,44-348,B2C,2026-11-25,2026-11-25T11:36:48+01:00
+K-000938,agnieszka.stepien2952@example.test,Agnieszka,Stępień,+48 000 504 637,ul. Mickiewicza 33/57,Radom,26-631,B2C,2026-11-25,2026-11-25T11:53:01+01:00
+K-000939,zofia.malinowska276@example.test,Zofia,Malinowska,+48 000 790 264,ul. Lipowa 75,Warszawa,00-678,B2C,2026-11-25,2026-11-25T12:22:02+01:00
+K-000940,piotr.jankowski3594@example.test,Piotr,Jankowski,+48 000 989 094,ul. Kolejowa 10,Wrocław,50-198,B2C,2026-11-25,2026-11-25T16:51:15+01:00
+K-000941,adam.malinowski2701@example.test,Adam,Malinowski,+48 000 257 588,ul. Długa 117,Białystok,15-319,B2C,2026-11-25,2026-11-25T17:29:21+01:00
+K-000942,maciej.stepien6286@example.test,Maciej,Stępień,+48 000 609 406,ul. Wiejska 108,Gdańsk,80-141,B2C,2026-11-25,2026-11-25T19:18:58+01:00
+K-000943,lukasz.wieczorek7782@example.test,Łukasz,Wieczorek,+48 000 227 600,ul. Mostowa 75,Warszawa,00-456,B2C,2026-11-25,2026-11-25T00:28:54+01:00
+K-000944,malgorzata.stepien8260@example.test,Małgorzata,Stępień,+48 000 871 345,ul. Zielona 9,Poznań,60-411,B2C,2026-11-25,2026-11-25T21:53:51+01:00
+K-000945,marcin.jablonski6966@example.test,Marcin,Jabłoński,+48 000 093 824,ul. Zielona 97,Poznań,60-362,B2C,2026-11-26,2026-11-26T06:45:25+01:00
+K-000946,biuro.sigmamarket112@example.test,,Sigma Market sp. z o.o.,+48 000 814 111,ul. Krótka 32,Gdańsk,80-889,B2B,2026-11-26,2026-11-26T10:19:41+01:00
+K-000947,rafal.kowalski3@example.test,Rafał,Kowalski,+48 000 370 616,ul. Parkowa 111,Płock,09-580,B2C,2026-11-26,2026-11-26T10:26:19+01:00
+K-000948,pawel.nowak8625@example.test,Paweł,Nowak,+48 000 458 310,ul. Leśna 8,Szczecin,70-515,B2C,2026-11-26,2026-11-26T08:35:38+01:00
+K-000949,grzegorz.majewski8341@example.test,Grzegorz,Majewski,+48 000 914 887,ul. Mickiewicza 103,Warszawa,00-786,B2C,2026-11-26,2026-11-26T13:47:13+01:00
+K-000950,karolina.kwiatkowska3531@example.test,Karolina,Kwiatkowska,+48 000 075 139,ul. Mickiewicza 115,Gdańsk,80-748,B2C,2026-11-26,2026-11-26T13:49:51+01:00
+K-000951,biuro.vectorhandel530@example.test,,Vector Handel sp.j.,+48 000 806 932,ul. Zielona 116,Olsztyn,10-995,B2B,2026-11-26,2026-11-26T17:10:07+01:00
+K-000952,karolina.wojcik7@example.test,Karolina,Wójcik,+48 000 544 992,ul. Mostowa 40/34,Kielce,25-253,B2C,2026-11-26,2026-11-26T19:03:00+01:00
+K-000953,michal.kozlowski961@example.test,Michał,Kozłowski,+48 000 603 900,ul. Polna 29/4,Tychy,43-358,B2C,2026-11-26,2026-11-26T19:08:27+01:00
+K-000954,adam.wieczorek7402@example.test,Adam,Wieczorek,+48 000 998 123,ul. Szkolna 76,Bielsko-Biała,43-699,B2C,2026-11-26,2026-11-26T19:34:40+01:00
+K-000955,adam.kowalski8761@example.test,Adam,Kowalski,+48 000 506 481,ul. Kolejowa 101,Wrocław,50-770,B2C,2026-11-26,2026-11-26T19:48:15+01:00
+K-000956,maciej.kozlowski6129@example.test,Maciej,Kozłowski,+48 000 116 415,ul. Kwiatowa 110/25,Płock,09-685,B2C,2026-11-27,2026-11-27T06:56:16+01:00
+K-000957,bartosz.kowalski8250@example.test,Bartosz,Kowalski,+48 000 912 110,ul. Mostowa 95/37,Bydgoszcz,85-510,B2C,2026-11-27,2026-11-27T08:53:08+01:00
+K-000958,maria.krol6139@example.test,Maria,Król,+48 000 900 682,ul. Mickiewicza 2/26,Bydgoszcz,85-753,B2C,2026-11-27,2026-11-27T09:39:13+01:00
+K-000959,kamil.krawczyk6713@example.test,Kamil,Krawczyk,+48 000 590 000,ul. Polna 84,Łódź,90-486,B2C,2026-11-27,2026-11-27T10:46:18+01:00
+K-000960,monika.michalska7578@example.test,Monika,Michalska,+48 000 075 921,ul. Brzozowa 98/25,Gdynia,81-598,B2C,2026-11-27,2026-11-27T12:06:58+01:00
+K-000961,magdalena.zajac3978@example.test,Magdalena,Zając,+48 000 566 340,ul. Mickiewicza 25/26,Wrocław,50-893,B2C,2026-11-27,2026-11-27T12:14:21+01:00
+K-000962,mateusz.piotrowski1551@example.test,Mateusz,Piotrowski,+48 000 990 401,ul. Leśna 60,Kielce,25-340,B2C,2026-11-27,2026-11-27T12:57:44+01:00
+K-000963,sebastian.wojcik8116@example.test,Sebastian,Wójcik,+48 000 559 632,ul. Ogrodowa 28/55,Gdynia,81-077,B2C,2026-11-26,2026-11-26T18:13:11+01:00
+K-000964,krzysztof.wojcik5135@example.test,Krzysztof,Wójcik,+48 000 241 822,ul. Piłsudskiego 84,Rzeszów,35-992,B2C,2026-11-27,2026-11-27T13:32:18+01:00
+K-000965,lukasz.krol4522@example.test,Łukasz,Król,+48 000 516 839,ul. Kolejowa 74/42,Gdynia,81-138,B2C,2026-11-27,2026-11-27T14:22:54+01:00
+K-000966,maria.dabrowska9521@example.test,Maria,Dąbrowska,+48 000 282 196,ul. Lipowa 2/58,Opole,45-845,B2C,2026-11-27,2026-11-27T14:45:06+01:00
+K-000967,michal.pawlowski7012@example.test,Michał,Pawłowski,+48 000 508 239,ul. Piłsudskiego 110/62,Częstochowa,42-890,B2C,2026-11-27,2026-11-27T14:51:00+01:00
+K-000968,biuro.optimahandel772@example.test,,Optima Handel S.A.,+48 000 714 984,ul. Brzozowa 114/50,Katowice,40-592,B2B,2026-11-27,2026-11-27T15:35:13+01:00
+K-000969,barbara.kowalczyk8216@example.test,Barbara,Kowalczyk,+48 000 064 256,ul. Ogrodowa 106,Kraków,30-833,B2C,2026-11-27,2026-11-27T16:03:49+01:00
+K-000970,jakub.stepien9058@example.test,Jakub,Stępień,+48 000 875 612,ul. Krótka 45,Częstochowa,42-615,B2C,2026-11-27,2026-11-27T19:22:05+01:00
+K-000971,agnieszka.wojcik7262@example.test,Agnieszka,Wójcik,+48 000 278 473,ul. Mostowa 3/79,Tychy,43-573,B2C,2026-11-27,2026-11-27T19:27:40+01:00
+K-000972,sebastian.jaworski6005@example.test,Sebastian,Jaworski,+48 000 624 774,ul. Polna 70,Szczecin,70-114,B2C,2026-11-27,2026-11-27T20:17:39+01:00
+K-000973,paulina.krol4277@example.test,Paulina,Król,+48 000 008 144,ul. Leśna 73/8,Olsztyn,10-387,B2C,2026-11-27,2026-11-27T20:38:12+01:00
+K-000974,maciej.malinowski6548@example.test,Maciej,Malinowski,+48 000 268 969,ul. Szkolna 77/34,Warszawa,00-015,B2C,2026-11-27,2026-11-27T21:18:17+01:00
+K-000975,mateusz.kowalczyk198@example.test,Mateusz,Kowalczyk,+48 000 650 055,ul. Piłsudskiego 101,Rzeszów,35-690,B2C,2026-11-27,2026-11-27T21:15:39+01:00
+K-000976,filip.piotrowski3454@example.test,Filip,Piotrowski,+48 000 924 409,ul. Sienkiewicza 105/49,Katowice,40-672,B2C,2026-11-27,2026-11-27T21:25:07+01:00
+K-000977,lukasz.pawlowski4548@example.test,Łukasz,Pawłowski,+48 000 081 336,ul. Długa 40,Szczecin,70-641,B2C,2026-11-27,2026-11-27T21:53:34+01:00
+K-000978,grzegorz.zajac8271@example.test,Grzegorz,Zając,+48 000 273 369,ul. Zielona 71/9,Kielce,25-900,B2C,2026-11-27,2026-11-27T22:27:43+01:00
+K-000979,joanna.michalska8884@example.test,Joanna,Michalska,+48 000 545 470,ul. Ogrodowa 12/75,Warszawa,00-327,B2C,2026-11-27,2026-11-27T23:11:21+01:00
+K-000980,mateusz.kowalczyk268@example.test,Mateusz,Kowalczyk,+48 000 376 388,ul. Krótka 19,Kraków,30-931,B2C,2026-11-27,2026-11-27T23:18:53+01:00
+K-000981,bartosz.zajac7408@example.test,Bartosz,Zając,+48 000 578 900,ul. Brzozowa 98,Warszawa,00-309,B2C,2026-11-28,2026-11-28T00:25:38+01:00
+K-000982,piotr.krol2746@example.test,Piotr,Król,+48 000 205 774,ul. Wiejska 3,Kielce,25-784,B2C,2026-11-27,2026-11-27T22:00:52+01:00
+K-000983,marcin.jablonski2969@example.test,Marcin,Jabłoński,+48 000 123 108,ul. Krótka 99,Warszawa,00-294,B2C,2026-11-28,2026-11-28T00:31:57+01:00
+K-000984,piotr.dabrowski4030@example.test,Piotr,Dąbrowski,+48 000 432 534,ul. Kwiatowa 67,Wrocław,50-898,B2C,2026-11-28,2026-11-28T13:29:41+01:00
+K-000985,lukasz.zielinski4554@example.test,Łukasz,Zieliński,+48 000 822 766,ul. Kwiatowa 74/31,Katowice,40-701,B2C,2026-11-27,2026-11-27T17:28:18+01:00
+K-000986,paulina.mazur8825@example.test,Paulina,Mazur,+48 000 476 974,ul. Mostowa 89,Zielona Góra,65-729,B2C,2026-11-28,2026-11-28T17:26:34+01:00
+K-000987,katarzyna.grabowska5675@example.test,Katarzyna,Grabowska,+48 000 923 439,ul. Piłsudskiego 88,Warszawa,00-600,B2C,2026-11-28,2026-11-28T17:58:21+01:00
+K-000988,krystyna.piotrowska2665@example.test,Krystyna,Piotrowska,+48 000 885 586,ul. Długa 28,Tychy,43-368,B2C,2026-11-28,2026-11-28T20:13:42+01:00
+K-000989,ewa.zajac1607@example.test,Ewa,Zając,+48 000 604 832,ul. Słoneczna 49,Katowice,40-875,B2C,2026-11-28,2026-11-28T20:03:15+01:00
+K-000990,rafal.krol7509@example.test,Rafał,Król,+48 000 534 597,ul. Sienkiewicza 40,Rzeszów,35-876,B2C,2026-11-28,2026-11-28T07:39:00+01:00
+K-000991,jakub.wojcik315@example.test,Jakub,Wójcik,+48 000 356 377,ul. Mostowa 83,Warszawa,00-158,B2C,2026-11-29,2026-11-29T05:31:49+01:00
+K-000992,marcin.lewandowski8629@example.test,Marcin,Lewandowski,+48 000 624 057,ul. Kościuszki 27,Kraków,30-989,B2C,2026-11-28,2026-11-28T13:20:22+01:00
+K-000993,mateusz.nowak4726@example.test,Mateusz,Nowak,+48 000 857 245,ul. Mickiewicza 80,Białystok,15-228,B2C,2026-11-28,2026-11-28T17:16:43+01:00
+K-000994,weronika.kowalska8245@example.test,Weronika,Kowalska,+48 000 487 085,ul. Kolejowa 105,Opole,45-640,B2C,2026-11-29,2026-11-29T10:27:29+01:00
+K-000995,dorota.jaworska4343@example.test,Dorota,Jaworska,+48 000 234 697,ul. Słoneczna 17,Rzeszów,35-911,B2C,2026-11-29,2026-11-29T11:19:08+01:00
+K-000996,kamil.wieczorek2810@example.test,Kamil,Wieczorek,+48 000 266 124,ul. Sienkiewicza 75,Radom,26-766,B2C,2026-11-29,2026-11-29T11:36:06+01:00
+K-000997,dorota.wojcik3378@example.test,Dorota,Wójcik,+48 000 204 937,ul. Krótka 67/20,Rzeszów,35-475,B2C,2026-11-29,2026-11-29T12:51:20+01:00
+K-000998,karolina.wojcik6069@example.test,Karolina,Wójcik,+48 000 942 876,ul. Słoneczna 35/23,Katowice,40-291,B2C,2026-11-29,2026-11-29T14:29:53+01:00
+K-000999,ewa.olszewska1683@example.test,Ewa,Olszewska,+48 000 295 800,ul. Długa 71,Tychy,43-905,B2C,2026-11-29,2026-11-29T18:20:07+01:00
+K-001000,karolina.majewska6248@example.test,Karolina,Majewska,+48 000 471 951,ul. Brzozowa 34/47,Opole,45-398,B2C,2026-11-29,2026-11-29T20:08:29+01:00
+K-001001,piotr.kowalski3548@example.test,Piotr,Kowalski,+48 000 981 978,ul. Ogrodowa 112/52,Bydgoszcz,85-477,B2C,2026-11-29,2026-11-29T20:59:17+01:00
+K-001002,filip.piotrowski8091@example.test,Filip,Piotrowski,+48 000 550 741,ul. Zielona 86/78,Warszawa,00-863,B2C,2026-11-30,2026-11-30T07:46:02+01:00
+K-001003,krzysztof.krawczyk7557@example.test,Krzysztof,Krawczyk,+48 000 396 835,ul. Słoneczna 110/52,Bielsko-Biała,43-132,B2C,2026-11-29,2026-11-29T19:35:15+01:00
+K-001004,marcin.stepien2731@example.test,Marcin,Stępień,+48 000 388 669,ul. Kwiatowa 77/37,Zabrze,41-977,B2C,2026-11-30,2026-11-30T09:04:45+01:00
+K-001005,maciej.grabowski3708@example.test,Maciej,Grabowski,+48 000 888 330,ul. Ogrodowa 39/17,Opole,45-386,B2C,2026-11-30,2026-11-30T09:11:25+01:00
+K-001006,malgorzata.kowalska144@example.test,Małgorzata,Kowalska,+48 000 784 282,ul. Zielona 89,Kraków,30-674,B2C,2026-11-30,2026-11-30T10:34:26+01:00
+K-001007,joanna.olszewska8228@example.test,Joanna,Olszewska,+48 000 869 624,ul. Parkowa 93,Kraków,30-911,B2C,2026-11-30,2026-11-30T10:36:50+01:00
+K-001008,natalia.olszewska466@example.test,Natalia,Olszewska,+48 000 637 972,ul. Szkolna 51,Bydgoszcz,85-342,B2C,2026-11-30,2026-11-30T10:24:57+01:00
+K-001009,weronika.lewandowska9330@example.test,Weronika,Lewandowska,+48 000 402 712,ul. Jasna 46,Gliwice,44-356,B2C,2026-11-30,2026-11-30T10:48:40+01:00
+K-001010,biuro.novaserwis193@example.test,,Nova Serwis sp. z o.o.,+48 000 967 751,ul. Ogrodowa 50,Wrocław,50-750,B2B,2026-11-30,2026-11-30T11:03:46+01:00
+K-001011,magdalena.kozlowska5712@example.test,Magdalena,Kozłowska,+48 000 207 738,ul. Wiejska 86,Szczecin,70-425,B2C,2026-11-30,2026-11-30T02:48:20+01:00
+K-001012,weronika.kowalska3374@example.test,Weronika,Kowalska,+48 000 419 911,ul. Szkolna 69,Poznań,60-351,B2C,2026-11-30,2026-11-30T12:23:05+01:00
+K-001013,katarzyna.wisniewska3880@example.test,Katarzyna,Wiśniewska,+48 000 684 657,ul. Krótka 58,Warszawa,00-168,B2C,2026-11-29,2026-11-29T20:33:53+01:00
+K-001014,grzegorz.wisniewski5686@example.test,Grzegorz,Wiśniewski,+48 000 885 422,ul. Lipowa 105,Olsztyn,10-305,B2C,2026-11-30,2026-11-30T13:35:28+01:00
+K-001015,malgorzata.krol8032@example.test,Małgorzata,Król,+48 000 203 920,ul. Leśna 94/61,Warszawa,00-552,B2C,2026-11-29,2026-11-29T14:06:27+01:00
+K-001016,natalia.olszewska7985@example.test,Natalia,Olszewska,+48 000 272 718,ul. Szkolna 58,Białystok,15-282,B2C,2026-11-30,2026-11-30T14:12:43+01:00
+K-001017,andrzej.dabrowski947@example.test,Andrzej,Dąbrowski,+48 000 593 813,ul. Piłsudskiego 118,Wrocław,50-906,B2C,2026-11-30,2026-11-30T16:40:16+01:00
+K-001018,marcin.wisniewski6764@example.test,Marcin,Wiśniewski,+48 000 736 848,ul. Krótka 76,Radom,26-303,B2C,2026-11-30,2026-11-30T07:14:46+01:00
+K-001019,adam.dabrowski7776@example.test,Adam,Dąbrowski,+48 000 214 077,ul. Mickiewicza 88/67,Koszalin,75-219,B2C,2026-11-30,2026-11-30T21:15:34+01:00
+K-001020,filip.zajac9612@example.test,Filip,Zając,+48 000 929 317,ul. Jasna 67/46,Kielce,25-208,B2C,2026-11-30,2026-11-30T21:28:55+01:00
+K-001021,biuro.terrasystems777@example.test,,Terra Systems sp. z o.o.,+48 000 651 629,ul. Sienkiewicza 82/31,Opole,45-653,B2B,2026-11-30,2026-11-30T21:19:27+01:00
+K-001022,joanna.mazur176@example.test,Joanna,Mazur,+48 000 098 286,ul. Kościuszki 111/24,Szczecin,70-676,B2C,2026-11-30,2026-11-30T21:22:45+01:00
+K-501,klient501@example.test,Jan,Demo,,,Kraków,30-001,B2B,2026-11-01,2026-11-01T08:00:00+01:00
