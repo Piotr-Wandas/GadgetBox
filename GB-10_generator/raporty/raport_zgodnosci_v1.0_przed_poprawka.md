@@ -1,6 +1,6 @@
-> **Dokument historyczny: ocena wersji 1.0.0 (przed poprawką).** Wersja 1.1.0 usuwa wszystkie wskazane tu niezgodności; aktualny wynik: `raport_zgodnosci_z_kontraktem_full.md` (64/64).
-
 # GB-10: zgodność wygenerowanych danych z projektem bazy (etapy 3–6)
+
+> **Dokument historyczny: ocena wersji 1.0.0 (przed poprawką).** Wersja 1.1.0 usuwa wszystkie wskazane tu niezgodności; aktualny wynik: `raport_zgodnosci_z_kontraktem_full.md` (64/64).
 
 Sprawdzone dane: pełny zestaw `GB-10_dane_full.zip` (seed 20261201, 110 384 zamówień, 194 422 pozycji). Punkt odniesienia: etap 4 *Projekt logiczny*, etap 5 *Kontrakty źródeł* (z zmianami z 12.12.2026), etap 6 *Projekt fizyczny*, etap 3 *Weryfikacja architektury*.
 

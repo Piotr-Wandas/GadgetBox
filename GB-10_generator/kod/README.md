@@ -6,10 +6,12 @@ dostawy `dostawy/<dzień danych>/` z podkatalogami `shop/`, `marketplace/`, `erp
 Dane są fikcyjne (e-maile w domenie `example.test`).
 
 ## Wymagania
+
 Python 3.10+, `numpy` i `pandas` (`pip install -r requirements.txt`). Strefa `Europe/Warsaw` (`zoneinfo`; na Windows `pip install tzdata`).
 
 ## Uruchomienie
-```
+
+```bash
 python generate_sales.py --preset full   --out out/full     # pełny zestaw (ok. 30 s)
 python generate_sales.py --preset sample --out out/sample   # próbka 2026-08-01..2026-11-30, 3000 zamówień (ok. 1,5 s)
 python verify_contract.py out/full --full                   # symulacja importu: typy, klucze, T/B/RZ, przypadki kontrolne
@@ -18,7 +20,8 @@ python test_reproducibility.py --preset sample              # dwa uruchomienia =
 ```
 
 ## Układ wyniku
-```
+
+```text
 dostawy/<RRRR-MM-DD>/manifest.json
 dostawy/<RRRR-MM-DD>/shop/         orders, order_lines, payments, order_status_history, customers, offers, prices, promotions, control_cases
 dostawy/<RRRR-MM-DD>/marketplace/  jak wyżej (customer_ref = login kupującego, prowizje, kody promocji MP-…)
@@ -27,14 +30,17 @@ testy_negatywne/                   T-01 brak kolumny, T-06 zły skrót pliku, T-
 przekazanie/                       pliki wejściowe dla GB-11 i GB-12 oraz lista przypadków brzegowych
 model_wewnetrzny/                  płaski model roboczy generatora (źródło raportów liczności)
 ```
+
 Pełny zestaw ma trzy dostawy: 2026-10-31 (stan początkowy i dane do tego dnia), 2026-11-30 (przyrost listopada), 2026-12-01
 (przyrost dnia). Dzięki temu zmiana segmentu klienta (SCD2), statusy i płatności pojawiają się jako przyrosty, tak jak w produkcji.
 
 ## Parametry (preset `full`)
+
 `--seed 20261201`, `--start 2024-12-01`, `--end 2026-11-30` (24 miesiące), `--orders 110000`, `--products 2000`, `--brands 30`.
 Ten sam seed i parametry dają bajt w bajt te same pliki.
 
 ## Założenia i zgodność z kontraktem
+
 - Formaty: CSV UTF-8 bez BOM, `,`, `"`, koniec linii `\n`; kwoty netto jako tekst `12.00`; czas ISO 8601 z offsetem; brak wartości = pusty ciąg.
 - `order_net_pln` = suma (ilość × cena − rabat pozycji) − rabat koszyka, bez dostawy (RZ-07). `product_discount_pln` to kwota dla całej pozycji.
 - Płatność: `amount_gross_pln` = (netto zamówienia + dostawa) × 1,23, zaokrąglone do grosza. Tylko potwierdzone płatności; wymiany nie mają płatności.

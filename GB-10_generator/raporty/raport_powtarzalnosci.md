@@ -7,4 +7,3 @@ Preset: `sample`. Uruchomienia 1 i 2: te same parametry i seed. Uruchomienie 3: 
 - Zbiór ścieżek identyczny: **tak**.
 - Przy innym seedzie różni się plików CSV: **52**.
 - Wynik: **ZALICZONY**.
-
