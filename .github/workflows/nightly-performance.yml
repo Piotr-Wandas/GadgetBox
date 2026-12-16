@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+
+env:
+  GADGETBOX_POSTGRES_IMAGE: public.ecr.aws/docker/library/postgres:17
 jobs:
   performance:
     name: SQL benchmark (synthetic)

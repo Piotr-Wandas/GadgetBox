@@ -34,6 +34,16 @@ class RunnerTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 runner.files(root, "migrations")
 
+    @patch("run_ci_tests.pull_image", side_effect=RuntimeError("registry unavailable"))
+    def test_image_failure_stops_before_database_start(self, pull):
+        runner = Runner(Path("."))
+        with patch.object(runner, "start") as start:
+            runner.execute()
+        pull.assert_called_once_with(runner.image)
+        start.assert_not_called()
+        self.assertEqual([(r[0], r[1]) for r in runner.results],
+                         [("postgresql 17 image pull", "FAIL")])
+
     def test_schema_idempotence_failure(self):
         with self.assertRaises(RuntimeError):
             Runner.assert_equal(["one"], ["two"])
