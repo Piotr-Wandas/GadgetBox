@@ -1,6 +1,8 @@
 # GB-10: wynik walidacji dostaw z kontraktem (etap 5)
 
-Katalog: `f1`. Dostawy: 2026-10-31, 2026-11-30, 2026-12-01. Kontrole zaliczone: **72/72**.
+Retest 18.12.2026, walidator po DEF-10..DEF-12, dane generatora v1.3.0. Środowisko: Python 3.12.16, NumPy 2.3.5, pandas 2.2.3.
+
+Katalog: `full`. Dostawy: 2026-10-31, 2026-11-30, 2026-12-01. Kontrole zaliczone: **83/83**.
 
 Skala: zamówień: 110387 (sprzedaż 110007, wymiany 380), pozycji: 241582, produktów: 2003, SKU: 3410, kategorii głównych: 8, marek: 30, okres: 2024-12-01 … 2026-11-30 (24 mies.).
 
@@ -66,13 +68,24 @@ Przypadki kontrolne: oczekiwane 39, wykryte 39 (w tym błędy poza listą oczeki
 | Wymiany | marketplace: 169 wymian, każda z numerem sprawy RMA i pozycją pierwotną istniejącą w danych, ta sama oferta | ✔ |  |
 | Prowizja (FR-29) | marketplace: prowizja podana na zamówieniu, na pozycjach, w obu miejscach albo wcale | ✔ | zamówienia z prowizją: 32652, pozycje z prowizją: 48009, zamówienia bez prowizji zamówienia: 13885 |
 | SCD2 segmentu | klienci zmieniający segment mają w kolejnych dostawach późniejszą datę segment_since i updated_at | ✔ | klientów ze zmianą segmentu: 302, dostaw: 3 |
+| Przekazanie | GB-11_zamowienia_do_paczek.csv: plik i wymagane kolumny | ✔ | brakujące: [] |
+| Przekazanie | GB-12_sprawy_do_wygenerowania.csv: plik i wymagane kolumny | ✔ | brakujące: [] |
+| Przekazanie | GB-12_pozycje_bez_korekty.csv: plik i wymagane kolumny | ✔ | brakujące: [] |
+| Przekazanie GB-12 | dopuszczalne typy spraw (DEF-10) | ✔ | [] |
+| Przekazanie GB-12 | korekty płatności: rozstrzygnięcie refund, bank_transfer, brak zamówienia wymiany (DEF-10) | ✔ | [] |
+| Przekazanie GB-12 | reklamacje z wymianą: replacement, exchange_order, numer wymiany, brak kwoty korekty (DEF-10) | ✔ | [] |
+| Przekazanie GB-12 | identyfikator RMA obowiązkowy i w formacie generatora (DEF-12) | ✔ | [] |
+| Przekazanie GB-12 | identyfikator RMA jednoznacznie wskazuje sprawę w obu kanałach i typach (DEF-12) | ✔ | [] |
 | Przekazanie GB-12 | korekty płatności: kwoty dodatnie w formacie kwoty (DEF-02) | ✔ | korekt: 2545 |
 | Przekazanie GB-12 | korekty płatności (kwota po FR-01 dla każdej pozycji, ilość, SKU, data = dzień anulowania; DEF-01, DEF-06, DEF-07): komplet rekordów (brakujące, nadmiarowe, zduplikowane) i zgodność pól ['correction_net_pln', 'quantity', 'sku_code', 'reported_on'] | ✔ | oczekiwanych: 2545, w pliku: 2545, brak: 0 [], nadmiar: 0 [], duplikaty: 0 [], różne pola: 0 [] |
 | Przekazanie GB-12 | korekty płatności: jedna sprawa na zamówienie, numery spraw unikalne między zamówieniami | ✔ | zamówień z korektą: 1194 |
 | Przekazanie GB-12 | korekty płatności nie wybiegają poza horyzont dostaw (ostatnia dostawa 2026-12-01; DEF-09) | ✔ | [] |
-| Przekazanie GB-12 | sprawy reklamacyjne dla wymian (numer RMA, pozycja pierwotna, zamówienie wymiany, SKU): komplet rekordów (brakujące, nadmiarowe, zduplikowane) i zgodność pól ['case_number', 'exchange_order_number', 'sku_code', 'quantity'] | ✔ | oczekiwanych: 380, w pliku: 380, brak: 0 [], nadmiar: 0 [], duplikaty: 0 [], różne pola: 0 [] |
+| Przekazanie GB-12 | sprawy reklamacyjne dla wymian (numer RMA, pozycja pierwotna, zamówienie wymiany, SKU, data; DEF-10): komplet rekordów (brakujące, nadmiarowe, zduplikowane) i zgodność pól ['case_number', 'exchange_order_number', 'sku_code', 'quantity', 'reported_on'] | ✔ | oczekiwanych: 380, w pliku: 380, brak: 0 [], nadmiar: 0 [], duplikaty: 0 [], różne pola: 0 [] |
 | Przekazanie GB-12 | pozycje bezpłatne pominięte w korektach (DEF-08): komplet rekordów (brakujące, nadmiarowe, zduplikowane) i zgodność pól ['quantity', 'sku_code'] | ✔ | oczekiwanych: 13, w pliku: 13, brak: 0 [], nadmiar: 0 [], duplikaty: 0 [], różne pola: 0 [] |
-| Przekazanie GB-11 | pozycje do paczek (wszystkie pozycje nieanulowanych zamówień; ilość, SKU, oferta, czasy wysyłki i doręczenia = statusy; DEF-07): komplet rekordów (brakujące, nadmiarowe, zduplikowane) i zgodność pól ['quantity', 'sku_code', 'offer_code', 'shipped_at', 'delivered_at'] | ✔ | oczekiwanych: 233141, w pliku: 233141, brak: 0 [], nadmiar: 0 [], duplikaty: 0 [], różne pola: 0 [] |
+| Przekazanie GB-11 | pozycje do paczek (nieanulowane zamówienia; dane zamówienia i czasy zdarzeń = dostawy; DEF-07, DEF-11): komplet rekordów (brakujące, nadmiarowe, zduplikowane) i zgodność pól ['quantity', 'sku_code', 'offer_code', 'order_type', 'ordered_at', 'paid_at', 'shipped_at', 'delivered_at'] | ✔ | oczekiwanych: 233141, w pliku: 233141, brak: 0 [], nadmiar: 0 [], duplikaty: 0 [], różne pola: 0 [] |
+| Przekazanie GB-11 | daty zdarzeń nie wybiegają poza horyzont dostaw (DEF-11) | ✔ | [] |
+| Przekazanie GB-11 | domena sposobu dostawy, zgodność województwa z TERYT i data obiecana (DEF-11) | ✔ | [] |
+| Przekazanie GB-11 | dane logistyczne spójne między pozycjami zamówienia (DEF-11) | ✔ | [] |
 | SCD2 segmentu | klient K-501: B2C do 31.10, B2B od 1.11 (przykład z etapu 4) | ✔ | [('B2C', '2026-01-10'), ('B2B', '2026-11-01')] |
 | Katalog | kategorie: nadrzędna występuje wcześniej, próg zalegania slow_moving_days > 0 | ✔ | kategorii głównych: 8, podkategorii: 41 |
 | Katalog | każdy produkt ma co najmniej jeden wariant, kody SKU i produktu unikalne | ✔ | produktów: 2003, SKU: 3410 |

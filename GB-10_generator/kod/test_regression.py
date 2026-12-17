@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Testy regresyjne GB-10 (defekty DEF-01..DEF-05 z przeglądu Ownera projektu).
+Testy regresyjne GB-10 (defekty DEF-01..DEF-12 z przeglądu Ownera projektu).
 
 Każdy test generuje próbkę do katalogu tymczasowego, w razie potrzeby celowo psuje dostawę
 (i przelicza manifest, żeby błąd nie był maskowany przez T-06), a potem sprawdza, czy walidator
@@ -194,6 +194,108 @@ def t_def09(base):
     return _fails(out, "nie wybiegają poza horyzont"), f"korekta {pc['order_number']} po {last} wykryta"
 
 
+
+def _mutate_handoff(out, path, mutate, fragment):
+    """Każda mutacja startuje z danych czystych; przywracamy plik nawet w razie wyjątku."""
+    with open(path, "rb") as f:
+        original = f.read()
+    try:
+        h, data = rows(path)
+        mutate(h, data)
+        write(path, h, data)
+        return _fails(out, fragment)
+    finally:
+        with open(path, "wb") as f:
+            f.write(original)
+
+
+def _change_first(data, predicate, **changes):
+    next(r for r in data if predicate(r)).update(changes)
+
+
+def t_def10(base):
+    """Nieznany typ, niespójne rozstrzygnięcia, błędna referencja i data wymiany."""
+    out = gen(base, "def10")
+    p, _, _ = _g12(out)
+    pc = lambda r: r["case_type"] == "payment_correction"
+    cx = lambda r: r["case_type"] == "complaint"
+
+    def unknown(h, data):
+        data.append(dict(next(r for r in data if pc(r)), case_number="RMA-999999", case_type="unsupported"))
+
+    def missing_type(h, data):
+        h.remove("case_type")
+        for r in data:
+            del r["case_type"]
+
+    cases = [
+        ("nieznany typ", unknown, "dopuszczalne typy spraw"),
+        ("brak kolumny", missing_type, "GB-12_sprawy_do_wygenerowania.csv: plik i wymagane kolumny"),
+        ("rozstrzygnięcie korekty", lambda h, d: _change_first(d, pc, resolution_code="replacement"), "korekty płatności: rozstrzygnięcie"),
+        ("metoda korekty", lambda h, d: _change_first(d, pc, fulfilment_method="exchange_order"), "korekty płatności: rozstrzygnięcie"),
+        ("zbędny numer wymiany", lambda h, d: _change_first(d, pc, exchange_order_number="QA-NONEXISTENT"), "korekty płatności: rozstrzygnięcie"),
+        ("rozstrzygnięcie reklamacji", lambda h, d: _change_first(d, cx, resolution_code="refund"), "reklamacje z wymianą"),
+        ("metoda reklamacji", lambda h, d: _change_first(d, cx, fulfilment_method="bank_transfer"), "reklamacje z wymianą"),
+        ("kwota reklamacji", lambda h, d: _change_first(d, cx, correction_net_pln="1.00"), "reklamacje z wymianą"),
+        ("nieistniejąca wymiana", lambda h, d: _change_first(d, cx, exchange_order_number="QA-NONEXISTENT"), "sprawy reklamacyjne dla wymian"),
+        ("data reklamacji z przyszłości", lambda h, d: _change_first(d, cx, reported_on="2099-01-01"), "sprawy reklamacyjne dla wymian"),
+    ]
+    results = [(name, _mutate_handoff(out, p, mutate, fragment)) for name, mutate, fragment in cases]
+    return all(ok for _, ok in results), "; ".join(f"{name}={ok}" for name, ok in results)
+
+
+def t_def11(base):
+    """Daty i typ z zamówienia/statusów oraz domeny i spójność pól logistycznych GB-11."""
+    out = gen(base, "def11")
+    p = os.path.join(out, "przekazanie", "GB-11_zamowienia_do_paczek.csv")
+    paid = lambda r: bool(r["paid_at"])
+    sale = lambda r: r["order_type"] == "sale"
+
+    def inconsistent(h, data):
+        by = {}
+        for r in data:
+            by.setdefault((r["channel_code"], r["order_number"]), []).append(r)
+        r = next(rr[0] for rr in by.values() if len(rr) > 1)
+        r["delivery_method"] = "courier" if r["delivery_method"] == "parcel_locker" else "parcel_locker"
+
+    cases = [
+        ("paid_at z przyszłości", lambda h, d: _change_first(d, paid, paid_at="2099-01-01T10:00:00+01:00"), "daty zdarzeń nie wybiegają"),
+        ("brak paid_at", lambda h, d: _change_first(d, paid, paid_at=""), "pozycje do paczek"),
+        ("ordered_at", lambda h, d: _change_first(d, sale, ordered_at="2099-01-01T10:00:00+01:00"), "pozycje do paczek"),
+        ("order_type", lambda h, d: _change_first(d, sale, order_type="exchange"), "pozycje do paczek"),
+        ("sposób dostawy", lambda h, d: _change_first(d, sale, delivery_method="unsupported"), "domena sposobu dostawy"),
+        ("województwo/TERYT", lambda h, d: _change_first(d, sale, region_teryt="99"), "domena sposobu dostawy"),
+        ("niepoprawna data obiecana", lambda h, d: _change_first(d, sale, promised_delivery_on="2026-02-30"), "domena sposobu dostawy"),
+        ("niespójność pozycji", inconsistent, "dane logistyczne spójne"),
+    ]
+    results = [(name, _mutate_handoff(out, p, mutate, fragment)) for name, mutate, fragment in cases]
+    return all(ok for _, ok in results), "; ".join(f"{name}={ok}" for name, ok in results)
+
+
+def t_def12(base):
+    """Pusty, źle sformatowany lub współdzielony przez różne sprawy numer RMA."""
+    out = gen(base, "def12")
+    p, _, _ = _g12(out)
+
+    def set_pc_case(data, new_id):
+        victim = next(r for r in data if r["case_type"] == "payment_correction")
+        key = (victim["channel_code"], victim["order_number"])
+        for r in data:
+            if r["case_type"] == "payment_correction" and (r["channel_code"], r["order_number"]) == key:
+                r["case_number"] = new_id
+
+    def reuse_complaint(h, data):
+        set_pc_case(data, next(r["case_number"] for r in data if r["case_type"] == "complaint"))
+
+    cases = [
+        ("pusty RMA", lambda h, d: set_pc_case(d, ""), "identyfikator RMA obowiązkowy"),
+        ("niepoprawny format", lambda h, d: set_pc_case(d, "RMA-XYZ"), "identyfikator RMA obowiązkowy"),
+        ("kolizja z reklamacją", reuse_complaint, "identyfikator RMA jednoznacznie"),
+    ]
+    results = [(name, _mutate_handoff(out, p, mutate, fragment)) for name, mutate, fragment in cases]
+    return all(ok for _, ok in results), "; ".join(f"{name}={ok}" for name, ok in results)
+
+
 def t_fr01(base):
     """Alokacja FR-01 w generatorze = niezależna implementacja walidatora; przykład z Model BI (20 zł na 100 i 100 zł -> 10/10)."""
     import random
@@ -214,6 +316,9 @@ TESTS = [("dane czyste: wszystkie kontrole zaliczone", t_clean),
          ("DEF-07: braki w plikach dla GB-11 i GB-12 wykrywane", t_def07),
          ("DEF-08: komplet pozycji bezpłatnych bez korekty", t_def08),
          ("DEF-09: korekty tylko w horyzoncie dostaw", t_def09),
+         ("DEF-10: typy spraw i pola zależne GB-12", t_def10),
+         ("DEF-11: zgodność zamówień i pól logistycznych GB-11", t_def11),
+         ("DEF-12: obowiązkowość, format i unikalność RMA", t_def12),
          ("FR-01: alokacja rabatu koszyka (generator = walidator)", t_fr01),
          ("T-06: zmieniony plik bez przeliczenia manifestu", t_t06)]
 

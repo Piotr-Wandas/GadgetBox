@@ -1,5 +1,26 @@
 # GB-10: odpowiedzi na przeglądy Ownera projektu
 
+## Runda 3 (18.12.2026): DEF-10..DEF-12
+
+Rozszerzono walidator i testy regresyjne bez zmiany formatu ani zawartości danych generatora v1.3.0.
+
+| Zgłoszenie | Status | Co zmieniono | Dowód |
+|---|---|---|---|
+| DEF-10 niepełna walidacja spraw GB-12 | ✅ poprawione | Kontrola wymaganych kolumn, typów i kombinacji rozstrzygnięcie/metoda realizacji; numer i data wymiany sprawdzane z zamówieniem źródłowym; kwota/numer wymiany puste tam, gdzie nie mają zastosowania | 10/10 niezależnych mutacji wykrytych, w tym nadmiarowy nieobsługiwany typ i nieistniejące zamówienie wymiany |
+| DEF-11 niepełna walidacja przekazania GB-11 | ✅ poprawione | Porównanie typu i daty zamówienia oraz daty płatności ze źródłowymi zamówieniami/statusami; kontrola horyzontu zdarzeń, domen i spójności logistycznej | 8/8 mutacji wykrytych, w tym data płatności w 2099 r., pusty czas płatności i zmiana typu zamówienia |
+| DEF-12 brak walidacji identyfikatora RMA | ✅ poprawione | Obowiązkowy format RMA, jeden numer na sprawę, brak kolizji między sprawami niezależnie od kanału i typu; poprawne powtarzanie numeru na pozycjach sprawy | 3/3 mutacji wykryte: pusty identyfikator, błędny format, kolizja korekty z reklamacją |
+
+### Retest rundy 3
+
+Środowisko testowe: Python 3.12.16, NumPy 2.3.5, pandas 2.2.3 (nie jest to środowisko referencyjne przypięte w `requirements.txt`; CI uruchamia testy w środowisku referencyjnym).
+
+- Walidacja wcześniej wygenerowanego pełnego zestawu v1.3.0: **83/83**, 39/39 oczekiwanych błędów kontrolnych.
+- Walidacja próbki: **83/83**; okres niestandardowy: **81/81**.
+- Testy regresyjne: **14/14**, w tym 21 niezależnych mutacji DEF-10..DEF-12.
+- Integralność modelu wewnętrznego i kryteria odbioru pełnego zestawu: **32/32** i **12/12**.
+- Powtarzalność próbki: **102/102** identycznych plików.
+- Pliki nowych kontroli i testów: `kod/verify_contract.py`, `kod/test_regression.py`; nadal poza zakresem są integracyjne testy docelowego ETL i RZ-02 po GB-11.
+
 ## Runda 2 (v1.3.0): DEF-06..DEF-09
 
 Wszystkie cztery zgłoszenia są poprawione. Walidator nie sprawdza już tylko rekordów, które są w plikach przekazania, ale sam wyznacza z dostaw oczekiwany komplet rekordów dla GB-11 i GB-12 i porównuje go z plikami 1:1. Każdy defekt ma test regresyjny odtwarzający opisaną manipulację.

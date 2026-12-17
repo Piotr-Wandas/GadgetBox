@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-GB-10 v1.1 – walidator dostaw wg kontraktu źródeł (etap 5) i modelu logicznego (etap 4).
+GB-10 – walidator dostaw wg kontraktu źródeł (etap 5) i modelu logicznego (etap 4).
 
 Niezależnie od generatora odtwarza to, co zrobi import (GB-14): sprawdza pola, typy i klucze (błędy T-xx),
 reguły biznesowe (B-xx), rozbieżności (RZ-xx), a potem porównuje wykryte błędy z `control_cases.csv`.
@@ -68,6 +68,18 @@ KEYS = {"orders.csv": ["order_number"], "order_lines.csv": ["order_number", "lin
 STATUSY = {"placed", "paid", "shipped", "delivered", "cancelled"}
 ONLY_CONTROL = {"RZ-02"}        # sprawdza etap 7 (wymaga przyjęć z GB-11), nie ten walidator
 CONTROL_COLS = ["source_system", "file", "record_key", "expected_code", "description"]
+
+# Kontrakt przekazania GB-10 -> GB-11 / GB-12 (nie importujemy kodu generatora).
+HANDOFF11 = ["channel_code", "order_number", "order_type", "line_no", "sku_code", "offer_code", "quantity",
+             "ordered_at", "paid_at", "shipped_at", "delivered_at", "promised_delivery_on", "delivery_method",
+             "delivery_voivodeship", "region_teryt"]
+HANDOFF12 = ["case_number", "channel_code", "order_number", "order_line_no", "sku_code", "quantity", "case_type",
+             "resolution_code", "fulfilment_method", "reported_on", "exchange_order_number", "correction_net_pln"]
+HANDOFF_FREE = ["channel_code", "order_number", "order_line_no", "sku_code", "quantity", "reason"]
+TERYT_VOI = {"dolnośląskie": "02", "kujawsko-pomorskie": "04", "lubelskie": "06", "lubuskie": "08", "łódzkie": "10",
+             "małopolskie": "12", "mazowieckie": "14", "opolskie": "16", "podkarpackie": "18", "podlaskie": "20",
+             "pomorskie": "22", "śląskie": "24", "świętokrzyskie": "26", "warmińsko-mazurskie": "28",
+             "wielkopolskie": "30", "zachodniopomorskie": "32"}
 
 
 def ean_ok(x):
@@ -586,9 +598,26 @@ def _cmp_sets(rep, grp, name, expected, actual_rows, keyf, fields):
             f"duplikaty: {len(dup)} {dup[:3]}, różne pola: {len(bad)} {bad[:3]}")
 
 
+def _read_handoff(pk, filename, columns, rep):
+    """Brak pliku lub wymaganej kolumny to niezaliczona kontrola, nie pominięcie pliku."""
+    try:
+        df = read_csv(os.path.join(pk, filename))
+    except (OSError, UnicodeError, pd.errors.ParserError, pd.errors.EmptyDataError) as exc:
+        rep.add("Przekazanie", f"{filename}: plik i wymagane kolumny", False, str(exc))
+        return None
+    missing = sorted(set(columns) - set(df.columns))
+    rep.add("Przekazanie", f"{filename}: plik i wymagane kolumny", not missing, f"brakujące: {missing}")
+    return df if not missing else None
+
+
 def _handoff_checks(root, cum, rep):
-    """Pliki przekazywane do GB-11 i GB-12 wyznaczone niezależnie z dostaw i porównane 1:1 (DEF-01, 02, 06-09)."""
+    """Oczekiwane rekordy GB-11 i GB-12 wyznaczone niezależnie z dostaw (DEF-01, 02, 06-12)."""
     pk = os.path.join(root, "przekazanie")
+    g11 = _read_handoff(pk, "GB-11_zamowienia_do_paczek.csv", HANDOFF11, rep)
+    g12 = _read_handoff(pk, "GB-12_sprawy_do_wygenerowania.csv", HANDOFF12, rep)
+    fr = _read_handoff(pk, "GB-12_pozycje_bez_korekty.csv", HANDOFF_FREE, rep)
+    if any(df is None for df in (g11, g12, fr)):
+        return
     chan = {"SHOP": "shop", "MARKETPLACE": "marketplace"}
     last_day = sorted(os.listdir(os.path.join(root, "dostawy")))[-1]
     exp11, exp_pc, exp_free, exp_cx = {}, {}, {}, {}
@@ -612,11 +641,12 @@ def _handoff_checks(root, cum, rep):
             ls.sort(key=lambda x: int(x.line_no))
             so = st.get(onum, {})
             cancelled = "cancelled" in so
+            o = Oi.loc[onum]
             if not cancelled:      # GB-11: każda pozycja zamówienia, które w horyzoncie dostaw nie jest anulowane
                 for x in ls:
                     exp11[(ch, onum, x.line_no)] = dict(quantity=x.quantity, sku_code=sku_of.get(x.offer_code), offer_code=x.offer_code,
+                                                        order_type=o["order_type"], ordered_at=o["ordered_at"], paid_at=so.get("paid", ""),
                                                         shipped_at=so.get("shipped", ""), delivered_at=so.get("delivered", ""))
-            o = Oi.loc[onum]
             if cancelled and onum in paid and o["order_type"] == "sale":   # GB-12: korekta płatności po anulowaniu
                 nets = [int(x.unit_price_net_pln.replace(".", "")) * int(x.quantity) - int(x.product_discount_pln.replace(".", "")) for x in ls]
                 alloc = _fr01(int(o["basket_discount_pln"].replace(".", "")), nets)
@@ -630,11 +660,32 @@ def _handoff_checks(root, cum, rep):
                 for x in ls:
                     exp_cx[(ch, x.original_order_number, x.original_line_no)] = dict(
                         case_number=o["rma_case_number"], exchange_order_number=onum,
-                        sku_code=sku_of.get(x.offer_code), quantity="1")
-    g12 = read_csv(os.path.join(pk, "GB-12_sprawy_do_wygenerowania.csv"))
+                        sku_code=sku_of.get(x.offer_code), quantity=x.quantity,
+                        reported_on=(dt.date.fromisoformat(o["ordered_at"][:10]) - dt.timedelta(days=1)).isoformat())
     g12k = lambda r: (r["channel_code"], r["order_number"], r["order_line_no"])
+    invalid_type = ~g12["case_type"].isin(["payment_correction", "complaint"])
+    rep.add("Przekazanie GB-12", "dopuszczalne typy spraw (DEF-10)", not invalid_type.any(),
+            g12.loc[invalid_type, ["case_number", "case_type"]].head(4).to_dict("records"))
     pc = [r for _, r in g12[g12["case_type"] == "payment_correction"].iterrows()]
     cx = [r for _, r in g12[g12["case_type"] == "complaint"].iterrows()]
+    # Typ sprawy wyznacza rozstrzygnięcie, metodę realizacji i pola wymagane/puste.
+    bad_pc = [g12k(r) for r in pc if (r["resolution_code"], r["fulfilment_method"], r["exchange_order_number"])
+              != ("refund", "bank_transfer", "")]
+    bad_cx = [g12k(r) for r in cx if (r["resolution_code"], r["fulfilment_method"], r["correction_net_pln"])
+              != ("replacement", "exchange_order", "") or not r["exchange_order_number"]]
+    rep.add("Przekazanie GB-12", "korekty płatności: rozstrzygnięcie refund, bank_transfer, brak zamówienia wymiany (DEF-10)",
+            not bad_pc, bad_pc[:4])
+    rep.add("Przekazanie GB-12", "reklamacje z wymianą: replacement, exchange_order, numer wymiany, brak kwoty korekty (DEF-10)",
+            not bad_cx, bad_cx[:4])
+    invalid_id = ~g12["case_number"].str.fullmatch(r"RMA-[0-9]{6,}")
+    rep.add("Przekazanie GB-12", "identyfikator RMA obowiązkowy i w formacie generatora (DEF-12)", not invalid_id.any(),
+            g12.loc[invalid_id, ["order_number", "case_number"]].head(4).to_dict("records"))
+    # Jeden numer może być na wielu pozycjach tej samej sprawy, ale nie może
+    # wskazywać innego zamówienia, typu sprawy ani zamówienia wymiany.
+    owners = g12[["case_number", "case_type", "channel_code", "order_number", "exchange_order_number"]].drop_duplicates()
+    collisions = owners[owners["case_number"].duplicated(keep=False)]
+    rep.add("Przekazanie GB-12", "identyfikator RMA jednoznacznie wskazuje sprawę w obu kanałach i typach (DEF-12)",
+            collisions.empty, collisions.head(4).to_dict("records"))
     rep.add("Przekazanie GB-12", "korekty płatności: kwoty dodatnie w formacie kwoty (DEF-02)",
             all(re.fullmatch(r"\d+\.\d{2}", r["correction_net_pln"]) and grosze(pd.Series([r["correction_net_pln"]]))[0] > 0 for r in pc),
             f"korekt: {len(pc)}")
@@ -649,15 +700,31 @@ def _handoff_checks(root, cum, rep):
     cancel_after = [r for r in pc if r["reported_on"] > last_day]
     rep.add("Przekazanie GB-12", f"korekty płatności nie wybiegają poza horyzont dostaw (ostatnia dostawa {last_day}; DEF-09)",
             not cancel_after, [(r["order_number"], r["reported_on"]) for r in cancel_after[:4]])
-    _cmp_sets(rep, "Przekazanie GB-12", "sprawy reklamacyjne dla wymian (numer RMA, pozycja pierwotna, zamówienie wymiany, SKU)",
-              exp_cx, cx, g12k, ["case_number", "exchange_order_number", "sku_code", "quantity"])
-    fr = read_csv(os.path.join(pk, "GB-12_pozycje_bez_korekty.csv"))
+    _cmp_sets(rep, "Przekazanie GB-12", "sprawy reklamacyjne dla wymian (numer RMA, pozycja pierwotna, zamówienie wymiany, SKU, data; DEF-10)",
+              exp_cx, cx, g12k, ["case_number", "exchange_order_number", "sku_code", "quantity", "reported_on"])
     _cmp_sets(rep, "Przekazanie GB-12", "pozycje bezpłatne pominięte w korektach (DEF-08)",
               exp_free, [r for _, r in fr.iterrows()], g12k, ["quantity", "sku_code"])
-    g11 = read_csv(os.path.join(pk, "GB-11_zamowienia_do_paczek.csv"))
-    _cmp_sets(rep, "Przekazanie GB-11", "pozycje do paczek (wszystkie pozycje nieanulowanych zamówień; ilość, SKU, oferta, czasy wysyłki i doręczenia = statusy; DEF-07)",
+    _cmp_sets(rep, "Przekazanie GB-11", "pozycje do paczek (nieanulowane zamówienia; dane zamówienia i czasy zdarzeń = dostawy; DEF-07, DEF-11)",
               exp11, [r for _, r in g11.iterrows()], lambda r: (r["channel_code"], r["order_number"], r["line_no"]),
-              ["quantity", "sku_code", "offer_code", "shipped_at", "delivered_at"])
+              ["quantity", "sku_code", "offer_code", "order_type", "ordered_at", "paid_at", "shipped_at", "delivered_at"])
+    # Pola planistyczne i logistyczne nie występują w orders.csv: sprawdzamy
+    # domeny, spójność między pozycjami i poprawność planowanej daty.
+    future = g11[["ordered_at", "paid_at", "shipped_at", "delivered_at"]].apply(
+        lambda c: c.str[:10] > last_day).any(axis=1)
+    rep.add("Przekazanie GB-11", "daty zdarzeń nie wybiegają poza horyzont dostaw (DEF-11)",
+            not future.any(), g11.loc[future, ["order_number", "line_no"]].head(4).to_dict("records"))
+    bad_delivery = (~g11["delivery_method"].isin(["courier", "parcel_locker"])
+                    | (g11["delivery_voivodeship"].map(TERYT_VOI) != g11["region_teryt"])
+                    | (g11["promised_delivery_on"] == "")
+                    | bad_mask(g11["promised_delivery_on"], T_DATA)
+                    | (g11["promised_delivery_on"] < g11["ordered_at"].str[:10]))
+    rep.add("Przekazanie GB-11", "domena sposobu dostawy, zgodność województwa z TERYT i data obiecana (DEF-11)",
+            not bad_delivery.any(), g11.loc[bad_delivery, ["order_number", "line_no"]].head(4).to_dict("records"))
+    delivery_fields = ["promised_delivery_on", "delivery_method", "delivery_voivodeship", "region_teryt"]
+    logistics = g11[["channel_code", "order_number"] + delivery_fields].drop_duplicates()
+    inconsistent = logistics[logistics.duplicated(["channel_code", "order_number"], keep=False)]
+    rep.add("Przekazanie GB-11", "dane logistyczne spójne między pozycjami zamówienia (DEF-11)",
+            inconsistent.empty, inconsistent.head(4).to_dict("records"))
 
 
 def _upsert(cum, src, fn, new, kc):
