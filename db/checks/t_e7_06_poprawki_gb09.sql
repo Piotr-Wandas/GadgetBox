@@ -33,7 +33,7 @@ END $$;
 -- Dwa zamówienia: Z1 i Z2, każde z jedną pozycją SKU B (2 szt. po 100 zł). Z1 ma paczkę i sprawę RMA.
 INSERT INTO core.sales_order (order_id, channel_id, order_number, order_type, is_guest, ordered_at, paid_at,
                               current_status, run_id)
-SELECT o.order_id, c.channel_id, o.order_number, 'sale', true, '2026-10-27 10:00+01', '2026-10-27 10:05+01', 'paid', 0
+SELECT o.order_id, c.channel_id, o.order_number, 'sale', TRUE, '2026-10-27 10:00+01', '2026-10-27 10:05+01', 'paid', 0
 FROM core.channel AS c,
      (VALUES (996001, 'T6-Z1'), (996002, 'T6-Z2')) AS o(order_id, order_number)
 WHERE c.channel_code = 'SHOP';
@@ -49,13 +49,13 @@ FROM core.channel WHERE channel_code = 'SHOP';
 
 \echo '--- B-16: pozycja innego zamówienia (DEF-01)'
 INSERT INTO core.shipment_line (shipment_id, order_line_id, quantity) VALUES (996101, 9960011, 1);
-SELECT pg_temp.expect(true, 'paczka Z1 z pozycją Z1 przyjęta');
+SELECT pg_temp.expect(TRUE, 'paczka Z1 z pozycją Z1 przyjęta');
 SELECT pg_temp.expect_error(
     $$INSERT INTO core.shipment_line (shipment_id, order_line_id, quantity) VALUES (996101, 9960021, 1)$$,
     '23514', 'paczka Z1 z pozycją Z2 odrzucona, choć ilość mieści się w limicie');
 SELECT pg_temp.expect_error(
     $$INSERT INTO core.rma_line (rma_case_id, line_no, order_line_id, quantity, fulfilment_method, reported_on)
-      VALUES (996201, 1, 9960021, 1, 'bank_transfer', DATE '2026-10-27')$$,
+      VALUES (996201, 1, 9960021, 1, 'bank_transfer', date '2026-10-27')$$,
     '23514', 'sprawa RMA Z1 z pozycją Z2 odrzucona');
 SELECT pg_temp.expect_error(
     $$UPDATE core.shipment SET order_id = 996002 WHERE shipment_id = 996101$$,
@@ -65,25 +65,25 @@ SELECT pg_temp.expect_error(
 INSERT INTO core.rma_line (rma_line_id, rma_case_id, line_no, order_line_id, quantity, resolution_code, fulfilment_method,
                            reported_on, verified_on, decided_on, returned_to_sale_on)
 VALUES (996211, 996201, 1, 9960011, 1, 'refund', 'bank_transfer',
-        DATE '2026-10-27', DATE '2026-10-28', DATE '2026-11-02', DATE '2026-10-28');
+        date '2026-10-27', date '2026-10-28', date '2026-11-02', date '2026-10-28');
 SELECT pg_temp.expect_error(
     $$UPDATE core.rma_case SET order_id = 996002 WHERE rma_case_id = 996201$$,
     '23514', 'przepięcie sprawy na Z2 odrzucone, bo zawiera pozycję Z1');
 SELECT pg_temp.expect_error(
     $$INSERT INTO core.sales_correction (order_line_id, rma_line_id, approved_on, quantity, net_amount_pln,
                                          cost_amount_pln, returned_to_stock)
-      VALUES (9960011, 996211, DATE '2026-10-28', 1, -100.00, -60.00, true)$$,
+      VALUES (9960011, 996211, date '2026-10-28', 1, -100.00, -60.00, TRUE)$$,
     '23514', 'korekta z dniem weryfikacji (28.10) odrzucona');
 SELECT pg_temp.expect_error(
     $$INSERT INTO core.sales_correction (order_line_id, rma_line_id, approved_on, quantity, net_amount_pln,
                                          cost_amount_pln, returned_to_stock)
-      VALUES (9960021, 996211, DATE '2026-11-02', 1, -100.00, -60.00, true)$$,
+      VALUES (9960021, 996211, date '2026-11-02', 1, -100.00, -60.00, TRUE)$$,
     '23514', 'korekta z pozycją Z2 do sprawy o pozycji Z1 odrzucona');
 
 INSERT INTO core.sales_correction (correction_id, order_line_id, rma_line_id, approved_on, quantity, net_amount_pln,
                                    cost_amount_pln, returned_to_stock)
 SELECT 996301, r.order_line_id, r.rma_line_id, r.decided_on, r.quantity,
-       -round(l.line_net_pln / l.quantity * r.quantity, 2), -l.unit_cost_pln * r.quantity, true
+       -round(l.line_net_pln / l.quantity * r.quantity, 2), -l.unit_cost_pln * r.quantity, TRUE
 FROM core.rma_line AS r JOIN core.sales_order_line AS l USING (order_line_id)
 WHERE r.rma_line_id = 996211;
 SELECT pg_temp.expect(count(*) = 1
@@ -98,17 +98,17 @@ WHERE c.correction_id = 996301;
 
 INSERT INTO core.rma_line (rma_line_id, rma_case_id, line_no, order_line_id, quantity, resolution_code, fulfilment_method,
                            reported_on, verified_on)
-VALUES (996212, 996201, 2, 9960011, 1, 'refund', 'bank_transfer', DATE '2026-10-27', DATE '2026-10-28');
+VALUES (996212, 996201, 2, 9960011, 1, 'refund', 'bank_transfer', date '2026-10-27', date '2026-10-28');
 SELECT pg_temp.expect_error(
     $$INSERT INTO core.sales_correction (order_line_id, rma_line_id, approved_on, quantity, net_amount_pln,
                                          cost_amount_pln, returned_to_stock)
-      VALUES (9960011, 996212, DATE '2026-10-28', 1, -100.00, NULL, false)$$,
+      VALUES (9960011, 996212, date '2026-10-28', 1, -100.00, NULL, FALSE)$$,
     '23514', 'sprawa bez decyzji nie daje korekty');
 SELECT pg_temp.expect_error(
-    $$UPDATE core.rma_line SET decided_on = DATE '2026-10-26' WHERE rma_line_id = 996212$$,
+    $$UPDATE core.rma_line SET decided_on = date '2026-10-26' WHERE rma_line_id = 996212$$,
     '23514', 'decyzja przed zgłoszeniem odrzucona');
 SELECT pg_temp.expect_error(
-    $$UPDATE core.rma_line SET resolution_code = NULL, decided_on = DATE '2026-11-02' WHERE rma_line_id = 996212$$,
+    $$UPDATE core.rma_line SET resolution_code = NULL, decided_on = date '2026-11-02' WHERE rma_line_id = 996212$$,
     '23514', 'decyzja bez rozstrzygnięcia odrzucona');
 SELECT pg_temp.expect(count(*) FILTER (WHERE rule_code IN ('B-16', 'J-11')) = 2 AND sum(violations) = 0,
                       'kontrole B-16 i J-11 po wszystkich próbach: 0 naruszeń')
@@ -121,7 +121,7 @@ SELECT pg_temp.expect(NOT core.ean13_is_valid('5901234123458') AND NOT core.ean1
                       AND NOT core.ean13_is_valid('59012341234A7') AND NOT core.ean13_is_valid(NULL),
                       'zła cyfra kontrolna, 12 cyfr, litera i brak wartości odrzucone');
 INSERT INTO core.sku_alias (source_system, alias_type, alias_code, sku_id) VALUES ('erp', 'ean', '5901234123457', 201);
-SELECT pg_temp.expect(true, 'alias EAN z poprawną cyfrą kontrolną przyjęty');
+SELECT pg_temp.expect(TRUE, 'alias EAN z poprawną cyfrą kontrolną przyjęty');
 SELECT pg_temp.expect_error(
     $$INSERT INTO core.sku_alias (source_system, alias_type, alias_code, sku_id) VALUES ('erp', 'ean', '5901234123458', 202)$$,
     '23514', 'alias EAN z błędną cyfrą kontrolną odrzucony');

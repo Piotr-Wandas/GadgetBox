@@ -2,7 +2,7 @@
 -- i funkcje wspólne dla transformacji (GB-16, GB-18). Kontrole jakości (core.quality_check) są w 009.
 -- Migracja jest idempotentna: CREATE OR REPLACE, DROP TRIGGER IF EXISTS.
 BEGIN;
-SET LOCAL client_min_messages TO WARNING;
+SET LOCAL client_min_messages TO warning;
 
 -- Dzień w czasie warszawskim (ADR-003) i klucz daty w mart (-1 = brak daty, L-02) -----------
 
@@ -118,7 +118,7 @@ CREATE TRIGGER shipment_line_quantity_b04
 REVOKE ALL ON FUNCTION core.warsaw_date(timestamptz), core.date_key(date), core.sku_cost_on(bigint, date),
                        core.customer_segment_on(bigint, date), core.attributed_campaign_code(bigint),
                        core.allocate_amount(numeric, numeric[]), core.check_shipment_line_quantity()
-    FROM PUBLIC;
+    FROM public;
 GRANT EXECUTE ON FUNCTION core.warsaw_date(timestamptz), core.date_key(date), core.sku_cost_on(bigint, date),
                           core.customer_segment_on(bigint, date), core.attributed_campaign_code(bigint),
                           core.allocate_amount(numeric, numeric[]), core.check_shipment_line_quantity()
@@ -128,10 +128,16 @@ GRANT EXECUTE ON FUNCTION core.warsaw_date(timestamptz), core.date_key(date), co
 
 COMMENT ON FUNCTION core.warsaw_date(timestamptz) IS 'Dzień w czasie Europe/Warsaw; dzień sprzedaży i złożenia liczymy tylko tą funkcją (ADR-003)';
 COMMENT ON FUNCTION core.date_key(date) IS 'Klucz daty mart w formacie RRRRMMDD; brak daty daje -1 (L-02, F-12)';
-COMMENT ON FUNCTION core.sku_cost_on(bigint, date) IS 'Wersja kosztu SKU ważna w danym dniu i status kosztu: pełny albo niepełny; brak wiersza = brak kosztu (ADR-004, FR-04)';
+COMMENT ON FUNCTION core.sku_cost_on(
+    bigint, date
+) IS 'Wersja kosztu SKU ważna w danym dniu i status kosztu: pełny albo niepełny; brak wiersza = brak kosztu (ADR-004, FR-04)';
 COMMENT ON FUNCTION core.customer_segment_on(bigint, date) IS 'Segment klienta (B2C albo B2B) ważny w danym dniu (ADR-004)';
-COMMENT ON FUNCTION core.attributed_campaign_code(bigint) IS 'Kod kampanii z mart.dim_campaign dla sesji zamówienia: kampania sesji ze zgodą, BRAK-KAMPANII albo NIEPRZYPISANE (FR-14)';
-COMMENT ON FUNCTION core.allocate_amount(numeric, numeric[]) IS 'Podział kwoty proporcjonalnie do wag co do grosza, metodą największych reszt; remis wygrywa niższy numer; suma wag 0 daje NULL (FR-01, FR-29)';
+COMMENT ON FUNCTION core.attributed_campaign_code(
+    bigint
+) IS 'Kod kampanii z mart.dim_campaign dla sesji zamówienia: kampania sesji ze zgodą, BRAK-KAMPANII albo NIEPRZYPISANE (FR-14)';
+COMMENT ON FUNCTION core.allocate_amount(
+    numeric, numeric[]
+) IS 'Podział kwoty proporcjonalnie do wag co do grosza, metodą największych reszt; remis wygrywa niższy numer; suma wag 0 daje NULL (FR-01, FR-29)';
 COMMENT ON FUNCTION core.check_shipment_line_quantity() IS 'Wyzwalacz B-04: suma ilości w paczkach nie większa niż ilość w pozycji zamówienia';
 
 COMMIT;

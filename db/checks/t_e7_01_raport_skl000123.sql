@@ -35,7 +35,7 @@ JOIN mart.dim_date AS d ON d.date_key = f.sale_date_key
 WHERE f.sale_date_key BETWEEN 20261001 AND 20261031;
 
 \echo '--- Sprzedaż i marża za październik 2026'
-SELECT pg_temp.expect(sum(line_net_pln) = 180.00 AND min(sale_day) = DATE '2026-10-15' AND max(sale_day) = DATE '2026-10-15',
+SELECT pg_temp.expect(sum(line_net_pln) = 180.00 AND min(sale_day) = date '2026-10-15' AND max(sale_day) = date '2026-10-15',
                       'sprzedaż netto 180,00 zł zaksięgowana 15.10, w dniu płatności (ADR-003)')
 FROM oct;
 SELECT pg_temp.expect(count(DISTINCT order_id) = 1 AND sum(line_net_pln) / count(DISTINCT order_id) = 180.00,
@@ -73,10 +73,12 @@ FROM mart.fact_shipment WHERE order_id = 9001;
 SELECT pg_temp.expect(100.0 * count(*) FILTER (WHERE all_on_time) / count(*) = 100,
                       'terminowość 100% (1 z 1 zamówień)')
 FROM (SELECT order_id, bool_and(is_on_time) AS all_on_time FROM mart.fact_shipment GROUP BY order_id) AS x;
-SELECT pg_temp.expect(count(*) = 1 AND bool_and(file_status = 'brak' AND row_count IS NULL), 'W2 15.10: brak pliku to brak danych, a nie zero (FR-19)')
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(f.file_status = 'brak' AND f.row_count IS NULL),
+                      'W2 15.10: brak pliku to brak danych, a nie zero (FR-19)')
 FROM mart.fact_stock_file AS f JOIN mart.dim_warehouse AS w USING (warehouse_key)
 WHERE f.date_key = 20261015 AND w.warehouse_code = 'W2';
-SELECT pg_temp.expect(count(*) = 1 AND bool_and(file_status = 'dostarczony' AND missing_rows = 1), 'W1 15.10: plik bez wiersza SKU B (missing_rows = 1)')
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(f.file_status = 'dostarczony' AND f.missing_rows = 1),
+                      'W1 15.10: plik bez wiersza SKU B (missing_rows = 1)')
 FROM mart.fact_stock_file AS f JOIN mart.dim_warehouse AS w USING (warehouse_key)
 WHERE f.date_key = 20261015 AND w.warehouse_code = 'W1';
 SELECT pg_temp.expect(count(*) = 1, 'reject_log: B-05 z kluczem 2026-10-15|W1|SKU-B')

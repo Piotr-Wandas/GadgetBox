@@ -3,7 +3,7 @@
 -- znaczniki czasu timestamptz, SCD2 z okresami bez nakładania (ADR-004), brak danych osobowych (ADR-006).
 -- Klucze identity są BY DEFAULT, bo rekordy specjalne mają stałe identyfikatory (-1).
 BEGIN;
-SET LOCAL client_min_messages TO WARNING;
+SET LOCAL client_min_messages TO warning;
 
 -- A: produkt i asortyment ------------------------------------------------------------
 
@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS core.category (
     category_name       varchar(200)  NOT NULL,
     parent_category_id  bigint        REFERENCES core.category(category_id),
     slow_moving_days    integer       CHECK (slow_moving_days > 0),
-    is_active           boolean       NOT NULL DEFAULT true,
+    is_active           boolean       NOT NULL DEFAULT TRUE,
     CHECK (parent_category_id IS DISTINCT FROM category_id)
 );
 
@@ -36,9 +36,9 @@ CREATE TABLE IF NOT EXISTS core.sku (
     sku_code      varchar(40)   NOT NULL UNIQUE,
     product_id    bigint        NOT NULL REFERENCES core.product(product_id),
     variant_name  varchar(200)  NOT NULL,
-    is_bundle     boolean       NOT NULL DEFAULT false,
-    is_seasonal   boolean       NOT NULL DEFAULT false,
-    is_active     boolean       NOT NULL DEFAULT true,
+    is_bundle     boolean       NOT NULL DEFAULT FALSE,
+    is_seasonal   boolean       NOT NULL DEFAULT FALSE,
+    is_active     boolean       NOT NULL DEFAULT TRUE,
     withdrawn_on  date,
     CHECK (withdrawn_on IS NULL OR NOT is_active)
 );
@@ -461,14 +461,14 @@ CREATE INDEX IF NOT EXISTS sales_correction_line_idx  ON core.sales_correction (
 -- Rekordy specjalne i stałe słowniki ---------------------------------------------------
 
 INSERT INTO core.category (category_id, category_code, category_name, is_active)
-VALUES (-1, 'NIEZNANA', 'Nieznana kategoria', false) ON CONFLICT DO NOTHING;
+VALUES (-1, 'NIEZNANA', 'Nieznana kategoria', FALSE) ON CONFLICT DO NOTHING;
 INSERT INTO core.brand (brand_id, brand_code, brand_name)
 VALUES (-1, 'NIEZNANA', 'Nieznana marka') ON CONFLICT DO NOTHING;
 INSERT INTO core.product (product_id, product_code, product_name, category_id, brand_id)
 VALUES (-1, 'NIEZNANY', 'Nieznany produkt', -1, -1) ON CONFLICT DO NOTHING;
 -- SKU „nieznany” dla pozycji z nieznanym kodem oferty (RZ-01, A-08)
 INSERT INTO core.sku (sku_id, sku_code, product_id, variant_name, is_active)
-VALUES (-1, 'NIEZNANY', -1, 'Nieznany SKU', false) ON CONFLICT DO NOTHING;
+VALUES (-1, 'NIEZNANY', -1, 'Nieznany SKU', FALSE) ON CONFLICT DO NOTHING;
 
 INSERT INTO core.channel (channel_code, channel_name)
 VALUES ('SHOP', 'Sklep internetowy'), ('MARKETPLACE', 'Marketplace')
@@ -517,8 +517,10 @@ COMMENT ON TABLE core.source_completeness IS 'Jeden wiersz to dzień, do któreg
 COMMENT ON COLUMN core.sales_order.paid_at IS 'Najwcześniejsze potwierdzenie płatności; wyznacza dzień sprzedaży w Europe/Warsaw (ADR-003)';
 COMMENT ON COLUMN core.sales_order.run_id IS 'Przebieg, który ostatnio zapisał wiersz (staging.load_run, ADR-005)';
 COMMENT ON COLUMN core.sales_order_line.line_net_pln IS 'Wartość pozycji po rabatach produktowych i przydziale rabatu koszykowego, bez VAT i dostawy';
-COMMENT ON COLUMN core.sales_order_line.basket_discount_alloc_pln IS 'Przydział rabatu koszykowego: proporcjonalnie do wartości po rabatach produktowych, grosze metodą największych reszt (FR-01, NFR-09)';
-COMMENT ON COLUMN core.sales_order_line.unit_cost_pln IS 'Koszt jednostkowy z wersji ważnej w dniu złożenia zamówienia (L-03, L-04); pusty = brak kosztu (RZ-02)';
+COMMENT ON COLUMN core.sales_order_line.basket_discount_alloc_pln IS
+    'Przydział rabatu koszykowego: proporcjonalnie do wartości po rabatach produktowych, grosze metodą największych reszt (FR-01, NFR-09)';
+COMMENT ON COLUMN core.sales_order_line.unit_cost_pln IS
+    'Koszt jednostkowy z wersji ważnej w dniu złożenia zamówienia (L-03, L-04); pusty = brak kosztu (RZ-02)';
 COMMENT ON COLUMN core.sales_order_line.source_sku_code IS 'Kod oferty ze źródła, zachowany także przy SKU nieznanym (RZ-01)';
 COMMENT ON COLUMN core.customer.customer_hash IS 'Skrót SHA-256 z solą przechowywaną poza repozytorium (ADR-006)';
 COMMENT ON COLUMN core.shipment.region IS 'Województwo: kod TERYT (K-16)';

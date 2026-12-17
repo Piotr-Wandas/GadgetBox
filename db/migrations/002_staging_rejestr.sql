@@ -1,6 +1,6 @@
 -- Etap 6 projektu bazy (GB-13): rejestr ładowania w staging (ADR-005, K-09).
 BEGIN;
-SET LOCAL client_min_messages TO WARNING;
+SET LOCAL client_min_messages TO warning;
 
 CREATE TABLE IF NOT EXISTS staging.load_run (
     run_id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

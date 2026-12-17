@@ -1,0 +1,33 @@
+[sqlfluff]
+dialect = postgres
+templater = placeholder
+large_file_skip_byte_limit = 0
+max_line_length = 160
+# Aligned DDL columns and PostgreSQL JOIN USING are intentional.
+# Don't impose output-column aliases on positional INSERT SELECT or change
+# column ordering, existing identifiers, CTEs or query shape for style.
+exclude_rules = LT01,LT02,LT08,LT09,LT11,LT14,ST07,ST06,ST05,ST09,AL03,AL05,AM04,AM05,AM06,RF03,RF04
+
+[sqlfluff:templater:placeholder]
+param_regex = (?<![:\w]):(?P<param_name>demo_run|demo_delivery|mp_orders_file|stock_w1_file|shop_id|mp_id|t13_run|t13_delivery|t13_file)\b
+demo_run = 1
+demo_delivery = 1
+mp_orders_file = 1
+stock_w1_file = 1
+shop_id = 1
+mp_id = 1
+t13_run = 1
+t13_delivery = 1
+t13_file = 1
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = upper
+
+[sqlfluff:rules:capitalisation.identifiers]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.literals]
+capitalisation_policy = upper
+
+[sqlfluff:rules:capitalisation.types]
+extended_capitalisation_policy = lower

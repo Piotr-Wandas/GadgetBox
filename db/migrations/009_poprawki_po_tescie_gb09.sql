@@ -8,7 +8,7 @@
 -- Kontrole jakości (core.quality_check) przenieśliśmy tu z 008, bo korzystają z nowej kolumny decided_on.
 -- Migracja jest idempotentna: ADD COLUMN IF NOT EXISTS, CREATE OR REPLACE, DROP TRIGGER IF EXISTS.
 BEGIN;
-SET LOCAL client_min_messages TO WARNING;
+SET LOCAL client_min_messages TO warning;
 
 -- Dzień decyzji w sprawie RMA (DEF-03) ----------------------------------------------------------
 -- Kontrakt (etap 5) mapuje decided_on z rma/case_lines.csv na dzień korekty. Wcześniej core nie miał tej daty,
@@ -23,6 +23,16 @@ BEGIN
             CHECK (decided_on IS NULL OR (decided_on >= reported_on AND resolution_code IS NOT NULL));
     END IF;
 END $$;
+
+-- Baza sprzed tej migracji ma korekty bez daty decyzji. Korekta była księgowana w dniu decyzji (kontrakt etapu 5),
+-- więc dla pozycji, z której powstała korekta, przyjmujemy decided_on = approved_on. Pozycje bez korekty zostają puste.
+UPDATE core.rma_line AS r
+SET decided_on = c.approved_on
+FROM core.sales_correction AS c
+WHERE c.rma_line_id = r.rma_line_id
+  AND r.decided_on IS NULL
+  AND r.resolution_code IS NOT NULL
+  AND c.approved_on >= r.reported_on;
 
 -- EAN z cyfrą kontrolną (OB-01) ------------------------------------------------------------------
 -- Kontrakt wymaga 13 cyfr z poprawną cyfrą kontrolną; 004 sprawdzał tylko długość.
@@ -362,7 +372,7 @@ $$;
 REVOKE ALL ON FUNCTION core.ean13_is_valid(text), core.check_line_same_order(), core.check_order_change_keeps_lines(),
                        core.check_sales_correction(), core.order_status_rank(varchar),
                        core.current_order_status(bigint), core.quality_check()
-    FROM PUBLIC;
+    FROM public;
 GRANT EXECUTE ON FUNCTION core.ean13_is_valid(text), core.check_line_same_order(), core.check_order_change_keeps_lines(),
                           core.check_sales_correction(), core.order_status_rank(varchar),
                           core.current_order_status(bigint), core.quality_check()
@@ -373,7 +383,8 @@ GRANT EXECUTE ON FUNCTION core.ean13_is_valid(text), core.check_line_same_order(
 COMMENT ON COLUMN core.rma_line.decided_on IS 'Dzień zatwierdzenia rozstrzygnięcia; to dzień korekty sprzedaży (FR-08)';
 COMMENT ON FUNCTION core.ean13_is_valid(text) IS 'Czy kod to EAN-13 z poprawną cyfrą kontrolną (kontrakt etapu 5, typ ean)';
 COMMENT ON FUNCTION core.check_line_same_order() IS 'Wyzwalacz B-16: paczka i sprawa RMA wskazują tylko pozycje swojego zamówienia';
-COMMENT ON FUNCTION core.check_order_change_keeps_lines() IS 'Wyzwalacz B-16: zmiana zamówienia w paczce albo sprawie RMA nie zostawia pozycji innego zamówienia';
+COMMENT ON FUNCTION core.check_order_change_keeps_lines() IS
+    'Wyzwalacz B-16: zmiana zamówienia w paczce albo sprawie RMA nie zostawia pozycji innego zamówienia';
 COMMENT ON FUNCTION core.check_sales_correction() IS 'Wyzwalacz B-16 i FR-08: korekta dotyczy pozycji sprawy RMA i ma dzień decyzji (decided_on)';
 COMMENT ON FUNCTION core.order_status_rank(varchar) IS 'Kolejność statusu w cyklu życia zamówienia; rozstrzyga remis czasu zmian (K-06)';
 COMMENT ON FUNCTION core.current_order_status(bigint) IS 'Status bieżący: ostatnia zmiana, a przy tym samym changed_at status dalszy w cyklu życia (K-06)';

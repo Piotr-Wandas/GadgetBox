@@ -55,26 +55,27 @@ SELECT pg_temp.expect((SELECT count(*) FROM core.calendar_day) = 1461, 'kalendar
 SELECT pg_temp.expect((SELECT count(*) FROM mart.dim_date) = 1462, 'dim_date: 1461 dni i -1');
 SELECT pg_temp.expect(
     (SELECT array_agg(core.easter_sunday(y) ORDER BY y) FROM generate_series(2024, 2027) AS y)
-    = ARRAY[DATE '2024-03-31', DATE '2025-04-20', DATE '2026-04-05', DATE '2027-03-28'], 'Wielkanoc 2024–2027');
+    = ARRAY[date '2024-03-31', date '2025-04-20', date '2026-04-05', date '2027-03-28'], 'Wielkanoc 2024–2027');
 SELECT pg_temp.expect((SELECT count(*) FROM core.calendar_day WHERE year = 2026 AND is_holiday) = 14,
                       '2026: 14 świąt (z Wigilią)');
 SELECT pg_temp.expect((SELECT count(*) FROM core.calendar_day WHERE year = 2026 AND is_working_day) = 253,
                       '2026: 253 dni robocze (261 pon.–pt. minus 8 świąt w tygodniu)');
 SELECT pg_temp.expect(count(*) = 1 AND bool_and(NOT is_working_day AND holiday_name = 'Boże Ciało'), '4.06.2026 Boże Ciało, dzień wolny')
-FROM core.calendar_day WHERE date_day = DATE '2026-06-04';
+FROM core.calendar_day WHERE date_day = date '2026-06-04';
 
 \echo '--- 3. Ograniczenia na przykładzie zamówienia jak SKL-000123 (dane syntetyczne, kody T13)'
 INSERT INTO core.category (category_code, category_name) VALUES ('T13-AUDIO', 'Audio');
 INSERT INTO core.brand (brand_code, brand_name) VALUES ('T13-DEMO', 'Marka demo');
 INSERT INTO core.product (product_code, product_name, category_id, brand_id)
-SELECT 'T13-P-A', 'Produkt A', category_id, brand_id FROM core.category, core.brand
-WHERE category_code = 'T13-AUDIO' AND brand_code = 'T13-DEMO';
+SELECT 'T13-P-A', 'Produkt A', c.category_id, b.brand_id
+FROM core.category AS c CROSS JOIN core.brand AS b
+WHERE c.category_code = 'T13-AUDIO' AND b.brand_code = 'T13-DEMO';
 INSERT INTO core.sku (sku_code, product_id, variant_name)
 SELECT 'T13-SKU-A', product_id, 'wariant A' FROM core.product WHERE product_code = 'T13-P-A';
 INSERT INTO core.sku_cost_version (sku_id, valid_from, valid_to, is_current, unit_cost_pln, is_complete)
-SELECT sku_id, DATE '2026-09-01', DATE '2026-10-14', false, 30.00, true FROM core.sku WHERE sku_code = 'T13-SKU-A';
+SELECT sku_id, date '2026-09-01', date '2026-10-14', FALSE, 30.00, TRUE FROM core.sku WHERE sku_code = 'T13-SKU-A';
 INSERT INTO core.sku_cost_version (sku_id, valid_from, valid_to, is_current, unit_cost_pln, is_complete)
-SELECT sku_id, DATE '2026-10-15', NULL, true, 32.00, true FROM core.sku WHERE sku_code = 'T13-SKU-A';
+SELECT sku_id, date '2026-10-15', NULL, TRUE, 32.00, TRUE FROM core.sku WHERE sku_code = 'T13-SKU-A';
 SELECT pg_temp.expect_error(
     $$INSERT INTO core.sku_cost_version (sku_id, valid_from, valid_to, is_current, unit_cost_pln, is_complete)
       SELECT sku_id, DATE '2026-10-10', DATE '2026-10-20', false, 31.00, true FROM core.sku WHERE sku_code = 'T13-SKU-A'$$,
@@ -86,7 +87,7 @@ SELECT pg_temp.expect_error(
 
 INSERT INTO core.sales_order (channel_id, order_number, order_type, is_guest, ordered_at, paid_at, current_status,
                               basket_discount_pln, run_id)
-SELECT channel_id, 'T13-000123', 'sale', false, '2026-10-14 23:50+02', '2026-10-15 00:20+02', 'delivered', 20.00, 0
+SELECT channel_id, 'T13-000123', 'sale', FALSE, '2026-10-14 23:50+02', '2026-10-15 00:20+02', 'delivered', 20.00, 0
 FROM core.channel WHERE channel_code = 'SHOP';
 INSERT INTO core.sales_order_line (order_id, line_no, sku_id, source_sku_code, quantity, unit_price_net_pln,
                                    basket_discount_alloc_pln, line_net_pln, unit_cost_pln, cost_status, commission_pln, run_id)
@@ -112,7 +113,7 @@ SELECT pg_temp.expect_error(
     '23514', 'zamówienie wymiany wymaga sprawy RMA (K-07)');
 
 INSERT INTO core.sales_plan (plan_month, channel_id, plan_version, net_plan_pln)
-VALUES (DATE '2026-10-01', NULL, 'T13-budzet', 100000.00);
+VALUES (date '2026-10-01', NULL, 'T13-budzet', 100000.00);
 SELECT pg_temp.expect_error(
     $$INSERT INTO core.sales_plan (plan_month, channel_id, plan_version, net_plan_pln)
       VALUES (DATE '2026-10-01', NULL, 'T13-budzet', 1.00)$$,
@@ -162,10 +163,10 @@ SET LOCAL ROLE gb_loader;
 -- Próbny import: rola zapisuje rejestr, wiersz pliku i liczności, a potem zamyka przebieg (GB-13, GB-14).
 INSERT INTO staging.load_run (source_system) VALUES ('shop') RETURNING run_id AS t13_run \gset
 INSERT INTO staging.delivery (run_id, generator, generator_version, seed, data_date, manifest_hash, is_synthetic)
-VALUES (:t13_run, 'GB-10', 'T13', 1, DATE '2026-10-14', encode(sha256('T13-manifest'), 'hex'), true)
+VALUES (:t13_run, 'GB-10', 'T13', 1, date '2026-10-14', encode(sha256('T13-manifest'), 'hex'), TRUE)
 RETURNING delivery_id AS t13_delivery \gset
 INSERT INTO staging.load_file (run_id, delivery_id, source_system, file_name, file_hash, data_date, row_count)
-VALUES (:t13_run, :t13_delivery, 'shop', 'shop/orders.csv', encode(sha256('T13-orders'), 'hex'), DATE '2026-10-14', 2)
+VALUES (:t13_run, :t13_delivery, 'shop', 'shop/orders.csv', encode(sha256('T13-orders'), 'hex'), date '2026-10-14', 2)
 RETURNING load_file_id AS t13_file \gset
 INSERT INTO staging.shop_orders (load_file_id, row_no, run_id, order_number, order_type, ordered_at, order_net_pln)
 VALUES (:t13_file, 1, :t13_run, 'T13-000200', 'sale', '2026-10-14T23:50:00+02:00', '180.00');
@@ -198,13 +199,13 @@ RESET ROLE;
 CREATE ROLE gb_test_cm_audio NOLOGIN IN ROLE gb_category_manager;
 INSERT INTO mart.dim_product (product_key, sku_id, sku_code, sku_name, product_name, brand_name, category_id,
                               category_name, is_bundle, is_seasonal, is_active, valid_from, is_current)
-VALUES (991001, 991, 'T13-SKU-A', 'A', 'Produkt A', 'Marka', 99010, 'Audio', false, false, true, DATE '2026-01-01', true),
-       (991002, 992, 'T13-SKU-T', 'T', 'Produkt T', 'Marka', 99020, 'Telefony', false, false, true, DATE '2026-01-01', true);
+VALUES (991001, 991, 'T13-SKU-A', 'A', 'Produkt A', 'Marka', 99010, 'Audio', FALSE, FALSE, TRUE, date '2026-01-01', TRUE),
+       (991002, 992, 'T13-SKU-T', 'T', 'Produkt T', 'Marka', 99020, 'Telefony', FALSE, FALSE, TRUE, date '2026-01-01', TRUE);
 INSERT INTO mart.fact_sales_line (order_line_id, order_id, order_number, sale_date_key, order_date_key, product_key,
     customer_key, channel_key, campaign_key, promotion_key, is_first_order, quantity, gross_value_pln,
     product_discount_pln, basket_discount_pln, line_net_pln, cost_status, commission_pln, run_id)
-VALUES (991001, 991001, 'T13-1', 20261015, 20261014, 991001, -1, -1, -1, -1, true, 1, 100, 0, 0, 100, 'brak', 0, 0),
-       (991002, 991002, 'T13-2', 20261015, 20261015, 991002, -1, -1, -1, -1, true, 1, 200, 0, 0, 200, 'brak', 0, 0);
+VALUES (991001, 991001, 'T13-1', 20261015, 20261014, 991001, -1, -1, -1, -1, TRUE, 1, 100, 0, 0, 100, 'brak', 0, 0),
+       (991002, 991002, 'T13-2', 20261015, 20261015, 991002, -1, -1, -1, -1, TRUE, 1, 200, 0, 0, 200, 'brak', 0, 0);
 INSERT INTO mart.security_user_category VALUES ('gb_test_cm_audio', 99010);
 
 SET LOCAL ROLE gb_test_cm_audio;

@@ -16,7 +16,7 @@ END $$;
 \echo '--- Zamówienie SKL-000125 w core'
 INSERT INTO core.sales_order (order_id, channel_id, order_number, order_type, is_guest, ordered_at, paid_at,
                               current_status, basket_discount_pln, run_id)
-SELECT 998001, channel_id, 'SKL-000125', 'sale', true, '2026-10-21 13:40+02', '2026-10-21 14:00+02', 'delivered', 14.00, 0
+SELECT 998001, channel_id, 'SKL-000125', 'sale', TRUE, '2026-10-21 13:40+02', '2026-10-21 14:00+02', 'delivered', 14.00, 0
 FROM core.channel WHERE channel_code = 'SHOP';
 INSERT INTO core.sales_payment (order_id, source_payment_id, confirmed_at, amount_pln, run_id)
 VALUES (998001, 'PAY-9005', '2026-10-21 14:00+02', 154.98, 0);   -- 126,00 zł netto + 23% VAT
@@ -35,14 +35,14 @@ INSERT INTO core.sales_order_line (order_line_id, order_id, line_no, sku_id, sou
                                    cost_status, commission_pln, run_id)
 SELECT s.order_line_id, 998001, s.line_no, 201, 'OF-A', s.quantity, s.unit_price, s.product_discount, a.basket[s.line_no],
        s.quantity * s.unit_price - s.product_discount - a.basket[s.line_no], c.unit_cost_pln, c.cost_status, 0.00, 0
-FROM src AS s, a, core.sku_cost_on(201, DATE '2026-10-21') AS c;
+FROM src AS s, a, core.sku_cost_on(201, date '2026-10-21') AS c;
 
 INSERT INTO core.shipment (shipment_id, source_shipment_id, order_id, warehouse_id, carrier_id, delivery_method, split_reason,
                            shipped_at, delivered_at, promised_delivery_on, region, shipment_cost_pln)
 VALUES (998201, 'P3', 998001, 901, 1701, 'courier', NULL,
-        '2026-10-21 16:00+02', '2026-10-22 10:00+02', DATE '2026-10-23', '12', 12.00),
+        '2026-10-21 16:00+02', '2026-10-22 10:00+02', date '2026-10-23', '12', 12.00),
        (998202, 'P4', 998001, 902, 1702, 'parcel_locker', 'stock_split',
-        '2026-10-22 09:00+02', '2026-10-23 12:00+02', DATE '2026-10-23', '12', 9.00);
+        '2026-10-22 09:00+02', '2026-10-23 12:00+02', date '2026-10-23', '12', 9.00);
 INSERT INTO core.shipment_line (shipment_id, order_line_id, quantity)
 VALUES (998201, 90051, 1), (998202, 90051, 1), (998202, 90052, 1);
 
@@ -52,12 +52,12 @@ SELECT 998301, channel_id, '3005', 998001, 'withdrawal', 'ODSTAPIENIE', '2026-10
 FROM core.channel WHERE channel_code = 'SHOP';
 INSERT INTO core.rma_line (rma_line_id, rma_case_id, line_no, order_line_id, quantity, resolution_code, fulfilment_method,
                            reported_on, verified_on, decided_on, returned_to_sale_on)
-VALUES (998311, 998301, 1, 90051, 1, 'refund', 'bank_transfer', DATE '2026-10-26', DATE '2026-10-28', DATE '2026-10-29',
-        DATE '2026-10-28');
+VALUES (998311, 998301, 1, 90051, 1, 'refund', 'bank_transfer', date '2026-10-26', date '2026-10-28', date '2026-10-29',
+        date '2026-10-28');
 INSERT INTO core.sales_correction (correction_id, order_line_id, rma_line_id, approved_on, quantity, net_amount_pln,
                                    cost_amount_pln, returned_to_stock)
 SELECT 998401, l.order_line_id, r.rma_line_id, r.decided_on, r.quantity,
-       -round(l.line_net_pln / l.quantity * r.quantity, 2), -l.unit_cost_pln * r.quantity, true
+       -round(l.line_net_pln / l.quantity * r.quantity, 2), -l.unit_cost_pln * r.quantity, TRUE
 FROM core.rma_line AS r JOIN core.sales_order_line AS l USING (order_line_id) WHERE r.rma_line_id = 998311;
 
 \echo '--- Mart policzony z core'
@@ -79,7 +79,7 @@ INSERT INTO mart.fact_sales_line (order_line_id, order_id, order_number, sale_da
                                   gross_value_pln, product_discount_pln, basket_discount_pln, line_net_pln,
                                   unit_cost_pln, cogs_pln, cost_status, commission_pln, shipment_cost_pln, run_id)
 SELECT l.order_line_id, o.order_id, o.order_number, core.date_key(core.warsaw_date(o.paid_at)),
-       core.date_key(core.warsaw_date(o.ordered_at)), 1102, -1, 101, -1, -1, false, l.quantity,
+       core.date_key(core.warsaw_date(o.ordered_at)), 1102, -1, 101, -1, -1, FALSE, l.quantity,
        l.quantity * l.unit_price_net_pln, l.product_discount_pln, l.basket_discount_alloc_pln, l.line_net_pln,
        l.unit_cost_pln, l.quantity * l.unit_cost_pln, l.cost_status, l.commission_pln, c.cost, 0
 -- LEFT JOIN: pozycja bez paczki zostaje w fakcie z pustym kosztem paczek (etap 4, OB-03 z testu GB-09).
@@ -87,7 +87,7 @@ FROM core.sales_order AS o JOIN core.sales_order_line AS l USING (order_id) LEFT
 WHERE o.order_id = 998001;
 INSERT INTO mart.fact_order (order_id, order_number, order_type, order_date_key, sale_date_key, channel_key, customer_key,
                              campaign_key, session_id, is_paid, is_cancelled_before_payment, unassigned_commission_pln, run_id)
-VALUES (998001, 'SKL-000125', 'sale', 20261021, 20261021, 101, -1, -1, NULL, true, false, 0.00, 0);
+VALUES (998001, 'SKL-000125', 'sale', 20261021, 20261021, 101, -1, -1, NULL, TRUE, FALSE, 0.00, 0);
 INSERT INTO mart.fact_sales_correction (correction_id, order_line_id, approval_date_key, sale_date_key, product_key,
                                         customer_key, channel_key, quantity, net_amount_pln, cogs_reversal_pln, returned_to_stock)
 SELECT c.correction_id, c.order_line_id, core.date_key(c.approved_on), f.sale_date_key, f.product_key, f.customer_key,

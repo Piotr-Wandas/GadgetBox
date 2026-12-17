@@ -2,7 +2,7 @@
 -- Kalendarz nie jest źródłem: generuje go ta migracja (kontrakty, etap 5).
 -- Zakres: 2024–2027, czyli cała historia (24 miesiące, NFR-08) i rok naprzód.
 BEGIN;
-SET LOCAL client_min_messages TO WARNING;
+SET LOCAL client_min_messages TO warning;
 
 CREATE TABLE IF NOT EXISTS core.calendar_day (
     date_day        date          PRIMARY KEY,
@@ -43,7 +43,7 @@ COMMENT ON FUNCTION core.easter_sunday(integer) IS 'Data Niedzieli Wielkanocnej 
 WITH years AS (
     SELECT y, core.easter_sunday(y) AS easter FROM generate_series(2024, 2027) AS y
 ), holidays AS (
-    SELECT make_date(y, md.m, md.d) AS date_day, md.name
+    SELECT make_date(years.y, md.m, md.d) AS date_day, md.name
     FROM years
     CROSS JOIN (VALUES
         (1, 1, 'Nowy Rok'),
@@ -64,14 +64,14 @@ WITH years AS (
     UNION ALL SELECT easter + 49, 'Zesłanie Ducha Świętego' FROM years
     UNION ALL SELECT easter + 60, 'Boże Ciało' FROM years
 ), days AS (
-    SELECT d::date AS date_day FROM generate_series(DATE '2024-01-01', DATE '2027-12-31', INTERVAL '1 day') AS d
+    SELECT d::date AS date_day FROM generate_series(date '2024-01-01', date '2027-12-31', interval '1 day') AS d
 )
 INSERT INTO core.calendar_day (date_day, iso_week, month_start, year, is_working_day, is_holiday, holiday_name)
 SELECT days.date_day,
-       extract(week FROM days.date_day)::smallint,
+       extract(WEEK FROM days.date_day)::smallint,
        date_trunc('month', days.date_day)::date,
-       extract(year FROM days.date_day)::smallint,
-       extract(isodow FROM days.date_day) < 6 AND holidays.date_day IS NULL,
+       extract(YEAR FROM days.date_day)::smallint,
+       extract(ISODOW FROM days.date_day) < 6 AND holidays.date_day IS NULL,
        holidays.date_day IS NOT NULL,
        holidays.name
 FROM days

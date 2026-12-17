@@ -1,0 +1,16 @@
+\set ON_ERROR_STOP on
+BEGIN;
+DO $$
+DECLARE missing text[];
+BEGIN
+ SELECT array_agg(code) INTO missing
+ FROM unnest(ARRAY['B-03','B-04','B-07','B-08','J-01','J-02','J-03','J-04',
+                   'J-05','J-06','J-07','J-08','J-09','J-10',
+                   'B-16','J-11','J-12','J-13']) AS t(code)
+ WHERE NOT EXISTS (SELECT 1 FROM core.quality_check() q WHERE q.rule_code=code);
+ IF missing IS NOT NULL THEN RAISE EXCEPTION 'Missing DQ rules: %', missing; END IF;
+ IF EXISTS (SELECT 1 FROM core.quality_check() WHERE violations IS NULL OR violations<>0)
+ OR EXISTS (SELECT 1 FROM core.quality_check() GROUP BY rule_code HAVING count(*)<>1)
+ THEN RAISE EXCEPTION 'Invalid results or duplicate DQ rule'; END IF;
+END $$;
+ROLLBACK;

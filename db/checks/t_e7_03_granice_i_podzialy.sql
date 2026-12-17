@@ -29,8 +29,8 @@ BEGIN
 END $$;
 
 \echo '--- Granica wersji kosztu: 14.10 23:59 i 15.10 00:00 w Warszawie (ADR-003, ADR-004)'
-SELECT pg_temp.expect(core.warsaw_date('2026-10-14 21:59:59+00') = DATE '2026-10-14'
-                      AND core.warsaw_date('2026-10-14 22:00:00+00') = DATE '2026-10-15',
+SELECT pg_temp.expect(core.warsaw_date('2026-10-14 21:59:59+00') = date '2026-10-14'
+                      AND core.warsaw_date('2026-10-14 22:00:00+00') = date '2026-10-15',
                       'w październiku (CEST) dzień warszawski zmienia się o 22:00 UTC');
 SELECT pg_temp.expect(count(*) = 1 AND bool_and(c.sku_cost_version_id = 101 AND c.unit_cost_pln = 30.00 AND c.cost_status = 'pełny'),
                       'zamówienie 14.10 23:59: koszt A 30 zł z wersji 101')
@@ -39,14 +39,14 @@ SELECT pg_temp.expect(count(*) = 1 AND bool_and(c.sku_cost_version_id = 102 AND 
                       'zamówienie 15.10 00:00: koszt A 32 zł z wersji 102')
 FROM core.sku_cost_on(201, core.warsaw_date('2026-10-15 00:00+02')) AS c;
 SELECT pg_temp.expect(count(*) = 1 AND bool_and(c.cost_status = 'niepełny'), 'koszt C z przyjęcia bez transportu jest niepełny (FR-04)')
-FROM core.sku_cost_on(203, DATE '2026-11-05') AS c;
-SELECT pg_temp.expect(NOT EXISTS (SELECT 1 FROM core.sku_cost_on(201, DATE '2026-08-31')),
+FROM core.sku_cost_on(203, date '2026-11-05') AS c;
+SELECT pg_temp.expect(NOT EXISTS (SELECT 1 FROM core.sku_cost_on(201, date '2026-08-31')),
                       'przed pierwszą wersją kosztu nie ma wiersza, czyli status „brak”');
 SELECT pg_temp.expect(count(*) = 122 AND bool_and(n = 1),
                       'każdy dzień od 1.09 do 31.12 ma dokładnie jedną wersję kosztu A (wersje się nie nakładają)')
 FROM (SELECT d, count(c.sku_cost_version_id) AS n
-      FROM generate_series(DATE '2026-09-01', DATE '2026-12-31', interval '1 day') AS d
-      LEFT JOIN LATERAL core.sku_cost_on(201, d::date) AS c ON true
+      FROM generate_series(date '2026-09-01', date '2026-12-31', interval '1 day') AS d
+      LEFT JOIN LATERAL core.sku_cost_on(201, d::date) AS c ON TRUE
       GROUP BY d) AS x;
 
 \echo '--- Granica segmentu klienta: 31.10 23:59 i 1.11 00:00 w Warszawie (po zmianie czasu, CET)'
@@ -56,14 +56,14 @@ SELECT pg_temp.expect(core.customer_segment_on(501, core.warsaw_date('2026-10-31
                       '1.11 00:00 w Warszawie (31.10 23:00 UTC): już B2B, choć w UTC to jeszcze październik');
 SELECT pg_temp.expect(count(*) = 1 AND min(customer_key) = 5011,
                       'mart: 31.10 ważna jest jedna wersja klienta (5011)')
-FROM mart.dim_customer WHERE customer_id = 501 AND DATE '2026-10-31' BETWEEN valid_from AND coalesce(valid_to, 'infinity');
+FROM mart.dim_customer WHERE customer_id = 501 AND date '2026-10-31' BETWEEN valid_from AND coalesce(valid_to, 'infinity');
 SELECT pg_temp.expect(count(*) = 1 AND min(customer_key) = 5012,
                       'mart: 1.11 ważna jest jedna wersja klienta (5012)')
-FROM mart.dim_customer WHERE customer_id = 501 AND DATE '2026-11-01' BETWEEN valid_from AND coalesce(valid_to, 'infinity');
+FROM mart.dim_customer WHERE customer_id = 501 AND date '2026-11-01' BETWEEN valid_from AND coalesce(valid_to, 'infinity');
 
 \echo '--- Atrybucja ze zgodą (FR-14, NFR-05)'
 INSERT INTO core.web_session (session_id, source_session_id, started_at, device, has_consent)
-VALUES (997001, 'T7-S1', '2026-10-21 10:00+02', 'desktop', true);
+VALUES (997001, 'T7-S1', '2026-10-21 10:00+02', 'desktop', TRUE);
 SELECT pg_temp.expect(core.attributed_campaign_code(7001) = 'JESIEN-26', 'sesja ze zgodą i kampanią: JESIEN-26');
 SELECT pg_temp.expect(core.attributed_campaign_code(997001) = 'BRAK-KAMPANII', 'sesja ze zgodą bez kampanii: BRAK-KAMPANII');
 SELECT pg_temp.expect(core.attributed_campaign_code(7002) = 'NIEPRZYPISANE', 'sesja bez zgody: NIEPRZYPISANE');
@@ -77,7 +77,7 @@ FROM mart.fact_order AS f WHERE f.order_number = 'SKL-000124';
 \echo '--- Pozycja podzielona na dwie paczki i reguła B-04'
 INSERT INTO core.sales_order (order_id, channel_id, order_number, order_type, is_guest, ordered_at, paid_at,
                               current_status, run_id)
-SELECT 997101, channel_id, 'T7-000001', 'sale', true, '2026-10-21 10:00+02', '2026-10-21 10:05+02', 'paid', 0
+SELECT 997101, channel_id, 'T7-000001', 'sale', TRUE, '2026-10-21 10:00+02', '2026-10-21 10:05+02', 'paid', 0
 FROM core.channel WHERE channel_code = 'SHOP';
 INSERT INTO core.sales_payment (order_id, source_payment_id, confirmed_at, amount_pln, run_id)
 VALUES (997101, 'T7-PAY-1', '2026-10-21 10:05+02', 100.00, 0);
@@ -100,7 +100,7 @@ SELECT pg_temp.expect_error(
     $$UPDATE core.shipment_line SET quantity = 2 WHERE shipment_id = 997202 AND order_line_id = 9971011$$,
     '23514', 'B-04: zwiększenie ilości w drugiej paczce odrzucone (1 + 2 > 2)');
 UPDATE core.shipment_line SET quantity = 1 WHERE shipment_id = 997202 AND order_line_id = 9971011;
-SELECT pg_temp.expect(true, 'zmiana wiersza na tę samą ilość przechodzi (stara wersja wiersza nie jest liczona)');
+SELECT pg_temp.expect(TRUE, 'zmiana wiersza na tę samą ilość przechodzi (stara wersja wiersza nie jest liczona)');
 SELECT pg_temp.expect(count(*) = 1 AND bool_and(violations = 0), 'kontrola B-04 po dwóch paczkach: 0 naruszeń')
 FROM core.quality_check() WHERE rule_code = 'B-04';
 
