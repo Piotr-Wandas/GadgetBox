@@ -43,9 +43,9 @@ etl/
 Wspólny interfejs CLI do zaimplementowania (nie są to istniejące komendy):
 
 ```powershell
-python -m etl import --root <katalog-dostaw> --from YYYY-MM-DD --to YYYY-MM-DD
+python -m etl import --root 'C:\GadgetBox\dostawy' --from 2026-10-15 --to 2026-10-17
 python -m etl transform --run-id 123
-python -m etl publish --from YYYY-MM-DD --to YYYY-MM-DD
+python -m etl publish --from 2026-10-15 --to 2026-10-17
 ```
 
 Opcjonalny filtr `--source` przy wyborze dostaw musi uwzględniać kompletność
@@ -125,8 +125,8 @@ z kontraktem, potrzebna jest uzgodniona zmiana modelu przez migrację.
 Nie modyfikować hash ani DDL dla obejścia unikalności.
 
 `load_count`: jedna pozycja per run, step, table; sumujemy wszystkie
-przetworzone pliki tej tabeli. Odnotowujemy odczytane = przyjęte
-+ odrzucone; rozbieżności liczą się jako przyjęte na etapie transformacji.
+przetworzone pliki tej tabeli. Odnotowujemy `odczytane = przyjęte + odrzucone`; rozbieżności liczą się
+jako przyjęte na etapie transformacji.
 Pominięcia raportujemy osobno (jeżeli brak przetworzonych wierszy: 0/0/0).
 W przypadku rollback nie raportujemy wierszy jako przyjęte.
 Raport pokazuje nieprzetworzone/odrzucone pliki oddzielnie od liczności
