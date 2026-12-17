@@ -1,4 +1,4 @@
-# GB-10 v1.1.0 – generator danych sprzedaży GadgetBox
+# GB-10 v1.2.0 – generator danych sprzedaży GadgetBox
 
 Powtarzalny generator syntetycznych danych. Wynik jest zgodny z **kontraktem źródeł (etap 5, GB-09)**:
 dostawy `dostawy/<dzień danych>/` z podkatalogami `shop/`, `marketplace/`, `erp/`, manifestem (`"synthetic": true`, SHA-256),
@@ -7,16 +7,17 @@ Dane są fikcyjne (e-maile w domenie `example.test`).
 
 ## Wymagania
 
-Python 3.10+, `numpy` i `pandas` (`pip install -r requirements.txt`). Strefa `Europe/Warsaw` (`zoneinfo`; na Windows `pip install tzdata`).
+Python 3.13 (plik `.python-version`), `numpy==2.5.3` i `pandas==3.0.5` (`pip install -r requirements.txt`). Strefa `Europe/Warsaw` (`zoneinfo`; na Windows `pip install tzdata`).
 
 ## Uruchomienie
 
-```bash
+```text
 python generate_sales.py --preset full   --out out/full     # pełny zestaw (ok. 30 s)
 python generate_sales.py --preset sample --out out/sample   # próbka 2026-08-01..2026-11-30, 3000 zamówień (ok. 1,5 s)
 python verify_contract.py out/full --full                   # symulacja importu: typy, klucze, T/B/RZ, przypadki kontrolne
 python verify_output.py out/full/model_wewnetrzny           # kryteria wolumenowe karty GB-10 + raport liczności
 python test_reproducibility.py --preset sample              # dwa uruchomienia = identyczne SHA-256 wszystkich plików
+python test_regression.py                                   # testy regresyjne DEF-01..DEF-05 i negatywne walidatora
 ```
 
 ## Układ wyniku
@@ -50,4 +51,14 @@ Ten sam seed i parametry dają bajt w bajt te same pliki.
 - Koszty zakupu **nie** są w ERP: wersje kosztu powstają ze średniej ważonej przyjęć z GB-11. `przekazanie/GB-11_koszty_sku.csv` to wzorzec; 6 SKU `MISSING_COST` nie może mieć przyjęć.
 - Wymiany (`order_type = exchange`) niosą `rma_case_number`; sprawy ma utworzyć GB-12 z `przekazanie/GB-12_sprawy_do_wygenerowania.csv` (także korekty płatności dla anulowań po opłaceniu).
 - Poza zakresem GB-10: ruch WWW, magazyn, przesyłki, reklamacje (GB-11, GB-12).
-- Średnio 1,76 pozycji na zamówienie (kontrakt zakłada ok. 2,4); liczba zamówień ≥ 100 000 jest spełniona.
+- Wolumen: ok. 241 000 pozycji zamówień sprzedaży (średnio 2,19 na zamówienie), zgodnie z kontraktem (ok. 240 000); kryterium jest w raporcie liczności (tolerancja ±10%).
+- Korekty płatności dla anulowań po opłaceniu (`GB-12_sprawy_do_wygenerowania.csv`): rabat koszyka rozdzielony na pozycje metodą największych reszt (FR-01), suma korekt = `order_net_pln`. Pozycje bezpłatne (gratis) nie dostają korekty; są wypisane w `przypadki_brzegowe.csv` z tagiem `FREE_LINE_NO_CORRECTION`.
+- Dowolny okres (`--start`, `--end`) daje co najmniej dwie dostawy i co najmniej jedną zmianę segmentu klienta (SCD2).
+
+## Powtarzalność
+
+Gwarancja dotyczy środowiska referencyjnego (Python 3.13, `numpy==2.5.3`): ten sam seed i parametry dają bajt w bajt identyczne dostawy, testy negatywne, pliki przekazania i model wewnętrzny. Wyjątek z założenia: `model_wewnetrzny/manifest.json` zapisuje wersje Pythona i NumPy, więc w innym środowisku różni się tylko tymi polami. Manifesty dostaw nie zawierają wersji środowiska.
+
+## CI
+
+Workflow `.github/workflows/gb10-generator.yml` przy każdym pull requeście uruchamia: generowanie próbki, walidację kontraktu, kontrolę integralności, test powtarzalności i testy regresyjne. Pełny preset działa co tydzień i na żądanie (Actions → GB-10 Generator → Run workflow, opcja `full`). Workflow nie używa Dockera.

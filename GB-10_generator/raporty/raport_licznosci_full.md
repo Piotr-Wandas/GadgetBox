@@ -1,6 +1,6 @@
 # Raport liczności – GB-10 (generator sprzedaży)
 
-- Wersja generatora: 1.1.0 (Python 3.13.18, numpy 2.5.3)
+- Wersja generatora: 1.2.0 (Python 3.13.18, numpy 2.5.3)
 - Parametry: seed=20261201, okres 2024-12-01 – 2026-11-30, zamówienia=110000, produkty=2000, marki=30, preset=full
 - Polecenie: `python generate_sales.py --preset full --out <katalog>`
 
@@ -9,15 +9,16 @@
 | Kryterium | Wynik | Wartość |
 |---|---|---|
 | Okres ≥ 24 miesięcy | ✔ | 24 miesięcy kalendarzowych, 730 dni |
-| Zamówienia sprzedaży ≥ 100 000 | ✔ | zamówień sprzedaży: 110 004, w tym opłaconych: 106 917 |
+| Zamówienia sprzedaży ≥ 100 000 | ✔ | zamówień sprzedaży: 110 004, w tym opłaconych: 106 921 |
+| Pozycje zamówień ≈ 240 000 (kontrakt GB-09, tolerancja ±10%) | ✔ | pozycji zamówień sprzedaży: 241 196, średnio 2.19 na zamówienie |
 | Produkty ≥ 2 000 | ✔ | 2000 produktów, 3407 SKU |
 | Kategorie ≥ 8 | ✔ | 8 kategorii, 41 podkategorii |
 | Marki ≥ 30 | ✔ | 30 marek w produktach |
-| Klienci B2B i B2C | ✔ | B2C: 102889, B2B: 7115 |
-| Sklep i marketplace | ✔ | sklep: 63836, marketplace: 46168 |
-| Klienci-goście | ✔ | zamówień gości: 16542 |
-| Promocje | ✔ | pozycji z promocją produktową: 28802, zamówień z kuponem: 17448 |
-| Sezonowość (listopad/grudzień ≥ 1,3× średniej miesięcznej) | ✔ | indeks listopad 1.39, grudzień 1.15 |
+| Klienci B2B i B2C | ✔ | B2C: 102862, B2B: 7142 |
+| Sklep i marketplace | ✔ | sklep: 63637, marketplace: 46367 |
+| Klienci-goście | ✔ | zamówień gości: 16066 |
+| Promocje | ✔ | pozycji z promocją produktową: 35826, zamówień z kuponem: 17541 |
+| Sezonowość (listopad/grudzień ≥ 1,3× średniej miesięcznej) | ✔ | indeks listopad 1.38, grudzień 1.15 |
 | Przypadki brzegowe (wszystkie typy występują) | ✔ | 11 typów, SKU: {'EAN_CHANGED': 29, 'MISSING_COST': 6} |
 
 ## Liczności plików
@@ -27,12 +28,13 @@
 | brands.csv | 30 |
 | bundle_components.csv | 143 |
 | categories.csv | 8 |
-| customers.csv | 38 396 |
+| customers.csv | 38 548 |
 | erp_cost_history.csv | 10 008 |
-| order_items.csv | 194 422 |
+| order_items.csv | 241 576 |
 | orders.csv | 110 384 |
 | products.csv | 2 000 |
 | promotions.csv | 71 |
+| sample_ids.csv | 37 |
 | sku_price_history.csv | 8 992 |
 | skus.csv | 3 407 |
 | subcategories.csv | 41 |
@@ -76,82 +78,82 @@
 
 ## Struktura sprzedaży
 
-- Sprzedaż netto opłaconych zamówień (po rabacie zamówienia, bez dostawy): 71 126 773.57 zł; AOV: 665.25 zł
-- Kanał: shop: 63836 (58.0%), marketplace: 46168 (42.0%)
-- System źródłowy: shop: 63836 (58.0%), allegro: 33138 (30.1%), amazon: 13030 (11.8%)
-- Typ klienta: B2C: 102889 (93.5%), B2B: 7115 (6.5%)
-- Status: doręczone: 104451 (95.0%), anulowane: 3828 (3.5%), wysłane: 1349 (1.2%), opłacone: 301 (0.3%), złożone: 75 (0.1%)
-- Płatność: platnosc_marketplace: 39192 (35.6%), blik: 21898 (19.9%), karta: 14004 (12.7%), przelew_online: 13669 (12.4%), pobranie: 11625 (10.6%), przelew_tradycyjny: 5823 (5.3%), przelew_odroczony: 3793 (3.4%)
-- Goście w sklepie: 25.9% zamówień sklepu
-- Pozycji z rabatem produktowym lub ilościowym: 21.2%; zamówień z kuponem: 15.8%
-- Klienci zarejestrowani z zamówieniem: 34 557, z min. 2 zamówieniami: 20.3%
-- Zamówienia gości/marketplace bez customer_id: 62 710
-- Kupujący marketplace z e-mailem klienta sklepu (identyfikacja między kanałami): 8581
+- Sprzedaż netto opłaconych zamówień (po rabacie zamówienia, bez dostawy): 78 442 264.79 zł; AOV: 733.65 zł
+- Kanał: shop: 63637 (57.8%), marketplace: 46367 (42.2%)
+- System źródłowy: shop: 63637 (57.8%), allegro: 33386 (30.3%), amazon: 12981 (11.8%)
+- Typ klienta: B2C: 102862 (93.5%), B2B: 7142 (6.5%)
+- Status: doręczone: 104337 (94.8%), anulowane: 3924 (3.6%), wysłane: 1349 (1.2%), opłacone: 306 (0.3%), złożone: 88 (0.1%)
+- Płatność: platnosc_marketplace: 39433 (35.8%), blik: 21764 (19.8%), karta: 13925 (12.7%), przelew_online: 13786 (12.5%), pobranie: 11566 (10.5%), przelew_tradycyjny: 5853 (5.3%), przelew_odroczony: 3677 (3.3%)
+- Goście w sklepie: 25.2% zamówień sklepu
+- Pozycji z rabatem produktowym lub ilościowym: 20.1%; zamówień z kuponem: 15.9%
+- Klienci zarejestrowani z zamówieniem: 34 734, z min. 2 zamówieniami: 20.4%
+- Zamówienia gości/marketplace bez customer_id: 62 433
+- Kupujący marketplace z e-mailem klienta sklepu (identyfikacja między kanałami): 8613
 
 ## Zamówienia opłacone wg miesiąca
 
 | Miesiąc | Zamówień | Sprzedaż netto (zł) |
 |---|---|---|
-| 2024-12 | 4 499 | 3 186 001.77 |
-| 2025-01 | 3 572 | 2 276 995.17 |
-| 2025-02 | 2 918 | 1 930 623.24 |
-| 2025-03 | 3 502 | 2 387 165.89 |
-| 2025-04 | 3 431 | 2 104 353.91 |
-| 2025-05 | 3 888 | 2 715 626.75 |
-| 2025-06 | 3 855 | 2 437 880.04 |
-| 2025-07 | 3 609 | 2 100 584.26 |
-| 2025-08 | 4 270 | 2 709 686.54 |
-| 2025-09 | 4 351 | 2 971 343.70 |
-| 2025-10 | 4 698 | 3 182 867.17 |
-| 2025-11 | 5 396 | 3 939 187.13 |
-| 2025-12 | 5 748 | 4 259 525.83 |
-| 2026-01 | 4 504 | 3 242 621.80 |
-| 2026-02 | 3 671 | 2 550 088.08 |
-| 2026-03 | 4 351 | 2 840 351.32 |
-| 2026-04 | 4 461 | 2 615 130.91 |
-| 2026-05 | 4 665 | 3 214 220.81 |
-| 2026-06 | 4 531 | 3 124 996.66 |
-| 2026-07 | 4 457 | 2 930 816.24 |
-| 2026-08 | 4 887 | 3 188 495.56 |
-| 2026-09 | 5 076 | 3 258 624.46 |
-| 2026-10 | 5 620 | 3 803 476.19 |
-| 2026-11 | 6 957 | 4 156 110.14 |
+| 2024-12 | 4 507 | 3 686 333.19 |
+| 2025-01 | 3 538 | 2 828 098.63 |
+| 2025-02 | 2 904 | 2 197 923.12 |
+| 2025-03 | 3 510 | 2 317 527.74 |
+| 2025-04 | 3 449 | 2 560 216.46 |
+| 2025-05 | 3 895 | 2 619 047.05 |
+| 2025-06 | 3 850 | 2 802 601.12 |
+| 2025-07 | 3 613 | 2 481 393.61 |
+| 2025-08 | 4 254 | 3 038 217.47 |
+| 2025-09 | 4 330 | 3 402 959.13 |
+| 2025-10 | 4 714 | 3 539 989.15 |
+| 2025-11 | 5 391 | 4 278 550.97 |
+| 2025-12 | 5 753 | 4 578 188.05 |
+| 2026-01 | 4 508 | 3 164 164.72 |
+| 2026-02 | 3 686 | 2 830 281.02 |
+| 2026-03 | 4 324 | 3 036 496.05 |
+| 2026-04 | 4 444 | 3 276 953.50 |
+| 2026-05 | 4 696 | 3 197 419.32 |
+| 2026-06 | 4 538 | 3 508 128.32 |
+| 2026-07 | 4 462 | 3 295 254.21 |
+| 2026-08 | 4 882 | 3 583 977.56 |
+| 2026-09 | 5 109 | 3 775 511.48 |
+| 2026-10 | 5 615 | 4 153 374.74 |
+| 2026-11 | 6 949 | 4 289 658.18 |
 
 ## Katalog
 
 | Kategoria | Produktów | SKU | Udział w sprzedaży |
 |---|---|---|---|
-| Słuchawki | 276 | 507 | 18.7% |
+| Słuchawki | 276 | 507 | 19.0% |
 | Ładowarki i powerbanki | 259 | 497 | 12.2% |
-| Kable i adaptery | 282 | 535 | 21.2% |
-| Smartwatche i opaski | 158 | 301 | 5.2% |
-| Głośniki | 203 | 335 | 11.0% |
-| Akcesoria komputerowe | 297 | 430 | 18.4% |
-| Akcesoria do smartfonów | 324 | 523 | 6.0% |
-| Smart home i gadżety | 201 | 279 | 7.2% |
+| Kable i adaptery | 282 | 535 | 21.0% |
+| Smartwatche i opaski | 158 | 301 | 5.6% |
+| Głośniki | 203 | 335 | 11.2% |
+| Akcesoria komputerowe | 297 | 430 | 17.6% |
+| Akcesoria do smartfonów | 324 | 523 | 5.9% |
+| Smart home i gadżety | 201 | 279 | 7.4% |
 
 - Zestawy: 60; produkty wycofane: 194; produkty z kosztem w ERP: 3341 SKU
-- Produkty, które sprzedały się co najmniej raz: 1 965 z 2 000
+- Produkty, które sprzedały się co najmniej raz: 1 977 z 2 000
 
 ## Przypadki brzegowe
 
 | Znacznik | Zamówień |
 |---|---|
-| B2B_DEFERRED_UNPAID | 145 |
-| BUNDLE | 1049 |
-| CANCELLED_AFTER_PAYMENT | 1098 |
-| CANCELLED_BEFORE_PAYMENT | 2730 |
+| B2B_DEFERRED_UNPAID | 121 |
+| BUNDLE | 1323 |
+| CANCELLED_AFTER_PAYMENT | 1195 |
+| CANCELLED_BEFORE_PAYMENT | 2729 |
 | CTRL_FR01_DISCOUNT | 1 |
 | CTRL_FR02_MONTH_BOUNDARY | 1 |
 | CTRL_MODELBI | 1 |
 | CTRL_NFR09_TIE | 1 |
 | EXCHANGE | 380 |
-| GIFT_LINE | 908 |
-| MONTH_BOUNDARY | 3030 |
+| GIFT_LINE | 1143 |
+| MONTH_BOUNDARY | 2930 |
 
 Znaczniki na SKU (kolumna `edge_case` w skus.csv): EAN_CHANGED: 29, MISSING_COST: 6
 
 ## Podsumowanie
 
 - Kontrole integralności i spójności: 32/32 zaliczone
-- Kryteria odbioru: 11/11 zaliczone
+- Kryteria odbioru: 12/12 zaliczone

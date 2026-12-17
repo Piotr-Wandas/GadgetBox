@@ -12,4 +12,4 @@ shop,order_status_history.csv,ERR-B01-ORPHAN|placed|2026-10-26T10:00:00+01:00,B-
 shop,order_status_history.csv,ERR-B02-001|returned|2026-10-26T10:00:00+01:00,B-02,status spoza listy placed/paid/shipped/delivered/cancelled
 shop,order_lines.csv,ERR-RZ01-001|1,RZ-01,kod oferty nieobecny w offers.csv
 shop,offers.csv,ERR-OFERTA-RZ01,RZ-01,oferta wskazuje nieznane SKU
-shop,order_lines.csv,SKL-100044|1,RZ-02,"SKU bez przyjęć w GB-11 (plik przekazanie/GB-11_koszty_sku.csv: has_receipts=false); sprawdza etap 7, nie walidator GB-10"
+shop,order_lines.csv,SKL-100082|1,RZ-02,"SKU bez przyjęć w GB-11 (plik przekazanie/GB-11_koszty_sku.csv: has_receipts=false); sprawdza etap 7, nie walidator GB-10"

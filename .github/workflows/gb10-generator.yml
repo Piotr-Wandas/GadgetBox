@@ -1,0 +1,76 @@
+name: GB-10 Generator
+
+on:
+  pull_request:
+    paths:
+      - "GB-10_generator/**"
+      - ".github/workflows/gb10-generator.yml"
+  push:
+    branches: [main]
+    paths:
+      - "GB-10_generator/**"
+  schedule:
+    - cron: "17 3 * * 1"   # pełny preset co tydzień (poniedziałek)
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Uruchom także pełny preset (ok. 1 min)"
+        type: boolean
+        default: false
+
+defaults:
+  run:
+    working-directory: GB-10_generator/kod
+
+jobs:
+  sample:
+    name: Generator sample / kontrakt / powtarzalność / regresja
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: GB-10_generator/kod/.python-version
+          cache: pip
+          cache-dependency-path: GB-10_generator/kod/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Generowanie danych (sample)
+        run: python generate_sales.py --preset sample --out out/sample
+      - name: Walidacja kontraktu danych (GB-09)
+        run: python -I verify_contract.py out/sample --raport out/raport_zgodnosci_sample.md
+      - name: Kontrole integralności modelu wewnętrznego
+        run: python verify_output.py out/sample/model_wewnetrzny
+      - name: Test powtarzalności
+        run: python test_reproducibility.py --preset sample --report out/raport_powtarzalnosci.md
+      - name: Testy regresyjne i negatywne walidatora (DEF-01..DEF-05, T-06)
+        run: python test_regression.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gb10-raporty-sample
+          path: GB-10_generator/kod/out/*.md
+
+  full:
+    name: Generator full (kryteria odbioru)
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: GB-10_generator/kod/.python-version
+          cache: pip
+          cache-dependency-path: GB-10_generator/kod/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python generate_sales.py --preset full --out out/full
+      - run: python -I verify_contract.py out/full --full --raport out/raport_zgodnosci_full.md
+      - run: python verify_output.py out/full/model_wewnetrzny
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gb10-raporty-full
+          path: |
+            GB-10_generator/kod/out/*.md
+            GB-10_generator/kod/out/full/model_wewnetrzny/raport_licznosci.md

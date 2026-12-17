@@ -386,14 +386,28 @@ def export(H, P, cat, promos, g, orders, r, out, seed):
         if "CANCELLED_AFTER_PAYMENT" in o["tags"] and o["paid_utc"] is not None:
             n_case += 1
             canc = [e for e in ev if e[0] == "cancelled"][0][1]
-            for it in o["items"]:
+            nets = [it["unit_net"] * it["qty"] for it in o["items"]]
+            alloc = allocate_largest_remainder(o["order_discount"], nets)   # FR-01
+            for it, ln_net, al in zip(o["items"], nets, alloc):
+                corr = ln_net - al
+                if corr <= 0:      # pozycja bezpłatna (np. gratis): brak korekty finansowej (DEF-02)
+                    EDGE.append(("FREE_LINE_NO_CORRECTION", ch.upper(), num, str(it["line_no"]), sk[it["sku_idx"]]["sku_code"]))
+                    continue
                 GB12.append(dict(case_number=f"RMA-{n_case:06d}", channel_code=ch.upper(), order_number=num,
                                  order_line_no=it["line_no"], sku_code=sk[it["sku_idx"]]["sku_code"], quantity=it["qty"],
                                  case_type="payment_correction", resolution_code="refund",
                                  fulfilment_method="bank_transfer", reported_on=canc.astimezone(TZ).date().isoformat(),
-                                 exchange_order_number="", correction_net_pln=money(it["unit_net"] * it["qty"])))
+                                 exchange_order_number="", correction_net_pln=money(corr)))
 
     # ------------------------------------------------------------------ klienci sklepu (SCD2 segmentu)
+    first_eligible, n_scd2 = None, [0]
+
+    def _scd2_change(row):
+        cd = cuts[0] + dt.timedelta(days=int(r.integers(1, (cuts[1] - cuts[0]).days + 1)))
+        ts = l2u(cd, int(r.integers(9, 17)), int(r.integers(0, 60)), 0)
+        put(1, "shop/customers.csv", dict(row, segment="B2B", segment_since=cd.isoformat(), updated_at=iso(ts)))
+        n_scd2[0] += 1
+
     for c in g.customers:
         rd = c["registered_utc"].astimezone(TZ).date()
         name_first, name_last = (c["first"], c["last"]) if c["ctype"] == "B2C" else ("", c["company"])
@@ -402,10 +416,14 @@ def export(H, P, cat, promos, g, orders, r, out, seed):
                    postal_code=c["postal"], segment=c["ctype"], segment_since=rd.isoformat(),
                    updated_at=iso(c["registered_utc"]))
         put(winc(rd), "shop/customers.csv", row)
-        if nW == 3 and c["ctype"] == "B2C" and rd <= cuts[0] and float(r.random()) < 0.008:
-            cd = cuts[0] + dt.timedelta(days=int(r.integers(1, (cuts[1] - cuts[0]).days + 1)))
-            ts = l2u(cd, int(r.integers(9, 17)), int(r.integers(0, 60)), 0)
-            put(1, "shop/customers.csv", dict(row, segment="B2B", segment_since=cd.isoformat(), updated_at=iso(ts)))
+        if c["ctype"] == "B2C" and rd <= cuts[0]:
+            if first_eligible is None:
+                first_eligible = row
+            if float(r.random()) < 0.008:
+                _scd2_change(row)
+    # DEF-05: każdy okres z co najmniej dwiema dostawami ma co najmniej jedną zmianę segmentu (SCD2)
+    if n_scd2[0] == 0 and first_eligible is not None:
+        _scd2_change(first_eligible)
     for key, bu in buyers.items():
         fo = bu["first"]
         fd = fo["placed_utc"].astimezone(TZ).date()
@@ -483,6 +501,19 @@ def export(H, P, cat, promos, g, orders, r, out, seed):
 # ======================================================================================
 # Przykłady z kontraktu: SKL-000123, SKL-000125, MP-000777 (dane syntetyczne z etapów 4-7)
 # ======================================================================================
+def allocate_largest_remainder(total, weights):
+    """FR-01: podział kwoty (grosze) proporcjonalnie do wag metodą największych reszt; suma = total."""
+    W = sum(weights)
+    if total <= 0 or W <= 0:
+        return [0] * len(weights)
+    base = [total * w // W for w in weights]
+    rest = total - sum(base)
+    order = sorted(range(len(weights)), key=lambda i: (-(total * weights[i] % W), i))
+    for i in order[:rest]:
+        base[i] += 1
+    return base
+
+
 def _demo(H, F, put, case, GB11, nW, winc, cat, cuts):
     iso, l2u, TZ = H.iso_local, H.local_to_utc, H.TZ
     D = dt.date

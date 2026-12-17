@@ -1,0 +1,7 @@
+  OK   dane czyste: wszystkie kontrole zaliczone  → 70/70
+  OK   DEF-01/02: korekty płatności GB-12 (FR-01, kwoty dodatnie)  → czyste dane OK=True, zepsuta korekta wykryta=True (korekt: 33)
+  OK   DEF-03: RZ-07 na stanie skumulowanym po dostawie przyrostowej  → SKL-100001: RZ-07 wykryty=True, walidacja niezaliczona=True
+  OK   DEF-04: RZ-02 bez przypadków kontrolnych = niezaliczone  → kontrola RZ-02 niezaliczona=True
+  OK   DEF-05: niestandardowy okres 2026-09-01..2026-09-30  → 68/68
+  OK   T-06: zmieniony plik bez przeliczenia manifestu  → dostawa ze zmienionym plikiem odrzucona
+Wynik: ZALICZONY

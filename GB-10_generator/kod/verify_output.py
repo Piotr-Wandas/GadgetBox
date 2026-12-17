@@ -209,6 +209,10 @@ def main(d):
     cr("Okres ≥ 24 miesięcy", len(months) >= 24 and span >= 730, f"{len(months)} miesięcy kalendarzowych, {span} dni")
     cr("Zamówienia sprzedaży ≥ 100 000", len(sales) >= 100000 and len(paid_sales) >= 100000,
        f"zamówień sprzedaży: {nf(len(sales))}, w tym opłaconych: {nf(len(paid_sales))}")
+    sale_ids = {o["order_id"] for o in sales}
+    n_lines = sum(1 for i in items if i["order_id"] in sale_ids)
+    cr("Pozycje zamówień ≈ 240 000 (kontrakt GB-09, tolerancja ±10%)", 216000 <= n_lines <= 264000,
+       f"pozycji zamówień sprzedaży: {nf(n_lines)}, średnio {n_lines / max(len(sales), 1):.2f} na zamówienie")
     cr("Produkty ≥ 2 000", len(prods) >= 2000, f"{len(prods)} produktów, {len(skus)} SKU")
     cr("Kategorie ≥ 8", len(T["categories"]) >= 8, f"{len(T['categories'])} kategorii, {len(T['subcategories'])} podkategorii")
     cr("Marki ≥ 30", len({p['brand_id'] for p in prods}) >= 30, f"{len({p['brand_id'] for p in prods})} marek w produktach")

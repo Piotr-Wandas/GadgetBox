@@ -296,14 +296,23 @@ def run(root, full=False):
                 observed.add((src, "order_status_history.csv", kk, "B-01"))
             for kk in s_new.loc[~s_new["status_code"].isin(STATUSY), "__k"]:
                 observed.add((src, "order_status_history.csv", kk, "B-02"))
-            if len(o_new):
-                lg = l_new.copy()
-                lg["__net"] = grosze(lg["quantity"].astype(str) if False else lg["unit_price_net_pln"]) * lg["quantity"].astype("int64") - grosze(lg["product_discount_pln"])
+            for fn in ("order_lines.csv", "payments.csv", "order_status_history.csv"):
+                _upsert(cum, src, fn, new, KEYS[fn])
+            # DEF-03: reguły zamówienia liczone na stanie SKUMULOWANYM (po zastosowaniu dostawy),
+            # dla każdego zamówienia, którego nagłówek albo pozycje zmieniły się w tej dostawie
+            touched = set(o_new["order_number"]) if len(o_new) else set()
+            if len(l_new):
+                touched |= set(l_new["order_number"])
+            if touched and "orders.csv" in cum[src] and len(cum[src]["orders.csv"]):
+                chk = cum[src]["orders.csv"]
+                chk = chk[chk["order_number"].isin(touched)].copy()
+                lg = cum[src].get("order_lines.csv", pd.DataFrame(columns=["order_number"]))
+                lg = lg[lg["order_number"].isin(touched)].copy()
+                lg["__net"] = grosze(lg["unit_price_net_pln"]) * lg["quantity"].astype("int64") - grosze(lg["product_discount_pln"])
                 sums = lg.groupby("order_number")["__net"].sum()
-                chk = o_new.copy()
                 chk["__sum"] = chk["order_number"].map(sums).fillna(0).astype("int64")
-                chk["__exp"] = grosze(chk["order_net_pln"]) + 0
                 chk["__calc"] = chk["__sum"] - grosze(chk["basket_discount_pln"])
+                chk["__exp"] = grosze(chk["order_net_pln"])
                 for kk in chk.loc[(chk["__calc"] != chk["__exp"]) & chk["order_number"].isin(sums.index), "order_number"]:
                     observed.add((src, "orders.csv", kk, "RZ-07"))
                 ex = chk[chk["order_type"] == "exchange"]
@@ -321,12 +330,11 @@ def run(root, full=False):
                     oc["__ls"] = oc["order_number"].map(cs)
                     for kk in oc.loc[oc["__ls"].notna() & (oc["__ls"] != oc["__oc"]), "order_number"]:
                         observed.add((src, "orders.csv", kk, "RZ-10"))
-            for fn in ("order_lines.csv", "payments.csv", "order_status_history.csv"):
-                _upsert(cum, src, fn, new, KEYS[fn])
         prev_day = day
 
     # ------------------------------------------------------------------ przypadki kontrolne
     expected = set()
+    rz02 = []
     cc_rows = 0
     for src in SPEC:
         p = os.path.join(ddir, days[0], src, "control_cases.csv")
@@ -337,17 +345,43 @@ def run(root, full=False):
         rep.add("Przypadki kontrolne", f"{src}/control_cases.csv ma kolumny {CONTROL_COLS}", list(cc.columns) == CONTROL_COLS, list(cc.columns))
         cc_rows += len(cc)
         for _, rw in cc.iterrows():
-            if rw["expected_code"] not in ONLY_CONTROL:
+            if rw["expected_code"] in ONLY_CONTROL:
+                rz02.append((rw["source_system"], rw["file"], rw["record_key"]))
+            else:
                 expected.add((rw["source_system"], rw["file"], rw["record_key"], rw["expected_code"]))
     miss = expected - observed
     extra = observed - expected
     rep.add("Przypadki kontrolne", f"każdy z {len(expected)} oczekiwanych błędów został wykryty z właściwym kodem", not miss, sorted(miss)[:6])
     rep.add("Przypadki kontrolne", "poza przypadkami kontrolnymi dane są czyste (brak nieoczekiwanych błędów T/B/RZ)", not extra, sorted(extra)[:6])
+    # DEF-04: RZ-02 uznany za pokryty tylko, gdy przypadek istnieje w control_cases.csv i wskazuje
+    # pozycję zamówienia z SKU, które w przekazaniu do GB-11 ma has_receipts=false (MISSING_COST)
+    rz02_ok = set()
+    kp = os.path.join(root, "przekazanie", "GB-11_koszty_sku.csv")
+    no_cost = set()
+    if os.path.exists(kp):
+        kc_ = read_csv(kp)
+        no_cost = set(kc_.loc[kc_["has_receipts"] == "false", "sku_code"])
+    rz02_det = []
+    for src_, fn_, key_ in rz02:
+        if fn_ != "order_lines.csv" or src_ not in ("shop", "marketplace"):
+            rz02_det.append((src_, key_, "zły plik")); continue
+        L_ = cum[src_].get("order_lines.csv", pd.DataFrame(columns=["__k", "offer_code"]))
+        hit = L_[L_["__k"] == key_]
+        offs = cum[src_].get("offers.csv", pd.DataFrame(columns=["offer_code", "sku_code"])).set_index("offer_code")["sku_code"]
+        sku_ = offs.get(hit["offer_code"].iloc[0]) if len(hit) else None
+        if sku_ is not None and sku_ in no_cost:
+            rz02_ok.add(src_)
+        else:
+            rz02_det.append((src_, key_, sku_))
+    rep.add("Przypadki kontrolne", "RZ-02: przypadki istnieją w kanałach shop i marketplace i wskazują pozycje z SKU bez przyjęć "
+            "(has_receipts=false); faktyczny brak wersji kosztu potwierdza etap 7 po integracji z GB-11",
+            rz02_ok == {"shop", "marketplace"} and not rz02_det and len(no_cost) > 0,
+            f"SKU bez kosztu: {len(no_cost)}, przypadków RZ-02: {len(rz02)}" + (f", błędne: {rz02_det[:4]}" if rz02_det else ""))
     need = {"shop": {"T-02", "T-03", "T-04", "T-05", "B-01", "B-02", "B-07", "RZ-01", "RZ-02", "RZ-07", "RZ-08"},
             "marketplace": {"T-02", "T-03", "T-04", "T-05", "B-01", "B-02", "B-07", "RZ-01", "RZ-02", "RZ-07", "RZ-08", "RZ-10"},
             "erp": {"T-02", "T-03", "T-04", "B-12"}}
     for src, codes in need.items():
-        have = {c for s_, f, k_, c in expected | {(src, "", "", "RZ-02")} if s_ == src}
+        have = {c for s_, f, k_, c in expected if s_ == src} | ({"RZ-02"} if src in rz02_ok else set())
         rep.add("Przypadki kontrolne", f"{src}: co najmniej jeden przypadek na kod {sorted(codes)}", codes <= have, sorted(codes - have))
     neg = os.path.join(root, "testy_negatywne")
     got_neg = {}
@@ -478,7 +512,8 @@ def run(root, full=False):
     for ref, grp in chg.groupby("customer_ref"):
         grp = grp.sort_values("__day")
         ok_scd &= grp["segment_since"].is_monotonic_increasing and grp["updated_at"].str[:10].is_monotonic_increasing
-    rep.add("SCD2 segmentu", "klienci zmieniający segment mają w kolejnych dostawach późniejszą datę segment_since i updated_at", ok_scd and chg["customer_ref"].nunique() > 0, f"klientów ze zmianą segmentu: {chg['customer_ref'].nunique()}")
+    rep.add("SCD2 segmentu", "klienci zmieniający segment mają w kolejnych dostawach późniejszą datę segment_since i updated_at", ok_scd and (chg["customer_ref"].nunique() > 0 or len(days) < 2), f"klientów ze zmianą segmentu: {chg['customer_ref'].nunique()}, dostaw: {len(days)}")
+    _handoff_checks(root, cum, rep)
     if "K-501" in set(A["customer_ref"]):
         k5 = A[A["customer_ref"] == "K-501"].sort_values("__day")
         rep.add("SCD2 segmentu", "klient K-501: B2C do 31.10, B2B od 1.11 (przykład z etapu 4)", list(zip(k5["segment"], k5["segment_since"])) == [("B2C", "2026-01-10"), ("B2B", "2026-11-01")], list(zip(k5["segment"], k5["segment_since"])))
@@ -510,8 +545,59 @@ def run(root, full=False):
              f"produktów: {len(prd)}, SKU: {len(sku)}, kategorii głównych: {len(top)}, marek: {len(brd)}, okres: {first} … {last} ({len(months)} mies.)")
     rep.add("Skala", "podsumowanie skali" + (" (kryteria karty GB-10: 24 miesiące, ≥100 000 zamówień, ≥2 000 produktów, 8 kategorii, 30 marek)" if full else ""),
             (not full) or (n_sale >= 100000 and len(prd) >= 2000 and len(top) == 8 and len(brd) == 30 and len(months) >= 24 and len(sku) >= 2000), scale)
-    stats = dict(scale=scale, days=days, rows=n_rows_total, observed=len(observed), expected=len(expected))
+    stats = dict(scale=scale, days=days, rows=n_rows_total, observed=len(observed), expected=len(expected),
+                 observed_set=observed, expected_set=expected)
     return rep, stats
+
+
+def _handoff_checks(root, cum, rep):
+    """Spójność plików przekazywanych do GB-11 i GB-12 z dostawami (DEF-01, DEF-02, OBS-02)."""
+    pk = os.path.join(root, "przekazanie")
+    chan = {"SHOP": "shop", "MARKETPLACE": "marketplace"}
+    lines, orders, pays = {}, {}, {}
+    for ch, src in chan.items():
+        L = cum[src]["order_lines.csv"]
+        lines[ch] = L.set_index(["order_number", "line_no"])
+        O = cum[src]["orders.csv"]
+        orders[ch] = O.set_index("order_number")
+        pays[ch] = set(cum[src]["payments.csv"]["order_number"])
+    g12 = read_csv(os.path.join(pk, "GB-12_sprawy_do_wygenerowania.csv"))
+    pc = g12[g12["case_type"] == "payment_correction"].copy()
+    pc["__c"] = grosze(pc["correction_net_pln"])
+    rep.add("Przekazanie GB-12", "korekty płatności: kwota dodatnia, w formacie kwoty (kontrakt rma/case_lines.csv; DEF-02)",
+            bool(pc["correction_net_pln"].str.fullmatch(r"\d+\.\d{2}").all() and (pc["__c"] > 0).all()),
+            f"korekt: {len(pc)}, zerowych: {int((pc['__c'] <= 0).sum())}")
+    bad_sum, bad_ref = [], []
+    for (ch, onum), grp in pc.groupby(["channel_code", "order_number"]):
+        O = orders[ch]
+        if onum not in O.index or onum not in pays[ch]:
+            bad_ref.append(onum); continue
+        if grp["__c"].sum() != int(O.loc[onum, "order_net_pln"].replace(".", "")):
+            bad_sum.append(onum)
+        for ln in grp["order_line_no"]:
+            if (onum, ln) not in lines[ch].index:
+                bad_ref.append(f"{onum}|{ln}")
+    rep.add("Przekazanie GB-12", "korekty płatności: suma korekt netto zamówienia = order_net_pln (rabat koszyka rozdzielony wg FR-01; DEF-01)",
+            not bad_sum, f"zamówień z korektą: {pc.groupby(['channel_code', 'order_number']).ngroups}, niezgodnych: {len(bad_sum)} {bad_sum[:4]}")
+    rep.add("Przekazanie GB-12", "korekty płatności dotyczą opłaconych zamówień i istniejących pozycji", not bad_ref, bad_ref[:4])
+    ex = g12[g12["case_type"] == "complaint"]
+    bad_ex = []
+    for _, rw in ex.iterrows():
+        O = orders[rw["channel_code"]]
+        e = rw["exchange_order_number"]
+        if e not in O.index or O.loc[e, "rma_case_number"] != rw["case_number"] or (rw["order_number"], rw["order_line_no"]) not in lines[rw["channel_code"]].index:
+            bad_ex.append(rw["case_number"])
+    n_ex = sum(int(((orders[c]["order_type"] == "exchange") & ~orders[c].index.str.startswith("ERR-")).sum()) for c in chan)
+    rep.add("Przekazanie GB-12", "sprawy reklamacyjne: każda wymiana ma sprawę o tym samym numerze RMA i istniejącą pozycję pierwotną",
+            not bad_ex and len(ex) == n_ex, f"spraw: {len(ex)}, wymian w dostawach (bez kontrolnych ERR-): {n_ex}, błędnych: {bad_ex[:4]}")
+    g11 = read_csv(os.path.join(pk, "GB-11_zamowienia_do_paczek.csv"))
+    bad11 = 0
+    for ch, grp in g11.groupby("channel_code"):
+        L = lines[ch]
+        idx = list(zip(grp["order_number"], grp["line_no"]))
+        ok = [k in L.index and L.loc[k, "quantity"] == q for k, q in zip(idx, grp["quantity"])]
+        bad11 += ok.count(False)
+    rep.add("Przekazanie GB-11", "pozycje do paczek istnieją w dostawach z tą samą ilością", bad11 == 0, f"pozycji: {len(g11)}, niezgodnych: {bad11}")
 
 
 def _upsert(cum, src, fn, new, kc):

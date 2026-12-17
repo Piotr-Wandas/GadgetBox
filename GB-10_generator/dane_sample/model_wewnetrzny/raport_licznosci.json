@@ -1,0 +1,286 @@
+{
+  "parameters": {
+    "brands": 30,
+    "end": "2026-11-30",
+    "orders": 3000,
+    "preset": "sample",
+    "products": 240,
+    "seed": 20261201,
+    "start": "2026-08-01"
+  },
+  "criteria": [
+    {
+      "opis": "Okres ≥ 24 miesięcy",
+      "ok": false,
+      "wartosc": "4 miesięcy kalendarzowych, 122 dni"
+    },
+    {
+      "opis": "Zamówienia sprzedaży ≥ 100 000",
+      "ok": false,
+      "wartosc": "zamówień sprzedaży: 3 004, w tym opłaconych: 2 885"
+    },
+    {
+      "opis": "Pozycje zamówień ≈ 240 000 (kontrakt GB-09, tolerancja ±10%)",
+      "ok": false,
+      "wartosc": "pozycji zamówień sprzedaży: 6 494, średnio 2.16 na zamówienie"
+    },
+    {
+      "opis": "Produkty ≥ 2 000",
+      "ok": false,
+      "wartosc": "240 produktów, 415 SKU"
+    },
+    {
+      "opis": "Kategorie ≥ 8",
+      "ok": true,
+      "wartosc": "8 kategorii, 41 podkategorii"
+    },
+    {
+      "opis": "Marki ≥ 30",
+      "ok": false,
+      "wartosc": "29 marek w produktach"
+    },
+    {
+      "opis": "Klienci B2B i B2C",
+      "ok": true,
+      "wartosc": "B2C: 2796, B2B: 208"
+    },
+    {
+      "opis": "Sklep i marketplace",
+      "ok": true,
+      "wartosc": "sklep: 1752, marketplace: 1252"
+    },
+    {
+      "opis": "Klienci-goście",
+      "ok": true,
+      "wartosc": "zamówień gości: 476"
+    },
+    {
+      "opis": "Promocje",
+      "ok": true,
+      "wartosc": "pozycji z promocją produktową: 1274, zamówień z kuponem: 479"
+    },
+    {
+      "opis": "Sezonowość (listopad/grudzień ≥ 1,3× średniej miesięcznej)",
+      "ok": true,
+      "wartosc": "indeks listopad 3.54, grudzień 0.00"
+    },
+    {
+      "opis": "Przypadki brzegowe (wszystkie typy występują)",
+      "ok": true,
+      "wartosc": "11 typów, SKU: {'EAN_CHANGED': 6, 'MISSING_COST': 6}"
+    }
+  ],
+  "checks": [
+    {
+      "grupa": "Integralność",
+      "opis": "Unikalność orders.order_id",
+      "ok": true,
+      "szczegoly": "duplikaty: 0"
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "Unikalność order_items.order_item_id",
+      "ok": true,
+      "szczegoly": "duplikaty: 0"
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "Unikalność skus.sku_id",
+      "ok": true,
+      "szczegoly": "duplikaty: 0"
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "Unikalność skus.sku_code",
+      "ok": true,
+      "szczegoly": "duplikaty: 0"
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "Unikalność products.product_id",
+      "ok": true,
+      "szczegoly": "duplikaty: 0"
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "Unikalność customers.customer_id",
+      "ok": true,
+      "szczegoly": "duplikaty: 0"
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "Unikalność brands.brand_id",
+      "ok": true,
+      "szczegoly": "duplikaty: 0"
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "Unikalność i poprawność cyfry kontrolnej EAN",
+      "ok": true,
+      "szczegoly": "EAN: 408"
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "Zestawy nie mają EAN, pozostałe SKU mają",
+      "ok": true,
+      "szczegoly": ""
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "Każda pozycja wskazuje istniejące zamówienie",
+      "ok": true,
+      "szczegoly": "naruszeń: 0"
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "Każda pozycja wskazuje istniejący SKU i produkt (zgodne ze słownikiem SKU)",
+      "ok": true,
+      "szczegoly": "naruszeń: 0"
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "Każde zamówienie ma co najmniej 1 pozycję",
+      "ok": true,
+      "szczegoly": "bez pozycji: 0"
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "Brak zdublowanego SKU w jednym zamówieniu",
+      "ok": true,
+      "szczegoly": "duplikatów: 0"
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "Hierarchia kategoria → podkategoria → produkt → SKU i marki spójne",
+      "ok": true,
+      "szczegoly": "naruszeń: 0"
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "customer_id w zamówieniach istnieje w customers",
+      "ok": true,
+      "szczegoly": "naruszeń: 0"
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "Składniki zestawów istnieją w SKU",
+      "ok": true,
+      "szczegoly": ""
+    },
+    {
+      "grupa": "Integralność",
+      "opis": "Zamówienia wymiany wskazują istniejące zamówienie i pozycję",
+      "ok": true,
+      "szczegoly": "wymian: 3"
+    },
+    {
+      "grupa": "Spójność",
+      "opis": "Daty zamówień w zadanym okresie",
+      "ok": true,
+      "szczegoly": "naruszeń: 0"
+    },
+    {
+      "grupa": "Spójność",
+      "opis": "Płatność nie wcześniej niż złożenie zamówienia",
+      "ok": true,
+      "szczegoly": "naruszeń: 0"
+    },
+    {
+      "grupa": "Spójność",
+      "opis": "Obiecany termin dostawy nie wcześniej niż złożenie",
+      "ok": true,
+      "szczegoly": "naruszeń: 0"
+    },
+    {
+      "grupa": "Spójność",
+      "opis": "Klient zarejestrowany nie później niż jego zamówienie",
+      "ok": true,
+      "szczegoly": "naruszeń: 0"
+    },
+    {
+      "grupa": "Spójność",
+      "opis": "Wymiana po zamówieniu pierwotnym",
+      "ok": true,
+      "szczegoly": ""
+    },
+    {
+      "grupa": "Spójność",
+      "opis": "Statusy „złożone” bez płatności i „opłacone” z płatnością",
+      "ok": true,
+      "szczegoly": "naruszeń: 0"
+    },
+    {
+      "grupa": "Spójność",
+      "opis": "Wysłane/doręczone bez płatności tylko dla pobrania i odroczonego przelewu B2B",
+      "ok": true,
+      "szczegoly": "naruszeń: 0"
+    },
+    {
+      "grupa": "Spójność",
+      "opis": "Wymiany: cena 0 zł i brak płatności",
+      "ok": true,
+      "szczegoly": ""
+    },
+    {
+      "grupa": "Spójność",
+      "opis": "Sprzedaż tylko w okresie aktywności produktu (premiera–wycofanie)",
+      "ok": true,
+      "szczegoly": "naruszeń: 0"
+    },
+    {
+      "grupa": "Spójność",
+      "opis": "Marketplace sprzedaje tylko SKU z ofertą",
+      "ok": true,
+      "szczegoly": "naruszeń: 0"
+    },
+    {
+      "grupa": "Spójność",
+      "opis": "Cena katalogowa pozycji zgodna z historią cen na dzień zamówienia",
+      "ok": true,
+      "szczegoly": "naruszeń: 0 (pominięto 7 pozycji kontrolnych z narzuconą ceną)"
+    },
+    {
+      "grupa": "Spójność",
+      "opis": "Cena po rabacie i wartość pozycji = ilość × cena (tolerancja 1 gr na zaokrąglenie)",
+      "ok": true,
+      "szczegoly": "naruszeń: 0"
+    },
+    {
+      "grupa": "Spójność",
+      "opis": "Rabat zamówienia nie przekracza 50% wartości pozycji",
+      "ok": true,
+      "szczegoly": "naruszeń: 0"
+    },
+    {
+      "grupa": "Spójność",
+      "opis": "Prowizja marketplace tylko dla niezanulowanych zamówień marketplace",
+      "ok": true,
+      "szczegoly": ""
+    },
+    {
+      "grupa": "Spójność",
+      "opis": "Zamówienia kontrolne CTL-0001..0004 zgodne z przykładami z wymagań (FR-01, NFR-09, Model BI, FR-02)",
+      "ok": true,
+      "szczegoly": ""
+    }
+  ],
+  "tags": {
+    "CANCELLED_AFTER_PAYMENT": 17,
+    "CANCELLED_BEFORE_PAYMENT": 78,
+    "GIFT_LINE": 28,
+    "BUNDLE": 37,
+    "MONTH_BOUNDARY": 78,
+    "CTRL_FR02_MONTH_BOUNDARY": 1,
+    "CTRL_FR01_DISCOUNT": 1,
+    "CTRL_NFR09_TIE": 1,
+    "CTRL_MODELBI": 1,
+    "EXCHANGE": 3,
+    "B2B_DEFERRED_UNPAID": 17
+  },
+  "month_index": {
+    "08": 2.770190641247834,
+    "09": 2.637088388214905,
+    "10": 3.0571923743500866,
+    "11": 3.535528596187175
+  }
+}

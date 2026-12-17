@@ -53,7 +53,7 @@ def main():
              f"- Wynik: **{'ZALICZONY' if ok else 'NIEZALICZONY'}**.\n"]
         if diff:
             L += ["## Różniące się pliki\n"] + [f"- {k}" for k in diff[:50]]
-        open(a.report, "w", encoding="utf-8").write("\n".join(L) + "\n")
+        open(a.report, "w", encoding="utf-8").write("\n".join(L).rstrip("\n") + "\n")
         print("\n".join(L))
         return 0 if ok else 1
     finally:

@@ -48,8 +48,8 @@
     },
     {
       "path": "marketplace/order_status_history.csv",
-      "rows": 53,
-      "sha256": "42e22314e44d89afb4370a6b520c43dfc0b14de9e62a899e39ef940d67344a6a"
+      "rows": 56,
+      "sha256": "c4d3c7fe4569dbf891febb8bd13d4ec869c87e0d5612fdd623fa1c776695985e"
     },
     {
       "path": "marketplace/orders.csv",
@@ -88,8 +88,8 @@
     },
     {
       "path": "shop/order_status_history.csv",
-      "rows": 87,
-      "sha256": "f9b12ef4844cdc97d64184c48314b58f48c904e98cbbbca23e0c938186dcbd62"
+      "rows": 74,
+      "sha256": "96ec8c03e08190d83ba60f199361fb62c788668c8ac3e6a60965da6327db35f1"
     },
     {
       "path": "shop/orders.csv",

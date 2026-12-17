@@ -34,7 +34,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
-GENERATOR_VERSION = "1.1.0"
+GENERATOR_VERSION = "1.2.0"
 TZ = ZoneInfo("Europe/Warsaw")
 UTC = dt.timezone.utc
 VAT_PCT = 23
@@ -852,7 +852,7 @@ class OrderGen:
         if ctype == "B2B":
             nl = min(8, 2 + int(r.geometric(0.45)) - 1)
         else:
-            nl = int(r.choice([1, 2, 3, 4, 5], p=[.58, .26, .10, .04, .02]))
+            nl = int(r.choice([1, 2, 3, 4, 5, 6], p=[.40, .30, .16, .08, .04, .02]))
         picks = np.minimum(np.searchsorted(cum, r.random(nl)), self.n_sku - 1)
         seen = []
         for p in picks.tolist():

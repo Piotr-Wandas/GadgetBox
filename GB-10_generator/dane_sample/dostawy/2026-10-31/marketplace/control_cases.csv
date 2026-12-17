@@ -12,5 +12,5 @@ marketplace,order_status_history.csv,ERR-MP-B01-ORPHAN|placed|2026-10-26T10:00:0
 marketplace,order_status_history.csv,ERR-MP-B02-001|returned|2026-10-26T10:00:00+01:00,B-02,status spoza listy placed/paid/shipped/delivered/cancelled
 marketplace,order_lines.csv,ERR-MP-RZ01-001|1,RZ-01,kod oferty nieobecny w offers.csv
 marketplace,offers.csv,ERR-OFERTA-RZ01,RZ-01,oferta wskazuje nieznane SKU
-marketplace,order_lines.csv,MP-001173|4,RZ-02,"SKU bez przyjęć w GB-11 (plik przekazanie/GB-11_koszty_sku.csv: has_receipts=false); sprawdza etap 7, nie walidator GB-10"
+marketplace,order_lines.csv,MP-001013|4,RZ-02,"SKU bez przyjęć w GB-11 (plik przekazanie/GB-11_koszty_sku.csv: has_receipts=false); sprawdza etap 7, nie walidator GB-10"
 marketplace,orders.csv,ERR-MP-RZ10-001,RZ-10,"prowizja zamówienia 12,00 różna od sumy prowizji pozycji 10,00"
