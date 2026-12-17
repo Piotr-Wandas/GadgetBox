@@ -1,0 +1,17 @@
+promotion_code,promotion_name,valid_from,valid_to
+PRM-SCHOOL-2026,Powrót do szkoły 2026,2026-08-20,2026-09-10
+PRM-BRAND-001,Dni marki (marka 25) 2026-08,2026-08-13,2026-08-19
+PRM-BRAND-002,Dni marki (marka 28) 2026-08,2026-08-19,2026-08-25
+PRM-BRAND-003,Dni marki (marka 5) 2026-09,2026-09-12,2026-09-18
+PRM-BRAND-004,Dni marki (marka 21) 2026-09,2026-09-13,2026-09-19
+PRM-BRAND-005,Dni marki (marka 4) 2026-10,2026-10-08,2026-10-14
+PRM-BRAND-006,Dni marki (marka 13) 2026-10,2026-10-17,2026-10-23
+CPN-WELCOME10,Kupon powitalny 10%,2026-08-01,2026-11-30
+CPN-NEWS5,Newsletter 5%,2026-08-01,2026-11-30
+CPN-KOD20,Kod 20 zł brutto (min. 150 zł),2026-08-01,2026-11-30
+B2B-5,Rabat ilościowy B2B od 10 szt.,2026-08-01,2026-11-30
+B2B-8,Rabat ilościowy B2B od 25 szt.,2026-08-01,2026-11-30
+B2B-12,Rabat ilościowy B2B od 50 szt.,2026-08-01,2026-11-30
+GRATIS,Gratis do zamówienia od 250 zł,2026-08-01,2026-11-30
+EXCHANGE,Wymiana reklamowanego towaru (0 zł),2026-08-01,2026-11-30
+DEMO-10,Demo: rabat produktowy 10 zł,2026-10-01,2026-10-31

@@ -1,0 +1,246 @@
+product_code,product_name,category_code,brand_code
+PRD-00001,Słuchawki douszne Yonder Edge 189,SLU-01,YON
+PRD-00002,Słuchawki nauszne Voltix Pulse 487,SLU-02,VOL
+PRD-00003,Słuchawki gamingowe Tavora Max 454,SLU-03,TAV
+PRD-00004,Słuchawki nauszne Yonder Pulse 305,SLU-02,YON
+PRD-00005,Słuchawki przewodowe Technofox Spark 874,SLU-04,TEC
+PRD-00006,Słuchawki gamingowe Voltix Prime 808,SLU-03,VOL
+PRD-00007,Słuchawki nauszne Linara Edge 379,SLU-02,LIN
+PRD-00008,Słuchawki douszne Novabyte Pulse 122,SLU-01,NOV
+PRD-00009,Słuchawki douszne Tavora Wave 713,SLU-01,TAV
+PRD-00010,Słuchawki gamingowe Voltix Lite 297,SLU-03,VOL
+PRD-00011,Słuchawki douszne Voltix Edge 731,SLU-01,VOL
+PRD-00012,Słuchawki douszne Voltix Nova 496,SLU-01,VOL
+PRD-00013,Słuchawki douszne Linara Zen 372,SLU-01,LIN
+PRD-00014,Słuchawki gamingowe Yonder Zen 245,SLU-03,YON
+PRD-00015,Słuchawki nauszne Yonder Pulse 724,SLU-02,YON
+PRD-00016,Słuchawki douszne Tavora Prime 893,SLU-01,TAV
+PRD-00017,Słuchawki douszne Yonder Volt 675,SLU-01,YON
+PRD-00018,Słuchawki gamingowe Tavora Edge 141,SLU-03,TAV
+PRD-00019,Słuchawki gamingowe Wavetone Spark 201,SLU-03,WAV
+PRD-00020,Słuchawki nauszne Linara Zen 362,SLU-02,LIN
+PRD-00021,Słuchawki nauszne Linara Flex 742,SLU-02,LIN
+PRD-00022,Słuchawki nauszne Wavetone Echo 860,SLU-02,WAV
+PRD-00023,Słuchawki nauszne Technofox Nova 440,SLU-02,TEC
+PRD-00024,Słuchawki nauszne Fluxor Spark 394,SLU-02,FLU
+PRD-00025,Słuchawki gamingowe Yonder Orbit 303,SLU-03,YON
+PRD-00026,Słuchawki gamingowe Yonder Echo 855,SLU-03,YON
+PRD-00027,Słuchawki przewodowe Voltix Pulse 543,SLU-04,VOL
+PRD-00028,Słuchawki douszne Wavetone Pulse 540,SLU-01,WAV
+PRD-00029,Słuchawki gamingowe Fluxor Echo 170,SLU-03,FLU
+PRD-00030,Słuchawki przewodowe Tavora Orbit 108,SLU-04,TAV
+PRD-00031,Słuchawki douszne Linara Prime 163,SLU-01,LIN
+PRD-00032,Słuchawki nauszne Yonder Echo 239,SLU-02,YON
+PRD-00033,Słuchawki przewodowe Voltix Lite 273,SLU-04,VOL
+PRD-00034,Ładowarka samochodowa Orbitek Orbit 351,LAD-02,ORB
+PRD-00035,Ładowarka samochodowa Skyvolt Edge 685,LAD-02,SKY
+PRD-00036,Ładowarka sieciowa Orbitek Lite 127,LAD-01,ORB
+PRD-00037,Ładowarka samochodowa Auralis Core 284,LAD-02,AUR
+PRD-00038,Ładowarka samochodowa Brightly Aero 966,LAD-02,BRI
+PRD-00039,Powerbank Cobaltio Orbit 267,LAD-03,COB
+PRD-00040,Ładowarka sieciowa Orbitek Spark 549,LAD-01,ORB
+PRD-00041,Powerbank Auralis Flex 592,LAD-03,AUR
+PRD-00042,Ładowarka sieciowa Orbitek Aero 972,LAD-01,ORB
+PRD-00043,Powerbank Cobaltio Core 215,LAD-03,COB
+PRD-00044,Ładowarka sieciowa Quantix Nova 312,LAD-01,QUA
+PRD-00045,Powerbank Cobaltio Echo 816,LAD-03,COB
+PRD-00046,Ładowarka bezprzewodowa Quantix Nova 881,LAD-04,QUA
+PRD-00047,Ładowarka bezprzewodowa Auralis Nova 936,LAD-04,AUR
+PRD-00048,Ładowarka sieciowa Klarix Max 539,LAD-01,KLA
+PRD-00049,Ładowarka bezprzewodowa Auralis Orbit 138,LAD-04,AUR
+PRD-00050,Ładowarka bezprzewodowa Klarix Aero 211,LAD-04,KLA
+PRD-00051,Ładowarka samochodowa Orbitek Wave 720,LAD-02,ORB
+PRD-00052,Ładowarka sieciowa Orbitek Max 522,LAD-01,ORB
+PRD-00053,Ładowarka bezprzewodowa Klarix Echo 850,LAD-04,KLA
+PRD-00054,Ładowarka bezprzewodowa Orbitek Nova 520,LAD-04,ORB
+PRD-00055,Ładowarka samochodowa Quantix Max 187,LAD-02,QUA
+PRD-00056,Powerbank Auralis Zen 874,LAD-03,AUR
+PRD-00057,Ładowarka bezprzewodowa Auralis Orbit 806,LAD-04,AUR
+PRD-00058,Ładowarka samochodowa Auralis Nova 303,LAD-02,AUR
+PRD-00059,Ładowarka sieciowa Auralis Orbit 193,LAD-01,AUR
+PRD-00060,Ładowarka samochodowa Klarix Flex 986,LAD-02,KLA
+PRD-00061,Ładowarka bezprzewodowa Brightly Wave 545,LAD-04,BRI
+PRD-00062,Ładowarka bezprzewodowa Quantix Prime 616,LAD-04,QUA
+PRD-00063,Ładowarka sieciowa Skyvolt Wave 589,LAD-01,SKY
+PRD-00064,Kabel Lightning Sonique Flex 370,KAB-02,SON
+PRD-00065,Kabel HDMI Boltrix Wave 740,KAB-03,BOL
+PRD-00066,Kabel USB-C Boltrix Edge 112,KAB-01,BOL
+PRD-00067,Kabel USB-C Sonique Edge 259,KAB-01,SON
+PRD-00068,Adapter Boltrix Nova 152,KAB-04,BOL
+PRD-00069,Kabel USB-C Boltrix Nova 854,KAB-01,BOL
+PRD-00070,Kabel USB-C Sonique Lite 192,KAB-01,SON
+PRD-00071,Kabel HDMI Nexora Core 729,KAB-03,NEX
+PRD-00072,Adapter Sonique Prime 323,KAB-04,SON
+PRD-00073,Kabel Lightning Mintaro Pulse 550,KAB-02,MIN
+PRD-00074,Kabel HDMI Sonique Volt 839,KAB-03,SON
+PRD-00075,Kabel HDMI Sonique Lite 144,KAB-03,SON
+PRD-00076,Kabel USB-C Boltrix Nova 683,KAB-01,BOL
+PRD-00077,Kabel USB-C Mintaro Echo 827,KAB-01,MIN
+PRD-00078,Kabel HDMI Boltrix Flex 917,KAB-03,BOL
+PRD-00079,Kabel HDMI Sonique Orbit 743,KAB-03,SON
+PRD-00080,Kabel Lightning Boltrix Prime 949,KAB-02,BOL
+PRD-00081,Adapter Rivetto Echo 267,KAB-04,RIV
+PRD-00082,Kabel Lightning Boltrix Echo 170,KAB-02,BOL
+PRD-00083,Adapter Pixelon Spark 777,KAB-04,PIX
+PRD-00084,Kabel USB-C Nexora Nova 397,KAB-01,NEX
+PRD-00085,Adapter Sonique Orbit 898,KAB-04,SON
+PRD-00086,Kabel USB-C Sonique Core 809,KAB-01,SON
+PRD-00087,Kabel HDMI Boltrix Echo 633,KAB-03,BOL
+PRD-00088,Kabel USB-C Sonique Nova 371,KAB-01,SON
+PRD-00089,Kabel HDMI Rivetto Flex 137,KAB-03,RIV
+PRD-00090,Kabel Lightning Mintaro Edge 406,KAB-02,MIN
+PRD-00091,Adapter Boltrix Echo 334,KAB-04,BOL
+PRD-00092,Kabel HDMI Rivetto Prime 541,KAB-03,RIV
+PRD-00093,Kabel USB-C Boltrix Edge 472,KAB-01,BOL
+PRD-00094,Kabel HDMI Rivetto Nova 945,KAB-03,RIV
+PRD-00095,Kabel Lightning Mintaro Echo 805,KAB-02,MIN
+PRD-00096,Kabel USB-C Mintaro Pulse 192,KAB-01,MIN
+PRD-00097,Opaska sportowa Ampero Core 550,SMW-02,AMP
+PRD-00098,Zegarek dziecięcy Echolux Flex 540,SMW-04,ECH
+PRD-00099,Smartwatch Tavora Volt 598,SMW-01,TAV
+PRD-00100,Smartwatch Voltix Pulse 867,SMW-01,VOL
+PRD-00101,Smartwatch Tavora Lite 235,SMW-01,TAV
+PRD-00102,Smartwatch Technofox Prime 217,SMW-01,TEC
+PRD-00103,Zegarek dziecięcy Echolux Spark 633,SMW-04,ECH
+PRD-00104,Opaska sportowa Technofox Zen 315,SMW-02,TEC
+PRD-00105,Smartwatch Novabyte Echo 411,SMW-01,NOV
+PRD-00106,Opaska sportowa Tavora Orbit 887,SMW-02,TAV
+PRD-00107,Opaska sportowa Technofox Max 607,SMW-02,TEC
+PRD-00108,Smartwatch Zenbit Pulse 662,SMW-01,ZEN
+PRD-00109,Smartwatch Sparkon Zen 906,SMW-01,SPA
+PRD-00110,Zegarek dziecięcy Echolux Lite 290,SMW-04,ECH
+PRD-00111,Pasek do smartwatcha Zenbit Zen 672,SMW-03,ZEN
+PRD-00112,Zegarek dziecięcy Tavora Wave 831,SMW-04,TAV
+PRD-00113,Pasek do smartwatcha Zenbit Aero 879,SMW-03,ZEN
+PRD-00114,Opaska sportowa Voltix Core 943,SMW-02,VOL
+PRD-00115,Pasek do smartwatcha Ampero Flex 529,SMW-03,AMP
+PRD-00116,Głośnik przenośny Orbitek Aero 737,GLO-01,ORB
+PRD-00117,Głośnik smart Auralis Flex 505,GLO-04,AUR
+PRD-00118,Soundbar Quantix Orbit 599,GLO-03,QUA
+PRD-00119,Głośniki komputerowe Orbitek Lite 202,GLO-02,ORB
+PRD-00120,Głośniki komputerowe Kodiq Echo 687,GLO-02,KOD
+PRD-00121,Głośnik przenośny Cableon Orbit 975,GLO-01,CAB
+PRD-00122,Głośniki komputerowe Orbitek Nova 296,GLO-02,ORB
+PRD-00123,Soundbar Skyvolt Zen 169,GLO-03,SKY
+PRD-00124,Soundbar Gadgetia Volt 658,GLO-03,GAD
+PRD-00125,Głośnik przenośny Trelio Wave 855,GLO-01,TRE
+PRD-00126,Głośnik przenośny Cableon Edge 101,GLO-01,CAB
+PRD-00127,Głośnik przenośny Quantix Lite 574,GLO-01,QUA
+PRD-00128,Głośnik smart Cableon Echo 705,GLO-04,CAB
+PRD-00129,Głośniki komputerowe Orbitek Core 431,GLO-02,ORB
+PRD-00130,Głośniki komputerowe Cableon Edge 845,GLO-02,CAB
+PRD-00131,Głośniki komputerowe Cableon Echo 201,GLO-02,CAB
+PRD-00132,Głośnik smart Orbitek Aero 162,GLO-04,ORB
+PRD-00133,Głośnik przenośny Cableon Volt 712,GLO-01,CAB
+PRD-00134,Głośnik smart Trelio Wave 871,GLO-04,TRE
+PRD-00135,Głośnik przenośny Quantix Wave 636,GLO-01,QUA
+PRD-00136,Głośnik smart Orbitek Wave 483,GLO-04,ORB
+PRD-00137,Głośniki komputerowe Kodiq Lite 281,GLO-02,KOD
+PRD-00138,Głośniki komputerowe Orbitek Spark 562,GLO-02,ORB
+PRD-00139,Podkładka pod mysz Rivetto Flex 213,KOM-05,RIV
+PRD-00140,Hub USB-C Rivetto Nova 198,KOM-04,RIV
+PRD-00141,Podkładka pod mysz Boltrix Flex 320,KOM-05,BOL
+PRD-00142,Podkładka pod mysz Linara Max 788,KOM-05,LIN
+PRD-00143,Mysz komputerowa Mintaro Echo 172,KOM-01,MIN
+PRD-00144,Klawiatura Boltrix Prime 964,KOM-02,BOL
+PRD-00145,Kamera internetowa Nexora Core 634,KOM-03,NEX
+PRD-00146,Mysz komputerowa Rivetto Zen 140,KOM-01,RIV
+PRD-00147,Podkładka pod mysz Boltrix Zen 268,KOM-05,BOL
+PRD-00148,Mysz komputerowa Yonder Edge 871,KOM-01,YON
+PRD-00149,Klawiatura Yonder Max 581,KOM-02,YON
+PRD-00150,Hub USB-C Rivetto Core 642,KOM-04,RIV
+PRD-00151,Kamera internetowa Rivetto Max 931,KOM-03,RIV
+PRD-00152,Podkładka pod mysz Boltrix Volt 778,KOM-05,BOL
+PRD-00153,Hub USB-C Wavetone Nova 266,KOM-04,WAV
+PRD-00154,Kamera internetowa Linara Prime 229,KOM-03,LIN
+PRD-00155,Klawiatura Boltrix Echo 611,KOM-02,BOL
+PRD-00156,Klawiatura Boltrix Prime 674,KOM-02,BOL
+PRD-00157,Klawiatura Boltrix Echo 111,KOM-02,BOL
+PRD-00158,Hub USB-C Rivetto Spark 876,KOM-04,RIV
+PRD-00159,Klawiatura Wavetone Pulse 510,KOM-02,WAV
+PRD-00160,Mysz komputerowa Rivetto Flex 826,KOM-01,RIV
+PRD-00161,Mysz komputerowa Rivetto Flex 708,KOM-01,RIV
+PRD-00162,Podkładka pod mysz Rivetto Edge 919,KOM-05,RIV
+PRD-00163,Podkładka pod mysz Boltrix Echo 322,KOM-05,BOL
+PRD-00164,Mysz komputerowa Yonder Aero 907,KOM-01,YON
+PRD-00165,Klawiatura Boltrix Core 769,KOM-02,BOL
+PRD-00166,Kamera internetowa Mintaro Flex 134,KOM-03,MIN
+PRD-00167,Podkładka pod mysz Rivetto Nova 771,KOM-05,RIV
+PRD-00168,Hub USB-C Yonder Core 320,KOM-04,YON
+PRD-00169,Mysz komputerowa Nexora Volt 380,KOM-01,NEX
+PRD-00170,Klawiatura Rivetto Wave 650,KOM-02,RIV
+PRD-00171,Podkładka pod mysz Boltrix Edge 379,KOM-05,BOL
+PRD-00172,Klawiatura Rivetto Flex 272,KOM-02,RIV
+PRD-00173,Hub USB-C Nexora Prime 540,KOM-04,NEX
+PRD-00174,Uchwyt na telefon Brightly Zen 329,TEL-03,BRI
+PRD-00175,Szkło ochronne Zenbit Max 543,TEL-02,ZEN
+PRD-00176,Etui na smartfon Klarix Max 761,TEL-01,KLA
+PRD-00177,Uchwyt na telefon Brightly Edge 566,TEL-03,BRI
+PRD-00178,Uchwyt na telefon Zenbit Pulse 440,TEL-03,ZEN
+PRD-00179,Karta pamięci microSD Cobaltio Volt 800,TEL-04,COB
+PRD-00180,Uchwyt na telefon Zenbit Wave 272,TEL-03,ZEN
+PRD-00181,Etui na smartfon Brightly Prime 795,TEL-01,BRI
+PRD-00182,Karta pamięci microSD Klarix Prime 575,TEL-04,KLA
+PRD-00183,Uchwyt na telefon Brightly Echo 457,TEL-03,BRI
+PRD-00184,Karta pamięci microSD Echolux Orbit 206,TEL-04,ECH
+PRD-00185,Szkło ochronne Zenbit Prime 623,TEL-02,ZEN
+PRD-00186,Karta pamięci microSD Zenbit Lite 189,TEL-04,ZEN
+PRD-00187,Karta pamięci microSD Klarix Max 960,TEL-04,KLA
+PRD-00188,Etui na smartfon Brightly Core 914,TEL-01,BRI
+PRD-00189,Uchwyt na telefon Sparkon Flex 682,TEL-03,SPA
+PRD-00190,Szkło ochronne Cobaltio Volt 424,TEL-02,COB
+PRD-00191,Etui na smartfon Ampero Edge 484,TEL-01,AMP
+PRD-00192,Uchwyt na telefon Sparkon Pulse 211,TEL-03,SPA
+PRD-00193,Uchwyt na telefon Zenbit Aero 347,TEL-03,ZEN
+PRD-00194,Uchwyt na telefon Brightly Echo 262,TEL-03,BRI
+PRD-00195,Etui na smartfon Klarix Max 541,TEL-01,KLA
+PRD-00196,Szkło ochronne Cobaltio Lite 177,TEL-02,COB
+PRD-00197,Karta pamięci microSD Ampero Echo 247,TEL-04,AMP
+PRD-00198,Karta pamięci microSD Zenbit Aero 193,TEL-04,ZEN
+PRD-00199,Karta pamięci microSD Sparkon Aero 593,TEL-04,SPA
+PRD-00200,Szkło ochronne Brightly Spark 451,TEL-02,BRI
+PRD-00201,Uchwyt na telefon Zenbit Lite 473,TEL-03,ZEN
+PRD-00202,Uchwyt na telefon Zenbit Edge 904,TEL-03,ZEN
+PRD-00203,Etui na smartfon Klarix Core 709,TEL-01,KLA
+PRD-00204,Etui na smartfon Cobaltio Lite 262,TEL-01,COB
+PRD-00205,Uchwyt na telefon Zenbit Orbit 977,TEL-03,ZEN
+PRD-00206,Karta pamięci microSD Ampero Max 679,TEL-04,AMP
+PRD-00207,Karta pamięci microSD Cobaltio Edge 675,TEL-04,COB
+PRD-00208,Uchwyt na telefon Zenbit Lite 301,TEL-03,ZEN
+PRD-00209,Szkło ochronne Echolux Spark 714,TEL-02,ECH
+PRD-00210,Szkło ochronne Cobaltio Core 197,TEL-02,COB
+PRD-00211,Lokalizator Cableon Flex 667,HOM-04,CAB
+PRD-00212,Żarówka smart Kodiq Orbit 481,HOM-01,KOD
+PRD-00213,Gniazdko smart Cableon Pulse 646,HOM-02,CAB
+PRD-00214,Lokalizator Cableon Flex 741,HOM-04,CAB
+PRD-00215,Żarówka smart Cableon Echo 700,HOM-01,CAB
+PRD-00216,Żarówka smart Cableon Spark 810,HOM-01,CAB
+PRD-00217,Lokalizator Trelio Core 823,HOM-04,TRE
+PRD-00218,Lokalizator Cableon Lite 262,HOM-04,CAB
+PRD-00219,Lokalizator Gadgetia Lite 318,HOM-04,GAD
+PRD-00220,Żarówka smart Cableon Prime 236,HOM-01,CAB
+PRD-00221,Żarówka smart Sonique Volt 281,HOM-01,SON
+PRD-00222,Żarówka smart Sonique Volt 657,HOM-01,SON
+PRD-00223,Żarówka smart Sonique Max 773,HOM-01,SON
+PRD-00224,Lokalizator Cableon Echo 526,HOM-04,CAB
+PRD-00225,Kamera monitorująca Cableon Zen 934,HOM-03,CAB
+PRD-00226,Gniazdko smart Sonique Zen 808,HOM-02,SON
+PRD-00227,Żarówka smart Cableon Nova 340,HOM-01,CAB
+PRD-00228,Gniazdko smart Sonique Spark 780,HOM-02,SON
+PRD-00229,Żarówka smart Cableon Core 346,HOM-01,CAB
+PRD-00230,Żarówka smart Sonique Aero 373,HOM-01,SON
+PRD-00231,Gniazdko smart Sonique Core 388,HOM-02,SON
+PRD-00232,Żarówka smart Sonique Spark 751,HOM-01,SON
+PRD-00233,Kamera monitorująca Sonique Spark 648,HOM-03,SON
+PRD-00234,Zestaw: Klawiatura Boltrix Echo 111 + Kabel USB-C,KOM-06,BOL
+PRD-00235,Zestaw: Kabel USB-C Sonique Nova 371 + Ładowarka bezprzewodowa + Karta pamięci microSD,KAB-05,SON
+PRD-00236,Zestaw: Smartwatch Voltix Pulse 867 + Zegarek dziecięcy + Powerbank,SMW-05,VOL
+PRD-00237,Zestaw: Opaska sportowa Ampero Core 550 + Smartwatch,SMW-05,AMP
+PRD-00238,Zestaw: Słuchawki nauszne Technofox Nova 440 + Karta pamięci microSD,SLU-05,TEC
+PRD-00239,Zestaw: Mysz komputerowa Rivetto Flex 708 + Kabel HDMI + Uchwyt na telefon,KOM-06,RIV
+PRD-00240,Zestaw: Kabel USB-C Sonique Nova 371 + Ładowarka bezprzewodowa + Uchwyt na telefon,KAB-05,SON
+P-A,Słuchawki demo A,SLU-01,VOL
+P-B,Słuchawki demo B,SLU-01,VOL
+P-C,Kabel demo C,KAB-01,VOL
+ERR-PRD-B12A,Kontrola B-12 (kategoria),ERR-NIE-MA-TAKIEJ,VOL
+ERR-PRD-B12B,Kontrola B-12 (marka),SLU-01,ZZZ
