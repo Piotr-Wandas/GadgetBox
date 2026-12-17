@@ -18,26 +18,36 @@ Wszystkie dane demo są syntetyczne: kody, kwoty, miasta i skróty klientów są
 
 | Plik | Zawartość |
 | --- | --- |
-| [`db/migrations/008_reguly_i_kontrole_jakosci.sql`](../../db/migrations/008_reguly_i_kontrole_jakosci.sql) | funkcje wspólne dla transformacji, wyzwalacz reguły paczek i funkcja `core.quality_check()` z 14 kontrolami |
+| [`db/migrations/008_reguly_i_kontrole_jakosci.sql`](../../db/migrations/008_reguly_i_kontrole_jakosci.sql) | funkcje wspólne dla transformacji i wyzwalacz reguły paczek |
+| [`db/migrations/009_poprawki_po_tescie_gb09.sql`](../../db/migrations/009_poprawki_po_tescie_gb09.sql) | poprawki po teście GB-09: dzień decyzji w sprawie RMA, reguła B-16, cyfra kontrolna EAN, status bieżący przy remisie czasu i funkcja `core.quality_check()` z 18 kontrolami |
 | [`db/demo/001_dane_demo.sql`](../../db/demo/001_dane_demo.sql) | dane demo w staging, core i mart: SKL-000123, SKL-000124, MP-000777 i stany magazynów z 15.10.2026 |
 | [`db/checks/t_e7_01_raport_skl000123.sql`](../../db/checks/t_e7_01_raport_skl000123.sql) | wynik raportu za październik i listopad oraz to, co widzą odbiorcy raportu (26 sprawdzeń) |
-| [`db/checks/t_e7_02_kontrole_jakosci.sql`](../../db/checks/t_e7_02_kontrole_jakosci.sql) | każda kontrola jakości wykrywa swój błąd (17 sprawdzeń) |
+| [`db/checks/t_e7_02_kontrole_jakosci.sql`](../../db/checks/t_e7_02_kontrole_jakosci.sql) | każda kontrola jakości wykrywa swój błąd (22 sprawdzenia) |
 | [`db/checks/t_e7_03_granice_i_podzialy.sql`](../../db/checks/t_e7_03_granice_i_podzialy.sql) | przypadki z listy zespołu: granice wersji, atrybucja, dwie paczki, podział co do grosza (29 sprawdzeń) |
 | [`db/checks/t_e7_04_powtorny_import.sql`](../../db/checks/t_e7_04_powtorny_import.sql) | ponowne wczytanie tej samej dostawy niczego nie dubluje (4 sprawdzenia) |
 | [`db/checks/t_e7_05_to_samo_sku.sql`](../../db/checks/t_e7_05_to_samo_sku.sql) | zamówienie z dwiema pozycjami tego samego SKU, dwiema paczkami i częściowym zwrotem z etapu 4 (11 sprawdzeń) |
+| [`db/checks/t_e7_06_poprawki_gb09.sql`](../../db/checks/t_e7_06_poprawki_gb09.sql) | poprawki po teście GB-09: pozycja innego zamówienia, decyzja w innym miesiącu niż weryfikacja, EAN, remis statusów (19 sprawdzeń) |
 | [`db/checks/t_int05_01.sql`](../../db/checks/t_int05_01.sql) | wskaźnik zwrotów przepisany na fakt zwrotów z mart |
 | [`db/checks/t_gb13_schemat.sql`](../../db/checks/t_gb13_schemat.sql) | test schematu z etapu 6; dane testowe mają teraz kody z przedrostkiem T13, więc nie zderzają się z danymi demo |
 | [`db/checks/schematy.sql`](../../db/checks/schematy.sql), [`db/.env.example`](../../db/.env.example) | zapytanie o schematy i role oraz przykładowa konfiguracja połączenia bez hasła |
 | [`db/checks/gb06_probny_raport.sql`](../../db/checks/gb06_probny_raport.sql) | próbny raport czyta gwiazdę sprzedaży w mart i pokazuje wynik kontroli jakości |
 | [`db/Uruchom-GadgetBox.ps1`](../../db/Uruchom-GadgetBox.ps1) | nowe migracje, akcja `Reset`, parametr `-Database`, uruchamianie wszystkich testów `t_*.sql` |
 
-Każdy test działa w jednej transakcji zakończonej `ROLLBACK`, więc nie zmienia danych demo.
+Każdy test działa w jednej transakcji zakończonej `ROLLBACK`, więc nie zmienia danych demo. Asercje, które czytają wiersze z tabeli, sprawdzają też ich liczbę (`count(*) = 1 AND bool_and(...)`). Bez tego zapytanie, które nic nie znalazło, przeszłoby bez żadnego sprawdzenia.
 
 ## Reguły w bazie
 
-Ograniczenia `CHECK` z etapu 6 sprawdzają pojedynczy wiersz. Trzy rzeczy wymagają spojrzenia na kilka wierszy albo tabel, dlatego zapisaliśmy je jako funkcje i wyzwalacz.
+Ograniczenia `CHECK` z etapu 6 sprawdzają pojedynczy wiersz. Część reguł wymaga spojrzenia na kilka wierszy albo tabel, dlatego zapisaliśmy je jako funkcje i wyzwalacze.
 
 **Paczki a pozycja zamówienia.** Suma sztuk jednej pozycji we wszystkich paczkach nie może przekroczyć ilości w pozycji. Pilnuje tego wyzwalacz na `core.shipment_line`. Przed sprawdzeniem blokuje wiersz pozycji, więc dwa równoległe ładowania nie przekroczą limitu razem. Pozycja z dwiema sztukami może wyjechać w dwóch paczkach po jednej sztuce, ale trzecia paczka zostanie odrzucona z komunikatem, który podaje obie ilości.
+
+**Pozycja z tego samego zamówienia (B-16).** Klucz obcy sprawdza tylko, czy pozycja istnieje. Wyzwalacze pilnują, żeby paczka i sprawa RMA wskazywały wyłącznie pozycje swojego zamówienia, także przy późniejszej zmianie zamówienia w paczce albo sprawie. Korekta sprzedaży musi dotyczyć tej samej pozycji co pozycja sprawy.
+
+**Dzień korekty to dzień decyzji (FR-08).** `core.rma_line` ma kolumnę `decided_on`. Korekta powstaje tylko z pozycji z decyzją, a `approved_on` korekty musi być równe `decided_on`. Weryfikacja 28.10 i decyzja 2.11 dają korektę w listopadzie, a sprzedaż zostaje w październiku.
+
+**EAN z cyfrą kontrolną.** `core.ean13_is_valid` sprawdza 13 cyfr i cyfrę kontrolną. Alias typu `ean` z błędną cyfrą odrzuca ograniczenie `sku_alias_ean_check_digit`.
+
+**Status bieżący przy remisie czasu (K-06).** `core.current_order_status` bierze ostatnią zmianę statusu. Przy tym samym `changed_at` wygrywa status dalszy w cyklu życia, a anulowanie zawsze kończy cykl.
 
 **Dzień w czasie warszawskim.** Funkcja `core.warsaw_date` zamienia znacznik czasu na dzień w strefie Europe/Warsaw, a `core.date_key` na klucz daty w mart. Dzień sprzedaży i dzień złożenia transformacja liczy tylko nimi.
 
@@ -56,16 +66,17 @@ Przykłady:
 
 ## Kontrole jakości
 
-Funkcja `core.quality_check()` zwraca jedną linię na regułę: kod, opis, liczbę naruszeń i przykładowy klucz. Poprawny przebieg ma same zera. Wymaganie mówiło o co najmniej 10 regułach, jest ich 14.
+Funkcja `core.quality_check()` zwraca jedną linię na regułę: kod, opis, liczbę naruszeń i przykładowy klucz. Poprawny przebieg ma same zera. Wymaganie mówiło o co najmniej 10 regułach, jest ich 18.
 
-Cztery pierwsze pochodzą z katalogu błędów z etapu 5. Pozostałe sprawdzają, czy core i mart liczą to samo.
+Pięć pierwszych pochodzi z katalogu błędów z etapu 5. Pozostałe sprawdzają spójność core i mart oraz ziarno migawki zapasu.
 
 | Kod | Co sprawdza |
 | --- | --- |
-| B-03 | zwrot w ramach odstąpienia nie jest większy niż sprzedana ilość |
+| B-03 | zwrot w ramach odstąpienia nie jest większy niż sprzedana ilość; zwroty odrzucone się nie liczą |
 | B-04 | suma sztuk w paczkach nie jest większa niż ilość w pozycji (na wypadek danych sprzed wyzwalacza) |
 | B-07 | każda pozycja zamówienia wymiany wskazuje pozycję pierwotną |
 | B-08 | paczka nie została nadana przed złożeniem zamówienia |
+| B-16 | paczka, sprawa RMA i korekta wskazują pozycje swojego zamówienia (na wypadek danych sprzed wyzwalacza) |
 | J-01 | dzień sprzedaży to pierwsza potwierdzona płatność |
 | J-02 | rabat koszykowy rozdzielony na pozycje sumuje się do rabatu zamówienia |
 | J-03 | prowizja na pozycjach razem z nieprzypisaną równa się prowizji ze źródła, co do grosza |
@@ -76,6 +87,9 @@ Cztery pierwsze pochodzą z katalogu błędów z etapu 5. Pozostałe sprawdzają
 | J-08 | liczba i suma opłaconych pozycji sprzedaży są takie same w core i w mart |
 | J-09 | każde złożone zamówienie z core ma wiersz w fakcie zamówień, nawet nieopłacone |
 | J-10 | koszt paczek przypisany do pozycji sumuje się do kosztu paczek zamówienia |
+| J-11 | korekta sprzedaży ma dzień decyzji z pozycji sprawy |
+| J-12 | migawka zapasu ma jeden wiersz na dzień, magazyn i SKU, z wersji produktu ważnej w tym dniu |
+| J-13 | status bieżący zamówienia zgadza się z historią statusów, także przy remisie czasu |
 
 Uprawnienie do funkcji ma rola transformacji. Próbny raport pokazuje wynik kontroli pod tabelą sprzedaży.
 
@@ -117,6 +131,9 @@ W listopadzie raport pokazuje 100 zł sprzedaży z marketplace, marżę 48 zł l
 | atrybucja ze zgodą | `t_e7_03`, `t_e7_01` | sesja bez zgody daje „nieprzypisane”, sesja ze zgodą bez kampanii „brak kampanii” |
 | pozycja w dwóch paczkach | `t_e7_03` | dwie paczki po jednej sztuce przechodzą, trzecia jest odrzucana |
 | dwie pozycje tego samego SKU | `t_e7_05` | sprzedaż 126 zł liczona raz mimo dwóch paczek, zwrot jednej sztuki koryguje tylko właściwą pozycję |
+| pozycja innego zamówienia | `t_e7_06` | paczka i sprawa zamówienia Z1 nie przyjmą pozycji Z2, korekta nie przyjmie pozycji spoza sprawy |
+| decyzja w innym miesiącu niż weryfikacja | `t_e7_06` | weryfikacja 28.10, decyzja 2.11: korekta -100 zł w listopadzie, sprzedaż w październiku; korekta z dniem weryfikacji jest odrzucana |
+| EAN i remis statusów | `t_e7_06` | 5901234123457 przechodzi, 5901234123458 nie; przy `paid` i `shipped` o tej samej porze bieżący jest `shipped` |
 | powtórny import | `t_e7_04` | po drugim wczytaniu liczba wierszy we wszystkich tabelach i wszystkie sumy bez zmian |
 | prowizja co do grosza | `t_e7_03`, `t_e7_01` | 500 losowych podziałów sumuje się dokładnie; MP-000777 ma 8 + 2 = 10 zł |
 | uzgodnienie dla finansów (TC-FR-30-01) | `t_e7_01` | różnica +100 zł w uzgodnieniu, a sprzedaż w raporcie zostaje 100 zł |
@@ -134,11 +151,13 @@ W katalogu `db`:
 .\Uruchom-GadgetBox.ps1 -Action Report -Database gadgetbox_etap7_test
 ```
 
-`Start` uruchamia serwer, jeśli nie działa, tworzy bazę, wykonuje migracje 001–008, wczytuje dane demo i uruchamia wszystkie testy `t_*.sql`. Przełącznik `-Verbose` pokazuje pełny wynik testów, a przy błędzie skrypt wypisuje go zawsze.
+`Start` uruchamia serwer, jeśli nie działa, tworzy bazę, wykonuje migracje 001–009, wczytuje dane demo i uruchamia wszystkie testy `t_*.sql`. Przełącznik `-Verbose` pokazuje pełny wynik testów, a przy błędzie skrypt wypisuje go zawsze.
 
 Baza `gadgetbox_dev` założona przed etapem 7 ma jeszcze model startowy, a założona przed 14.12.2026 starszą wersję lejka produktu. `Start` wykrywa oba przypadki i zatrzymuje się z poleceniem, żeby użyć `Reset`. `Reset` usuwa wskazaną bazę i tworzy ją od nowa z danymi demo. Bazę testową usuwamy tak samo albo poleceniem `DROP DATABASE`.
 
 Wynik z 12.12.2026 na PostgreSQL 17.11: `Start` i drugi `Start` na tej samej bazie bez błędów, potem `Reset` od zera, za każdym razem `Testy OK (7)`. Na bazie `gadgetbox_dev` skrypt zatrzymał się przed migracjami z komunikatem o `Reset`. Po poprawce lejka z 14.12.2026 powtórzyliśmy to samo na bazie tymczasowej, także z wynikiem `Testy OK (7)`. Na bazie ze starszą wersją lejka `Start` zatrzymał się z poleceniem `Reset`.
+
+Po poprawkach z testu GB-09 (17.12.2026): `Reset` od zera i dwa kolejne `Start` na tej samej bazie, za każdym razem `Testy OK (8)`.
 
 ## Pytania do recenzji
 
