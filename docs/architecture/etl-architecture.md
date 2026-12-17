@@ -185,10 +185,20 @@ Korekty z nowej dostawy używają kluczy naturalnych, nie nadpisują staging.
    Zachować szczególne zależności (np. wymiana/RMA) zgodnie z DDL,
    koszt i zgody nie mogą być zastępowane uproszczeniami.
 6. GB-19: wspólne wymiary mart z core, klucze zastępcze, rekordy
-   specjalne i kalendarz; fakty/miary korzystają z tych samych wymiarów.
-7. GB-20–24: tabele faktów zgodnie z ziarnem i kontraktem; wyłącznie
-   core → mart, raport wyłącznie mart. Uzgodnienie finansowe i jakość.
-8. GB-25: przyrost po updated_at i naturalnych kluczach, dopisywanie
+   specjalne i kalendarz; zasila także referencję core.warehouse z ERP
+   przed dim_warehouse. Fakty/miary korzystają z tych samych wymiarów.
+7. GB-22: zasilenie przyjęć i migawek w core/mart oraz wersji kosztu
+   SKU według ADR-004, przed odbiorem sprzedaży; nie nadpisuje historii.
+8. GB-20: transformacja zamówień, płatności, pozycji, statusów, promocji
+   i cen do core; mart.fact_order i fact_sales_line. Data kosztu to
+   dzień złożenia zamówienia, data sprzedaży to pierwsza płatność.
+9. GB-21: kampanie, sesje, zdarzenia i koszyki do core, atrybucja do
+   zamówień GB-20, istniejące fakty sesji, lejka i koszyka w mart;
+   nie tworzy nowej tabeli faktów zdarzeń. Odświeża powiązania wspólnie
+   z GB-20. Dane bez zgody wyklucza zgodnie z GB-09.
+10. GB-23/24: miary i model semantyczny na istniejącym mart, zgodnie
+    z ziarnami, regułami KPI, uzgodnieniem finansowym i uprawnieniami.
+11. GB-25: przyrost po updated_at i naturalnych kluczach, dopisywanie
    historii, późne dane, watermark zatwierdzany po sukcesie;
    ponowienie po awarii i porównanie do pełnego przebiegu.
 
