@@ -32,13 +32,13 @@ END $$;
 SELECT pg_temp.expect(core.warsaw_date('2026-10-14 21:59:59+00') = date '2026-10-14'
                       AND core.warsaw_date('2026-10-14 22:00:00+00') = date '2026-10-15',
                       'w październiku (CEST) dzień warszawski zmienia się o 22:00 UTC');
-SELECT pg_temp.expect(c.sku_cost_version_id = 101 AND c.unit_cost_pln = 30.00 AND c.cost_status = 'pełny',
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(c.sku_cost_version_id = 101 AND c.unit_cost_pln = 30.00 AND c.cost_status = 'pełny'),
                       'zamówienie 14.10 23:59: koszt A 30 zł z wersji 101')
 FROM core.sku_cost_on(201, core.warsaw_date('2026-10-14 23:59+02')) AS c;
-SELECT pg_temp.expect(c.sku_cost_version_id = 102 AND c.unit_cost_pln = 32.00,
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(c.sku_cost_version_id = 102 AND c.unit_cost_pln = 32.00),
                       'zamówienie 15.10 00:00: koszt A 32 zł z wersji 102')
 FROM core.sku_cost_on(201, core.warsaw_date('2026-10-15 00:00+02')) AS c;
-SELECT pg_temp.expect(c.cost_status = 'niepełny', 'koszt C z przyjęcia bez transportu jest niepełny (FR-04)')
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(c.cost_status = 'niepełny'), 'koszt C z przyjęcia bez transportu jest niepełny (FR-04)')
 FROM core.sku_cost_on(203, date '2026-11-05') AS c;
 SELECT pg_temp.expect(NOT EXISTS (SELECT 1 FROM core.sku_cost_on(201, date '2026-08-31')),
                       'przed pierwszą wersją kosztu nie ma wiersza, czyli status „brak”');
@@ -70,7 +70,7 @@ SELECT pg_temp.expect(core.attributed_campaign_code(7002) = 'NIEPRZYPISANE', 'se
 SELECT pg_temp.expect(core.attributed_campaign_code(NULL) = 'NIEPRZYPISANE', 'zamówienie bez sesji: NIEPRZYPISANE');
 SELECT pg_temp.expect(count(*) = 2, 'w mart są oba rekordy specjalne kampanii (-1 i -2)')
 FROM mart.dim_campaign WHERE campaign_code IN ('NIEPRZYPISANE', 'BRAK-KAMPANII');
-SELECT pg_temp.expect(f.session_id IS NULL AND f.campaign_key = -1,
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(f.session_id IS NULL AND f.campaign_key = -1),
                       'SKL-000124 w mart: bez sesji (brak zgody) i nieprzypisane')
 FROM mart.fact_order AS f WHERE f.order_number = 'SKL-000124';
 
@@ -101,7 +101,7 @@ SELECT pg_temp.expect_error(
     '23514', 'B-04: zwiększenie ilości w drugiej paczce odrzucone (1 + 2 > 2)');
 UPDATE core.shipment_line SET quantity = 1 WHERE shipment_id = 997202 AND order_line_id = 9971011;
 SELECT pg_temp.expect(TRUE, 'zmiana wiersza na tę samą ilość przechodzi (stara wersja wiersza nie jest liczona)');
-SELECT pg_temp.expect(violations = 0, 'kontrola B-04 po dwóch paczkach: 0 naruszeń')
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(violations = 0), 'kontrola B-04 po dwóch paczkach: 0 naruszeń')
 FROM core.quality_check() WHERE rule_code = 'B-04';
 
 \echo '--- Podział kwot co do grosza (FR-01, FR-29)'

@@ -51,11 +51,12 @@ INSERT INTO core.rma_case (rma_case_id, channel_id, source_case_id, order_id, ca
 SELECT 998301, channel_id, '3005', 998001, 'withdrawal', 'ODSTAPIENIE', '2026-10-26 09:00+01'
 FROM core.channel WHERE channel_code = 'SHOP';
 INSERT INTO core.rma_line (rma_line_id, rma_case_id, line_no, order_line_id, quantity, resolution_code, fulfilment_method,
-                           reported_on, verified_on, returned_to_sale_on)
-VALUES (998311, 998301, 1, 90051, 1, 'refund', 'bank_transfer', date '2026-10-26', date '2026-10-28', date '2026-10-28');
+                           reported_on, verified_on, decided_on, returned_to_sale_on)
+VALUES (998311, 998301, 1, 90051, 1, 'refund', 'bank_transfer', date '2026-10-26', date '2026-10-28', date '2026-10-29',
+        date '2026-10-28');
 INSERT INTO core.sales_correction (correction_id, order_line_id, rma_line_id, approved_on, quantity, net_amount_pln,
                                    cost_amount_pln, returned_to_stock)
-SELECT 998401, l.order_line_id, r.rma_line_id, r.verified_on, r.quantity,
+SELECT 998401, l.order_line_id, r.rma_line_id, r.decided_on, r.quantity,
        -round(l.line_net_pln / l.quantity * r.quantity, 2), -l.unit_cost_pln * r.quantity, TRUE
 FROM core.rma_line AS r JOIN core.sales_order_line AS l USING (order_line_id) WHERE r.rma_line_id = 998311;
 
@@ -81,7 +82,8 @@ SELECT l.order_line_id, o.order_id, o.order_number, core.date_key(core.warsaw_da
        core.date_key(core.warsaw_date(o.ordered_at)), 1102, -1, 101, -1, -1, FALSE, l.quantity,
        l.quantity * l.unit_price_net_pln, l.product_discount_pln, l.basket_discount_alloc_pln, l.line_net_pln,
        l.unit_cost_pln, l.quantity * l.unit_cost_pln, l.cost_status, l.commission_pln, c.cost, 0
-FROM core.sales_order AS o JOIN core.sales_order_line AS l USING (order_id) JOIN line_cost AS c USING (order_line_id)
+-- LEFT JOIN: pozycja bez paczki zostaje w fakcie z pustym kosztem paczek (etap 4, OB-03 z testu GB-09).
+FROM core.sales_order AS o JOIN core.sales_order_line AS l USING (order_id) LEFT JOIN line_cost AS c USING (order_line_id)
 WHERE o.order_id = 998001;
 INSERT INTO mart.fact_order (order_id, order_number, order_type, order_date_key, sale_date_key, channel_key, customer_key,
                              campaign_key, session_id, is_paid, is_cancelled_before_payment, unassigned_commission_pln, run_id)

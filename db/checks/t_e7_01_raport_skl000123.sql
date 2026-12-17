@@ -46,7 +46,7 @@ SELECT pg_temp.expect(sum(cogs_pln) FILTER (WHERE cost_status = 'pełny') = 120.
                       AND round(100 * (sum(line_net_pln) - sum(cogs_pln)) / sum(line_net_pln), 2) = 33.33,
                       'koszt 120,00 zł i marża 60,00 zł (33,33%)')
 FROM oct;
-SELECT pg_temp.expect(unit_cost_pln = 30.00, 'koszt A z wersji ważnej 14.10 (30 zł), a nie z 15.10 (32 zł) (ADR-004)')
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(unit_cost_pln = 30.00), 'koszt A z wersji ważnej 14.10 (30 zł), a nie z 15.10 (32 zł) (ADR-004)')
 FROM oct WHERE order_line_id = 90011;
 SELECT pg_temp.expect(bool_and(c.segment = 'B2C'), 'segment B2C: wersja klienta z dnia złożenia zamówienia')
 FROM oct JOIN mart.dim_customer AS c USING (customer_key);
@@ -73,10 +73,12 @@ FROM mart.fact_shipment WHERE order_id = 9001;
 SELECT pg_temp.expect(100.0 * count(*) FILTER (WHERE all_on_time) / count(*) = 100,
                       'terminowość 100% (1 z 1 zamówień)')
 FROM (SELECT order_id, bool_and(is_on_time) AS all_on_time FROM mart.fact_shipment GROUP BY order_id) AS x;
-SELECT pg_temp.expect(f.file_status = 'brak' AND f.row_count IS NULL, 'W2 15.10: brak pliku to brak danych, a nie zero (FR-19)')
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(f.file_status = 'brak' AND f.row_count IS NULL),
+                      'W2 15.10: brak pliku to brak danych, a nie zero (FR-19)')
 FROM mart.fact_stock_file AS f JOIN mart.dim_warehouse AS w USING (warehouse_key)
 WHERE f.date_key = 20261015 AND w.warehouse_code = 'W2';
-SELECT pg_temp.expect(f.file_status = 'dostarczony' AND f.missing_rows = 1, 'W1 15.10: plik bez wiersza SKU B (missing_rows = 1)')
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(f.file_status = 'dostarczony' AND f.missing_rows = 1),
+                      'W1 15.10: plik bez wiersza SKU B (missing_rows = 1)')
 FROM mart.fact_stock_file AS f JOIN mart.dim_warehouse AS w USING (warehouse_key)
 WHERE f.date_key = 20261015 AND w.warehouse_code = 'W1';
 SELECT pg_temp.expect(count(*) = 1, 'reject_log: B-05 z kluczem 2026-10-15|W1|SKU-B')
@@ -89,7 +91,7 @@ FROM (SELECT count(*) AS n FROM mart.fact_order AS f JOIN mart.dim_channel AS c 
       WHERE c.channel_code = 'SHOP' AND f.order_date_key BETWEEN 20261001 AND 20261031) AS o,
      (SELECT count(*) AS n FROM mart.fact_web_session
       WHERE has_consent AND date_key BETWEEN 20261001 AND 20261031) AS s;
-SELECT pg_temp.expect(NOT is_paid AND is_cancelled_before_payment AND sale_date_key = -1 AND campaign_key = -1,
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(NOT is_paid AND is_cancelled_before_payment AND sale_date_key = -1 AND campaign_key = -1),
                       'SKL-000124: nieopłacone, bez dnia sprzedaży, nieprzypisane (sesja bez zgody)')
 FROM mart.fact_order WHERE order_number = 'SKL-000124';
 
@@ -105,12 +107,12 @@ FULL JOIN (SELECT f.date_key, p.sku_id, sum(f.purchased_lines) AS lines
            FROM mart.fact_product_funnel_daily AS f JOIN mart.dim_product AS p USING (product_key)
            WHERE f.purchased_lines > 0
            GROUP BY 1, 2) AS m USING (date_key, sku_id);
-SELECT pg_temp.expect(f.purchased_lines = 1 AND s.quantity = 2 AND 100.0 * f.purchased_lines / nullif(f.product_views, 0) = 100,
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(f.purchased_lines = 1 AND s.quantity = 2 AND 100.0 * f.purchased_lines / nullif(f.product_views, 0) = 100),
                       'SKU A: 2 sztuki w jednej pozycji to 1 zakup na 1 wyświetlenie (100%, a nie 200%)')
 FROM mart.fact_product_funnel_daily AS f
 JOIN mart.fact_sales_line AS s ON s.order_line_id = 90011 AND s.product_key = f.product_key
 WHERE f.date_key = 20261014;
-SELECT pg_temp.expect(purchased_lines = 1 AND 100.0 * purchased_lines / nullif(product_views, 0) IS NULL,
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(purchased_lines = 1 AND 100.0 * purchased_lines / nullif(product_views, 0) IS NULL),
                       'SKU B: zakup bez wyświetlenia karty daje „brak podstawy”, a nie zero')
 FROM mart.fact_product_funnel_daily WHERE date_key = 20261014 AND product_key = 1201;
 
@@ -126,8 +128,8 @@ FROM mart.fact_sales_line WHERE order_number = 'MP-000777';
 SELECT pg_temp.expect(bool_and(c.segment = 'B2B'), 'ten sam klient od 1.11 jest w segmencie B2B')
 FROM mart.fact_sales_line AS f JOIN mart.dim_customer AS c USING (customer_key)
 WHERE f.order_number = 'MP-000777';
-SELECT pg_temp.expect(r.source_amount_pln = 200 AND r.reported_amount_pln = 100 AND r.difference_pln = 100
-                      AND s.net = r.reported_amount_pln,
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(r.source_amount_pln = 200 AND r.reported_amount_pln = 100 AND r.difference_pln = 100
+                      AND s.net = r.reported_amount_pln),
                       'FR-30: zdublowane zamówienie daje różnicę +100 zł, a sprzedaż w raporcie zostaje 100 zł')
 FROM mart.fact_source_reconciliation AS r,
      (SELECT sum(line_net_pln) AS net FROM mart.fact_sales_line WHERE order_number = 'MP-000777') AS s

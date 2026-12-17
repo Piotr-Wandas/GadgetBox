@@ -615,6 +615,7 @@ core.rma_line	verified_reason_id	bigint	f
 core.rma_line	source_reason_code	character varying(40)	f
 core.rma_line	reported_on	date	t
 core.rma_line	verified_on	date	f
+core.rma_line	decided_on	date	f
 core.rma_line	returned_to_sale_on	date	f
 core.rma_status	rma_status_id	bigint	t
 core.rma_status	rma_case_id	bigint	t
