@@ -34,7 +34,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
-GENERATOR_VERSION = "1.2.0"
+GENERATOR_VERSION = "1.3.0"
 TZ = ZoneInfo("Europe/Warsaw")
 UTC = dt.timezone.utc
 VAT_PCT = 23

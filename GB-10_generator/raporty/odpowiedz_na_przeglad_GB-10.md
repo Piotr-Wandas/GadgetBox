@@ -1,27 +1,31 @@
-# GB-10 v1.2.0: odpowiedź na przegląd Ownera projektu
+# GB-10: odpowiedzi na przeglądy Ownera projektu
 
-Wszystkie zgłoszenia są poprawione. Każdy defekt ma test regresyjny w `kod/test_regression.py`,
-uruchamiany automatycznie w CI (`.github/workflows/gb10-generator.yml`).
+## Runda 2 (v1.3.0): DEF-06..DEF-09
+
+Wszystkie cztery zgłoszenia są poprawione. Walidator nie sprawdza już tylko rekordów, które są w plikach przekazania, ale sam wyznacza z dostaw oczekiwany komplet rekordów dla GB-11 i GB-12 i porównuje go z plikami 1:1. Każdy defekt ma test regresyjny odtwarzający opisaną manipulację.
 
 | Zgłoszenie | Status | Co zmieniono | Dowód |
 |---|---|---|---|
-| DEF-01 korekty bez rabatu koszyka | poprawione | `export_contract.py`: rabat koszyka rozdzielany na pozycje metodą największych reszt (FR-01, co do grosza); suma korekt = `order_net_pln` | kontrola „suma korekt netto zamówienia = order_net_pln”: 1195 zamówień, 0 niezgodnych |
-| DEF-02 korekty 0,00 zł | poprawione | pozycje bezpłatne (gratis) nie dostają korekty; są wypisane w `przypadki_brzegowe.csv` z tagiem `FREE_LINE_NO_CORRECTION` | 2546 korekt, 0 zerowych; walidator odrzuca kwotę ≤ 0 |
-| DEF-03 RZ-07 tylko w bieżącej dostawie | poprawione | `verify_contract.py`: RZ-07, B-07 i RZ-10 liczone na stanie skumulowanym dla każdego zamówienia zmienionego w dostawie | test: aktualizacja SKL-100001 (+1,00 zł) bez pozycji, wykryty RZ-07, walidacja niezaliczona |
-| DEF-04 sztuczne pokrycie RZ-02 | poprawione | RZ-02 uznany za pokryty tylko, gdy przypadek jest w `control_cases.csv` i wskazuje pozycję z SKU `has_receipts=false`; nowa osobna kontrola | test: usunięcie przypadków RZ-02 powoduje niezaliczenie |
-| DEF-05 krótki okres bez SCD2 | poprawione | generator zawsze tworzy co najmniej jedną zmianę segmentu, gdy są ≥ 2 dostawy (zawsze); walidator wymaga jej tylko w takim przypadku | `--start 2026-09-01 --end 2026-09-30`: 68/68 |
-| OBS-01 wolumen pozycji | poprawione | rozkład liczby pozycji B2C zmieniony; nowe kryterium odbioru ≈ 240 000 (±10%) | 241 196 pozycji sprzedaży, 2,19 na zamówienie; kryteria 12/12 |
-| OBS-02 brak testów w CI | poprawione | workflow: sample, walidacja kontraktu, integralność, powtarzalność, regresja i negatywne (T-06), kontrole plików GB-11 i GB-12; pełny preset co tydzień i na żądanie | zakładka Actions, workflow „GB-10 Generator” |
-| OBS-03 wersje środowiska | poprawione | `requirements.txt` z przypiętymi wersjami, `.python-version` = 3.13; zakres gwarancji opisany w README | `raport_powtarzalnosci.md`: 101/101 plików identycznych |
+| DEF-06 korekty sprawdzane tylko sumą | ✅ poprawione | `verify_contract.py`: dla każdej pozycji niezależnie liczona alokacja FR-01 i porównanie kwoty, ilości, SKU (z oferty pozycji) i daty zgłoszenia (= dzień statusu `cancelled`) | test: przesunięcie 10 zł między pozycjami SKL-100010 przy tej samej sumie oraz ilość +1: oba wykryte |
+| DEF-07 brak kontroli kompletności | ✅ poprawione | oczekiwany komplet: GB-11 = wszystkie pozycje zamówień nieanulowanych w horyzoncie dostaw; GB-12 = pozycje anulowanych po opłaceniu + sprawy dla wszystkich wymian; wykrywane braki, nadmiar i duplikaty | test: usunięcie wszystkich korekt SKL-100010 i pozycji SKL-100001/1 dla GB-11: oba wykryte |
+| DEF-08 niekompletna lista gratisów | ✅ poprawione | nowy plik `przekazanie/GB-12_pozycje_bez_korekty.csv` z kompletem pozycji bezpłatnych; `przypadki_brzegowe.csv` opisany w README jako lista przykładów (po jednym na typ) | pełny zestaw: 13/13 pozycji; walidator porównuje listę 1:1 |
+| DEF-09 korekta spoza horyzontu dostaw | ✅ poprawione | `export_contract.py`: przekazywane są tylko zdarzenia widoczne w dostawach; anulowanie po ostatniej dostawie nie daje korekty, a zamówienie trafia do GB-11 jako opłacone i niewysłane; reguła opisana w README | MP-047522 nie ma już korekty; kontrola horyzontu i test z datą po ostatniej dostawie |
 
-## Wyniki na pełnym zestawie
+Dodatkowo: test `FR-01` porównuje alokację generatora z niezależną implementacją walidatora na 20 000 losowych przypadkach i na przykładzie kontrolnym z Model BI.
 
-- Walidacja kontraktu: 70/70 (`raport_zgodnosci_z_kontraktem_full.md`).
-- Kryteria odbioru i integralność: 12/12 i 32/32 (`raport_licznosci_full.md`).
-- Testy regresyjne: 6/6 (`wynik_testow_regresyjnych.txt`).
+### Wyniki na pełnym zestawie (v1.3.0)
 
-## Uwagi
+- Walidacja kontraktu: **72/72** (`raport_zgodnosci_z_kontraktem_full.md`)
+- Kryteria odbioru i integralność: **12/12** i **32/32** (`raport_licznosci_full.md`)
+- Testy regresyjne: **11/11** (`wynik_testow_regresyjnych.txt`)
+- Powtarzalność: **102/102** plików identycznych
+- Pliki przekazania: GB-11 233 141 pozycji; GB-12 2545 korekt (1194 zamówienia), 380 spraw wymian, 13 pozycji bez korekty
 
-- Dane zmieniły się względem v1.1.0, bo zwiększyliśmy liczbę pozycji. Przykład SKL-100056 z przeglądu ma teraz inne wartości; reguła jest sprawdzana dla wszystkich zamówień.
-- Faktyczny brak wersji kosztu dla RZ-02 nadal potwierdza etap 7 po integracji z GB-11.
-- Pozycje bezpłatne w anulowaniach po opłaceniu: do uzgodnienia z autorem GB-12, czy mają trafiać do RMA bez kwoty. Na razie są tylko w liście przypadków brzegowych.
+### Do uzgodnienia
+
+- Z autorem GB-12: czy pozycje z `GB-12_pozycje_bez_korekty.csv` mają trafiać do RMA bez kwoty, oraz akceptacja reguły horyzontu (korekta pojawia się dopiero w dostawie ze statusem `cancelled`).
+- Reguła groszowa przy rozdziale rabatu: generator stosuje metodę największych reszt (FR-01), a strona Model BI mówi o „największej pozycji”. Potrzebna jedna decyzja dla obu.
+
+## Runda 1 (v1.2.0): DEF-01..DEF-05, OBS-01..OBS-03
+
+Zamknięte i potwierdzone retestem Ownera (70/70, 32/32, 12/12, 6/6, 101/101, CI zielone).

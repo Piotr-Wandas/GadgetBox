@@ -1,7 +1,12 @@
-  OK   dane czyste: wszystkie kontrole zaliczone  → 70/70
+  OK   dane czyste: wszystkie kontrole zaliczone  → 72/72
   OK   DEF-01/02: korekty płatności GB-12 (FR-01, kwoty dodatnie)  → czyste dane OK=True, zepsuta korekta wykryta=True (korekt: 33)
   OK   DEF-03: RZ-07 na stanie skumulowanym po dostawie przyrostowej  → SKL-100001: RZ-07 wykryty=True, walidacja niezaliczona=True
   OK   DEF-04: RZ-02 bez przypadków kontrolnych = niezaliczone  → kontrola RZ-02 niezaliczona=True
-  OK   DEF-05: niestandardowy okres 2026-09-01..2026-09-30  → 68/68
+  OK   DEF-05: niestandardowy okres 2026-09-01..2026-09-30  → 70/70
+  OK   DEF-06: kwoty i ilości korekt sprawdzane na poziomie pozycji  → SKL-100010: przesunięcie kwot wykryte=True; zmiana ilości SKL-100010 wykryta=True
+  OK   DEF-07: braki w plikach dla GB-11 i GB-12 wykrywane  → brak korekt SKL-100010 wykryty=True; brak SKL-100001|1 dla GB-11 wykryty=True
+  OK   DEF-08: komplet pozycji bezpłatnych bez korekty  → nadmiarowy wpis wykryty
+  OK   DEF-09: korekty tylko w horyzoncie dostaw  → korekta SKL-100010 po 2026-12-01 wykryta
+  OK   FR-01: alokacja rabatu koszyka (generator = walidator)  → 20 000 losowych przypadków zgodnych=True, przykład kontrolny=True
   OK   T-06: zmieniony plik bez przeliczenia manifestu  → dostawa ze zmienionym plikiem odrzucona
 Wynik: ZALICZONY

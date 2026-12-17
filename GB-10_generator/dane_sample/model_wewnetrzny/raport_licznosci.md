@@ -1,6 +1,6 @@
 # Raport liczności – GB-10 (generator sprzedaży)
 
-- Wersja generatora: 1.2.0 (Python 3.13.18, numpy 2.5.3)
+- Wersja generatora: 1.3.0 (Python 3.13.18, numpy 2.5.3)
 - Parametry: seed=20261201, okres 2026-08-01 – 2026-11-30, zamówienia=3000, produkty=240, marki=30, preset=sample
 - Polecenie: `python generate_sales.py --preset sample --out <katalog>`
 

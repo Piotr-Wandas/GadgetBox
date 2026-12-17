@@ -1,6 +1,6 @@
 {
   "generator": "generate_sales.py",
-  "generator_version": "1.2.0",
+  "generator_version": "1.3.0",
   "numpy_version": "2.5.3",
   "parameters": {
     "brands": 30,
@@ -22,7 +22,6 @@
     "orders.csv": 110384,
     "products.csv": 2000,
     "promotions.csv": 71,
-    "sample_ids.csv": 37,
     "sku_price_history.csv": 8992,
     "skus.csv": 3407,
     "subcategories.csv": 41
@@ -37,7 +36,6 @@
     "orders.csv": "93a4174c06b84b898d256b3a0d220c64ea61fdad2921f79c015466521125e2f5",
     "products.csv": "d5d832d7ad95bab3fbe27e374dfd77bfd0ebd88d115e4163a824f90fae88ef05",
     "promotions.csv": "0647895182dbb63cd1434f246619634f4276779cb779472610fae3989c7244bd",
-    "sample_ids.csv": "62e3f8a617e33e34c9558d827d4c668e2c130a71f2d43bc3a5d664b80fa21b3a",
     "sku_price_history.csv": "e0ce7af15c30eb43e42a2f241a2c7f0cd02febc99addb845f8e35109aba44fe3",
     "skus.csv": "89452016b2ed30b2466b289ebaadf8fc08482ce188f3ec06007058a531880a11",
     "subcategories.csv": "a526ce1d7c2c8f9c6ae2c78c2de51c855da399f46b1c1b0637f93b45a08fd6f5"

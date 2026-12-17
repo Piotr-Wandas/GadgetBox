@@ -23,7 +23,6 @@ import math
 import os
 from collections import defaultdict
 
-EXPORT_VERSION = "1.1.0"
 
 # --- kolumny plików wg kontraktu (kolejność jak w przykładach kontraktu) ----------------
 SHOP_ORDERS = ["order_number", "order_type", "rma_case_number", "customer_ref", "guest_email", "ordered_at",
@@ -135,7 +134,7 @@ def export(H, P, cat, promos, g, orders, r, out, seed):
 
     F = [defaultdict(list) for _ in range(nW)]   # F[k]["shop/orders.csv"] -> lista słowników
     CC = defaultdict(list)                       # control_cases po źródle
-    GB11, GB12, EDGE = [], [], []
+    GB11, GB12, EDGE, FREE = [], [], [], []
 
     def put(k, path, row):
         F[k][path].append(row)
@@ -318,6 +317,7 @@ def export(H, P, cat, promos, g, orders, r, out, seed):
 
         # historia statusów
         ev = [("placed", o["placed_utc"])]
+        canc_t = None
         if o["paid_utc"] is not None:
             ev.append(("paid", o["paid_utc"]))
         method = o["payment_method"]
@@ -327,6 +327,7 @@ def export(H, P, cat, promos, g, orders, r, out, seed):
             else:
                 t = o["paid_utc"] + dt.timedelta(minutes=int(r.integers(60, 2160)))
             ev.append(("cancelled", t))
+            canc_t = t
         elif o.get("ship_date"):
             lower = o["paid_utc"] if (method in ONLINE_PAY and o["paid_utc"] is not None) else o["placed_utc"]
             ld = lower.astimezone(TZ).date()
@@ -358,8 +359,9 @@ def export(H, P, cat, promos, g, orders, r, out, seed):
                 pid = f"PAY-{cnt_pay[ch]:06d}" if ch == "shop" else f"MPAY-{cnt_pay[ch]:06d}"
                 put(wk, f"{ch}/payments.csv", dict(payment_id=pid, order_number=num,
                                                    confirmed_at=iso(o["paid_utc"]), amount_gross_pln=money(gross)))
-        # przekazanie do GB-11 / GB-12
-        if o["status"] != "anulowane":
+        # przekazanie do GB-11 / GB-12 (DEF-09: tylko zdarzenia mieszczące się w horyzoncie dostaw)
+        canc_visible = canc_t is not None and lwin(canc_t) is not None
+        if not canc_visible:
             sh_dl = ship_by_seq.get(o["seq"])
             cut_end = cuts[-1]
             sh_s = iso(sh_dl[0]) if sh_dl and sh_dl[0].astimezone(TZ).date() <= cut_end else ""
@@ -383,15 +385,17 @@ def export(H, P, cat, promos, g, orders, r, out, seed):
         for tg in o["tags"]:
             EDGE.append((tg, ch.upper(), num, "|".join(str(it["line_no"]) for it in o["items"]),
                          "|".join(sk[it["sku_idx"]]["sku_code"] for it in o["items"])))
-        if "CANCELLED_AFTER_PAYMENT" in o["tags"] and o["paid_utc"] is not None:
+        if canc_visible and o["paid_utc"] is not None and lwin(o["paid_utc"]) is not None:
             n_case += 1
-            canc = [e for e in ev if e[0] == "cancelled"][0][1]
+            canc = canc_t
             nets = [it["unit_net"] * it["qty"] for it in o["items"]]
             alloc = allocate_largest_remainder(o["order_discount"], nets)   # FR-01
             for it, ln_net, al in zip(o["items"], nets, alloc):
                 corr = ln_net - al
                 if corr <= 0:      # pozycja bezpłatna (np. gratis): brak korekty finansowej (DEF-02)
-                    EDGE.append(("FREE_LINE_NO_CORRECTION", ch.upper(), num, str(it["line_no"]), sk[it["sku_idx"]]["sku_code"]))
+                    FREE.append(dict(channel_code=ch.upper(), order_number=num, order_line_no=it["line_no"],
+                                     sku_code=sk[it["sku_idx"]]["sku_code"], quantity=it["qty"],
+                                     reason="pozycja bezpłatna (wartość netto po rabatach 0,00 zł): brak korekty finansowej"))
                     continue
                 GB12.append(dict(case_number=f"RMA-{n_case:06d}", channel_code=ch.upper(), order_number=num,
                                  order_line_no=it["line_no"], sku_code=sk[it["sku_idx"]]["sku_code"], quantity=it["qty"],
@@ -458,7 +462,7 @@ def export(H, P, cat, promos, g, orders, r, out, seed):
                 _write(os.path.join(d, src, fn), header, F[k].get(f"{src}/{fn}", []))
             if k == 0:
                 _write(os.path.join(d, src, "control_cases.csv"), CONTROL, CC.get(src, []))
-        write_manifest(d, day, seed, EXPORT_VERSION)
+        write_manifest(d, day, seed, H.GENERATOR_VERSION)
 
     # ------------------------------------------------------------------ dostawy negatywne (błędy całego pliku/dostawy)
     _negative(H, out, sk, cuts, seed)
@@ -487,6 +491,8 @@ def export(H, P, cat, promos, g, orders, r, out, seed):
                               uwaga="przykład z etapu 4 (PZ-1015-A: 10 szt. po 34,00 zmienia koszt A z 30,00 na 32,00)"))
     _write(os.path.join(pk, "GB-11_koszty_sku.csv"),
            ["sku_code", "valid_from", "unit_cost_net_pln", "has_receipts", "uwaga"], costs)
+    _write(os.path.join(pk, "GB-12_pozycje_bez_korekty.csv"),
+           ["channel_code", "order_number", "order_line_no", "sku_code", "quantity", "reason"], FREE)   # DEF-08: komplet
     seen = {}
     for tg, chn, num, lns, scs in EDGE:
         seen.setdefault(tg, (tg, chn, num, lns, scs))
@@ -752,7 +758,7 @@ def _negative(H, out, sk, cuts, seed):
                      expected_code=code, description={"col": "w nagłówku brakuje order_net_pln: odrzucony cały plik, błąd krytyczny przebiegu",
                                                       "hash": "skrót SHA-256 pliku inny niż w manifeście: odrzucony cały plik",
                                                       "synth": "manifest bez \"synthetic\": true: odrzucona cała dostawa"}[kind])])
-        write_manifest(d, day, seed, EXPORT_VERSION, synthetic=(None if kind == "synth" else True))
+        write_manifest(d, day, seed, H.GENERATOR_VERSION, synthetic=(None if kind == "synth" else True))
         if kind == "hash":
             p = os.path.join(d, "shop", "orders.csv")
             with open(p, "a", encoding="utf-8", newline="") as f:

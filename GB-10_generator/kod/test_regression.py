@@ -94,14 +94,14 @@ def t_def01_02(base):
     """Zerowa korekta albo korekta bez rabatu koszyka w przekazaniu do GB-12 musi zostać wykryta."""
     out = gen(base, "def01")
     rep, _ = verify_contract.run(out)
-    clean = check(rep, "kwota dodatnia") and check(rep, "suma korekt netto")
+    clean = check(rep, "kwoty dodatnie") and check(rep, "korekty płatności (kwota po FR-01")
     p = os.path.join(out, "przekazanie", "GB-12_sprawy_do_wygenerowania.csv")
     h, data = rows(p)
     pcs = [r for r in data if r["case_type"] == "payment_correction"]
     pcs[0]["correction_net_pln"] = "0.00"
     write(p, h, data)
     rep2, _ = verify_contract.run(out)
-    caught = not check(rep2, "kwota dodatnia") and not check(rep2, "suma korekt netto")
+    caught = not check(rep2, "kwoty dodatnie") and not check(rep2, "korekty płatności (kwota po FR-01")
     return clean and caught, f"czyste dane OK={clean}, zepsuta korekta wykryta={caught} (korekt: {len(pcs)})"
 
 
@@ -122,11 +122,99 @@ def t_t06(base):
     return bool(rep.failed), "dostawa ze zmienionym plikiem odrzucona"
 
 
+def _g12(out):
+    p = os.path.join(out, "przekazanie", "GB-12_sprawy_do_wygenerowania.csv")
+    h, data = rows(p)
+    return p, h, data
+
+
+def _fails(out, fragment):
+    rep, _ = verify_contract.run(out)
+    return not check(rep, fragment) and bool(rep.failed)
+
+
+def t_def06(base):
+    """Przesunięcie 10 zł między pozycjami jednej korekty (suma bez zmian) oraz zmiana ilości: obie wykryte."""
+    out = gen(base, "def06")
+    p, h, data = _g12(out)
+    pcs = [r for r in data if r["case_type"] == "payment_correction"]
+    by = {}
+    for r in pcs:
+        by.setdefault(r["order_number"], []).append(r)
+    onum, ls = next((k, v) for k, v in by.items() if len(v) >= 2)
+    a, b = int(ls[0]["correction_net_pln"].replace(".", "")), int(ls[1]["correction_net_pln"].replace(".", ""))
+    shift = min(1000, b - 1)
+    ls[0]["correction_net_pln"] = f"{(a + shift) // 100}.{(a + shift) % 100:02d}"
+    ls[1]["correction_net_pln"] = f"{(b - shift) // 100}.{(b - shift) % 100:02d}"
+    write(p, h, data)
+    r1 = _fails(out, "korekty płatności (kwota po FR-01")
+    gen(base, "def06")
+    p, h, data = _g12(out)
+    pc = next(r for r in data if r["case_type"] == "payment_correction")
+    pc["quantity"] = str(int(pc["quantity"]) + 1)
+    write(p, h, data)
+    r2 = _fails(out, "korekty płatności (kwota po FR-01")
+    return r1 and r2, f"{onum}: przesunięcie kwot wykryte={r1}; zmiana ilości {pc['order_number']} wykryta={r2}"
+
+
+def t_def07(base):
+    """Usunięcie wszystkich korekt zamówienia i usunięcie pozycji z pliku dla GB-11: oba braki wykryte."""
+    out = gen(base, "def07")
+    p, h, data = _g12(out)
+    onum = next(r["order_number"] for r in data if r["case_type"] == "payment_correction")
+    write(p, h, [r for r in data if not (r["case_type"] == "payment_correction" and r["order_number"] == onum)])
+    r1 = _fails(out, "korekty płatności (kwota po FR-01")
+    gen(base, "def07")
+    p11 = os.path.join(out, "przekazanie", "GB-11_zamowienia_do_paczek.csv")
+    h, data = rows(p11)
+    victim = data[0]
+    write(p11, h, data[1:])
+    r2 = _fails(out, "pozycje do paczek")
+    return r1 and r2, f"brak korekt {onum} wykryty={r1}; brak {victim['order_number']}|{victim['line_no']} dla GB-11 wykryty={r2}"
+
+
+def t_def08(base):
+    """Lista pozycji bezpłatnych jest kompletem: nadmiarowy wpis wykryty; pełny zestaw sprawdza kontrola 1:1."""
+    out = gen(base, "def08")
+    p = os.path.join(out, "przekazanie", "GB-12_pozycje_bez_korekty.csv")
+    h, data = rows(p)
+    data.append(dict(channel_code="SHOP", order_number="SKL-100001", order_line_no="1", sku_code="X", quantity="1", reason="test"))
+    write(p, h, data)
+    return _fails(out, "pozycje bezpłatne"), "nadmiarowy wpis wykryty"
+
+
+def t_def09(base):
+    """Korekta z datą po ostatniej dostawie (anulowanie spoza horyzontu) zostaje wykryta."""
+    out = gen(base, "def09")
+    last = sorted(os.listdir(os.path.join(out, "dostawy")))[-1]
+    p, h, data = _g12(out)
+    pc = next(r for r in data if r["case_type"] == "payment_correction")
+    pc["reported_on"] = "2099-01-01"
+    write(p, h, data)
+    return _fails(out, "nie wybiegają poza horyzont"), f"korekta {pc['order_number']} po {last} wykryta"
+
+
+def t_fr01(base):
+    """Alokacja FR-01 w generatorze = niezależna implementacja walidatora; przykład z Model BI (20 zł na 100 i 100 zł -> 10/10)."""
+    import random
+    import export_contract
+    rnd = random.Random(7)
+    same = all(export_contract.allocate_largest_remainder(t, w) == verify_contract._fr01(t, w)
+               for t, w in ((rnd.randint(0, 50000), [rnd.randint(0, 90000) for _ in range(rnd.randint(1, 6))]) for _ in range(20000)))
+    ex = export_contract.allocate_largest_remainder(2000, [10000, 10000]) == [1000, 1000]
+    return same and ex, f"20 000 losowych przypadków zgodnych={same}, przykład kontrolny={ex}"
+
+
 TESTS = [("dane czyste: wszystkie kontrole zaliczone", t_clean),
          ("DEF-01/02: korekty płatności GB-12 (FR-01, kwoty dodatnie)", t_def01_02),
          ("DEF-03: RZ-07 na stanie skumulowanym po dostawie przyrostowej", t_def03),
          ("DEF-04: RZ-02 bez przypadków kontrolnych = niezaliczone", t_def04),
          ("DEF-05: niestandardowy okres 2026-09-01..2026-09-30", t_def05),
+         ("DEF-06: kwoty i ilości korekt sprawdzane na poziomie pozycji", t_def06),
+         ("DEF-07: braki w plikach dla GB-11 i GB-12 wykrywane", t_def07),
+         ("DEF-08: komplet pozycji bezpłatnych bez korekty", t_def08),
+         ("DEF-09: korekty tylko w horyzoncie dostaw", t_def09),
+         ("FR-01: alokacja rabatu koszyka (generator = walidator)", t_fr01),
          ("T-06: zmieniony plik bez przeliczenia manifestu", t_t06)]
 
 

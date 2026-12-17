@@ -176,9 +176,11 @@ def run(root, full=False):
     for k, day in enumerate(days):
         d = os.path.join(ddir, day)
         codes, m = file_level(d, rep, "Dostawa")
-        rep.add("Dostawa", f"{day}: manifest z \"synthetic\": true, generatorem GB-10, wersją, ziarnem, dniem danych; liczba wierszy i SHA-256 plików zgodne (T-06/T-07)",
-                not codes and m is not None and m.get("generator") == "GB-10" and m.get("data_day") == day and "seed" in m and "generator_version" in m,
-                sorted(codes) if codes else f"plików w manifeście: {len(m['files'])}" if m else "brak manifestu")
+        rep.add("Dostawa", f"{day}: manifest z \"synthetic\": true, generatorem GB-10, wersją zgodną z modelem wewnętrznym, ziarnem, dniem danych; liczba wierszy i SHA-256 plików zgodne (T-06/T-07)",
+                not codes and m is not None and m.get("generator") == "GB-10" and m.get("data_day") == day and "seed" in m
+                and m.get("generator_version") == _model_version(root),
+                sorted(codes) if codes else (f"plików w manifeście: {len(m['files'])}, wersja {m.get('generator_version')} "
+                f"(model wewnętrzny: {_model_version(root)})") if m else "brak manifestu")
         day_end = dt.date.fromisoformat(day)
         lo = dt.date.fromisoformat(prev_day) if prev_day else None
         new = {}
@@ -550,54 +552,112 @@ def run(root, full=False):
     return rep, stats
 
 
+def _model_version(root):
+    """Wersja generatora z manifestu modelu wewnętrznego; manifest dostawy musi mieć tę samą."""
+    p = os.path.join(root, "model_wewnetrzny", "manifest.json")
+    return json.load(open(p, encoding="utf-8")).get("generator_version") if os.path.exists(p) else None
+
+
+def _fr01(total, weights):
+    """FR-01 liczone niezależnie od generatora: podział metodą największych reszt, remis -> niższy numer pozycji."""
+    W = sum(weights)
+    if total <= 0 or W <= 0:
+        return [0] * len(weights)
+    base = [total * w // W for w in weights]
+    for i in sorted(range(len(weights)), key=lambda i: (-(total * weights[i] % W), i))[:total - sum(base)]:
+        base[i] += 1
+    return base
+
+
+def _cmp_sets(rep, grp, name, expected, actual_rows, keyf, fields):
+    """Porównanie oczekiwanego kompletu rekordów z plikiem: braki, nadmiar, duplikaty, wartości pól."""
+    act, dup = {}, []
+    for rw in actual_rows:
+        k = keyf(rw)
+        if k in act:
+            dup.append(k)
+        act[k] = rw
+    miss = [k for k in expected if k not in act]
+    extra = [k for k in act if k not in expected]
+    bad = [(k, f) for k in expected if k in act for f in fields if str(act[k][f]) != str(expected[k][f])]
+    rep.add(grp, f"{name}: komplet rekordów (brakujące, nadmiarowe, zduplikowane) i zgodność pól {fields}",
+            not (miss or extra or dup or bad),
+            f"oczekiwanych: {len(expected)}, w pliku: {len(actual_rows)}, brak: {len(miss)} {miss[:3]}, nadmiar: {len(extra)} {extra[:3]}, "
+            f"duplikaty: {len(dup)} {dup[:3]}, różne pola: {len(bad)} {bad[:3]}")
+
+
 def _handoff_checks(root, cum, rep):
-    """Spójność plików przekazywanych do GB-11 i GB-12 z dostawami (DEF-01, DEF-02, OBS-02)."""
+    """Pliki przekazywane do GB-11 i GB-12 wyznaczone niezależnie z dostaw i porównane 1:1 (DEF-01, 02, 06-09)."""
     pk = os.path.join(root, "przekazanie")
     chan = {"SHOP": "shop", "MARKETPLACE": "marketplace"}
-    lines, orders, pays = {}, {}, {}
+    last_day = sorted(os.listdir(os.path.join(root, "dostawy")))[-1]
+    exp11, exp_pc, exp_free, exp_cx = {}, {}, {}, {}
     for ch, src in chan.items():
-        L = cum[src]["order_lines.csv"]
-        lines[ch] = L.set_index(["order_number", "line_no"])
-        O = cum[src]["orders.csv"]
-        orders[ch] = O.set_index("order_number")
-        pays[ch] = set(cum[src]["payments.csv"]["order_number"])
+        C = cum[src]
+        O = C["orders.csv"]
+        O = O[~O["order_number"].str.startswith("ERR-")]
+        L = C["order_lines.csv"]
+        L = L[L["order_number"].isin(set(O["order_number"]))]
+        sku_of = dict(zip(C["offers.csv"]["offer_code"], C["offers.csv"]["sku_code"]))
+        S = C["order_status_history.csv"]
+        st = {}
+        for onum, code, ts in zip(S["order_number"], S["status_code"], S["changed_at"]):
+            st.setdefault(onum, {})[code] = ts
+        paid = set(C["payments.csv"]["order_number"])
+        lines_by = {}
+        for rw in L.itertuples(index=False):
+            lines_by.setdefault(rw.order_number, []).append(rw)
+        Oi = O.set_index("order_number")
+        for onum, ls in lines_by.items():
+            ls.sort(key=lambda x: int(x.line_no))
+            so = st.get(onum, {})
+            cancelled = "cancelled" in so
+            if not cancelled:      # GB-11: każda pozycja zamówienia, które w horyzoncie dostaw nie jest anulowane
+                for x in ls:
+                    exp11[(ch, onum, x.line_no)] = dict(quantity=x.quantity, sku_code=sku_of.get(x.offer_code), offer_code=x.offer_code,
+                                                        shipped_at=so.get("shipped", ""), delivered_at=so.get("delivered", ""))
+            o = Oi.loc[onum]
+            if cancelled and onum in paid and o["order_type"] == "sale":   # GB-12: korekta płatności po anulowaniu
+                nets = [int(x.unit_price_net_pln.replace(".", "")) * int(x.quantity) - int(x.product_discount_pln.replace(".", "")) for x in ls]
+                alloc = _fr01(int(o["basket_discount_pln"].replace(".", "")), nets)
+                for x, n, a in zip(ls, nets, alloc):
+                    row = dict(quantity=x.quantity, sku_code=sku_of.get(x.offer_code), reported_on=so["cancelled"][:10])
+                    if n - a > 0:
+                        exp_pc[(ch, onum, x.line_no)] = dict(row, correction_net_pln=f"{(n - a) // 100}.{(n - a) % 100:02d}")
+                    else:
+                        exp_free[(ch, onum, x.line_no)] = dict(quantity=x.quantity, sku_code=sku_of.get(x.offer_code))
+            if o["order_type"] == "exchange":
+                for x in ls:
+                    exp_cx[(ch, x.original_order_number, x.original_line_no)] = dict(
+                        case_number=o["rma_case_number"], exchange_order_number=onum,
+                        sku_code=sku_of.get(x.offer_code), quantity="1")
     g12 = read_csv(os.path.join(pk, "GB-12_sprawy_do_wygenerowania.csv"))
-    pc = g12[g12["case_type"] == "payment_correction"].copy()
-    pc["__c"] = grosze(pc["correction_net_pln"])
-    rep.add("Przekazanie GB-12", "korekty płatności: kwota dodatnia, w formacie kwoty (kontrakt rma/case_lines.csv; DEF-02)",
-            bool(pc["correction_net_pln"].str.fullmatch(r"\d+\.\d{2}").all() and (pc["__c"] > 0).all()),
-            f"korekt: {len(pc)}, zerowych: {int((pc['__c'] <= 0).sum())}")
-    bad_sum, bad_ref = [], []
-    for (ch, onum), grp in pc.groupby(["channel_code", "order_number"]):
-        O = orders[ch]
-        if onum not in O.index or onum not in pays[ch]:
-            bad_ref.append(onum); continue
-        if grp["__c"].sum() != int(O.loc[onum, "order_net_pln"].replace(".", "")):
-            bad_sum.append(onum)
-        for ln in grp["order_line_no"]:
-            if (onum, ln) not in lines[ch].index:
-                bad_ref.append(f"{onum}|{ln}")
-    rep.add("Przekazanie GB-12", "korekty płatności: suma korekt netto zamówienia = order_net_pln (rabat koszyka rozdzielony wg FR-01; DEF-01)",
-            not bad_sum, f"zamówień z korektą: {pc.groupby(['channel_code', 'order_number']).ngroups}, niezgodnych: {len(bad_sum)} {bad_sum[:4]}")
-    rep.add("Przekazanie GB-12", "korekty płatności dotyczą opłaconych zamówień i istniejących pozycji", not bad_ref, bad_ref[:4])
-    ex = g12[g12["case_type"] == "complaint"]
-    bad_ex = []
-    for _, rw in ex.iterrows():
-        O = orders[rw["channel_code"]]
-        e = rw["exchange_order_number"]
-        if e not in O.index or O.loc[e, "rma_case_number"] != rw["case_number"] or (rw["order_number"], rw["order_line_no"]) not in lines[rw["channel_code"]].index:
-            bad_ex.append(rw["case_number"])
-    n_ex = sum(int(((orders[c]["order_type"] == "exchange") & ~orders[c].index.str.startswith("ERR-")).sum()) for c in chan)
-    rep.add("Przekazanie GB-12", "sprawy reklamacyjne: każda wymiana ma sprawę o tym samym numerze RMA i istniejącą pozycję pierwotną",
-            not bad_ex and len(ex) == n_ex, f"spraw: {len(ex)}, wymian w dostawach (bez kontrolnych ERR-): {n_ex}, błędnych: {bad_ex[:4]}")
+    g12k = lambda r: (r["channel_code"], r["order_number"], r["order_line_no"])
+    pc = [r for _, r in g12[g12["case_type"] == "payment_correction"].iterrows()]
+    cx = [r for _, r in g12[g12["case_type"] == "complaint"].iterrows()]
+    rep.add("Przekazanie GB-12", "korekty płatności: kwoty dodatnie w formacie kwoty (DEF-02)",
+            all(re.fullmatch(r"\d+\.\d{2}", r["correction_net_pln"]) and grosze(pd.Series([r["correction_net_pln"]]))[0] > 0 for r in pc),
+            f"korekt: {len(pc)}")
+    _cmp_sets(rep, "Przekazanie GB-12", "korekty płatności (kwota po FR-01 dla każdej pozycji, ilość, SKU, data = dzień anulowania; DEF-01, DEF-06, DEF-07)",
+              exp_pc, pc, g12k, ["correction_net_pln", "quantity", "sku_code", "reported_on"])
+    bad_case = {}
+    for r in pc:
+        bad_case.setdefault((r["channel_code"], r["order_number"]), set()).add(r["case_number"])
+    nums = [next(iter(v)) for v in bad_case.values() if len(v) == 1]
+    rep.add("Przekazanie GB-12", "korekty płatności: jedna sprawa na zamówienie, numery spraw unikalne między zamówieniami",
+            all(len(v) == 1 for v in bad_case.values()) and len(nums) == len(set(nums)), f"zamówień z korektą: {len(bad_case)}")
+    cancel_after = [r for r in pc if r["reported_on"] > last_day]
+    rep.add("Przekazanie GB-12", f"korekty płatności nie wybiegają poza horyzont dostaw (ostatnia dostawa {last_day}; DEF-09)",
+            not cancel_after, [(r["order_number"], r["reported_on"]) for r in cancel_after[:4]])
+    _cmp_sets(rep, "Przekazanie GB-12", "sprawy reklamacyjne dla wymian (numer RMA, pozycja pierwotna, zamówienie wymiany, SKU)",
+              exp_cx, cx, g12k, ["case_number", "exchange_order_number", "sku_code", "quantity"])
+    fr = read_csv(os.path.join(pk, "GB-12_pozycje_bez_korekty.csv"))
+    _cmp_sets(rep, "Przekazanie GB-12", "pozycje bezpłatne pominięte w korektach (DEF-08)",
+              exp_free, [r for _, r in fr.iterrows()], g12k, ["quantity", "sku_code"])
     g11 = read_csv(os.path.join(pk, "GB-11_zamowienia_do_paczek.csv"))
-    bad11 = 0
-    for ch, grp in g11.groupby("channel_code"):
-        L = lines[ch]
-        idx = list(zip(grp["order_number"], grp["line_no"]))
-        ok = [k in L.index and L.loc[k, "quantity"] == q for k, q in zip(idx, grp["quantity"])]
-        bad11 += ok.count(False)
-    rep.add("Przekazanie GB-11", "pozycje do paczek istnieją w dostawach z tą samą ilością", bad11 == 0, f"pozycji: {len(g11)}, niezgodnych: {bad11}")
+    _cmp_sets(rep, "Przekazanie GB-11", "pozycje do paczek (wszystkie pozycje nieanulowanych zamówień; ilość, SKU, oferta, czasy wysyłki i doręczenia = statusy; DEF-07)",
+              exp11, [r for _, r in g11.iterrows()], lambda r: (r["channel_code"], r["order_number"], r["line_no"]),
+              ["quantity", "sku_code", "offer_code", "shipped_at", "delivered_at"])
 
 
 def _upsert(cum, src, fn, new, kc):

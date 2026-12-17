@@ -1,4 +1,4 @@
-# GB-10 v1.2.0 – generator danych sprzedaży GadgetBox
+# GB-10 v1.3.0 – generator danych sprzedaży GadgetBox
 
 Powtarzalny generator syntetycznych danych. Wynik jest zgodny z **kontraktem źródeł (etap 5, GB-09)**:
 dostawy `dostawy/<dzień danych>/` z podkatalogami `shop/`, `marketplace/`, `erp/`, manifestem (`"synthetic": true`, SHA-256),
@@ -17,7 +17,7 @@ python generate_sales.py --preset sample --out out/sample   # próbka 2026-08-01
 python verify_contract.py out/full --full                   # symulacja importu: typy, klucze, T/B/RZ, przypadki kontrolne
 python verify_output.py out/full/model_wewnetrzny           # kryteria wolumenowe karty GB-10 + raport liczności
 python test_reproducibility.py --preset sample              # dwa uruchomienia = identyczne SHA-256 wszystkich plików
-python test_regression.py                                   # testy regresyjne DEF-01..DEF-05 i negatywne walidatora
+python test_regression.py                                   # testy regresyjne DEF-01..DEF-09 i negatywne walidatora
 ```
 
 ## Układ wyniku
@@ -52,7 +52,9 @@ Ten sam seed i parametry dają bajt w bajt te same pliki.
 - Wymiany (`order_type = exchange`) niosą `rma_case_number`; sprawy ma utworzyć GB-12 z `przekazanie/GB-12_sprawy_do_wygenerowania.csv` (także korekty płatności dla anulowań po opłaceniu).
 - Poza zakresem GB-10: ruch WWW, magazyn, przesyłki, reklamacje (GB-11, GB-12).
 - Wolumen: ok. 241 000 pozycji zamówień sprzedaży (średnio 2,19 na zamówienie), zgodnie z kontraktem (ok. 240 000); kryterium jest w raporcie liczności (tolerancja ±10%).
-- Korekty płatności dla anulowań po opłaceniu (`GB-12_sprawy_do_wygenerowania.csv`): rabat koszyka rozdzielony na pozycje metodą największych reszt (FR-01), suma korekt = `order_net_pln`. Pozycje bezpłatne (gratis) nie dostają korekty; są wypisane w `przypadki_brzegowe.csv` z tagiem `FREE_LINE_NO_CORRECTION`.
+- Korekty płatności dla anulowań po opłaceniu (`GB-12_sprawy_do_wygenerowania.csv`): rabat koszyka rozdzielony na pozycje metodą największych reszt (FR-01), suma korekt = `order_net_pln`. Pozycje bezpłatne (gratis) nie dostają korekty; ich **komplet** jest w `przekazanie/GB-12_pozycje_bez_korekty.csv`. Plik `przypadki_brzegowe.csv` zawiera tylko po jednym przykładzie każdego typu przypadku.
+- Horyzont danych: pliki przekazania obejmują tylko zdarzenia widoczne w dostawach (do dnia ostatniej dostawy). Anulowanie, które nastąpi po ostatniej dostawie, nie jest przekazywane; takie zamówienie jest dla GB-11 opłacone i jeszcze niewysłane, a korektę dostanie GB-12 w dostawie, w której pojawi się status `cancelled`.
+- Walidator wyznacza oczekiwany komplet rekordów dla GB-11 i GB-12 bezpośrednio z dostaw (alokacja FR-01 liczona niezależnie) i porównuje go z plikami 1:1: braki, nadmiar, duplikaty, kwoty, ilości, SKU, daty.
 - Dowolny okres (`--start`, `--end`) daje co najmniej dwie dostawy i co najmniej jedną zmianę segmentu klienta (SCD2).
 
 ## Powtarzalność
