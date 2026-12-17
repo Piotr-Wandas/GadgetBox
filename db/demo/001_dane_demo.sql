@@ -260,9 +260,10 @@ VALUES (3001, :shop_id, '3001', 9001, 'withdrawal', 'ODSTAPIENIE', '2026-10-20 1
 ON CONFLICT DO NOTHING;
 
 INSERT INTO core.rma_line (rma_line_id, rma_case_id, line_no, order_line_id, quantity, resolution_code, fulfilment_method,
-                           reported_reason_id, verified_reason_id, source_reason_code, reported_on, verified_on, returned_to_sale_on)
+                           reported_reason_id, verified_reason_id, source_reason_code, reported_on, verified_on, decided_on,
+                           returned_to_sale_on)
 VALUES (30011, 3001, 1, 90012, 1, 'refund', 'bank_transfer', 1901, 1901, 'ZMIANA-ZDANIA',
-        DATE '2026-10-20', DATE '2026-10-24', DATE '2026-10-24')
+        DATE '2026-10-20', DATE '2026-10-24', DATE '2026-10-24', DATE '2026-10-24')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO core.rma_status (rma_case_id, status_code, changed_at)
@@ -273,7 +274,7 @@ VALUES (3001, 'reported', '2026-10-20 10:00+02'),
        (3001, 'closed', '2026-10-24 15:00+02')
 ON CONFLICT DO NOTHING;
 
--- Towar wrócił do zapasu, więc korekta odwraca też koszt (FR-08).
+-- Korekta ma dzień decyzji w sprawie (decided_on). Towar wrócił do zapasu, więc odwraca też koszt (FR-08).
 INSERT INTO core.sales_correction (correction_id, order_line_id, rma_line_id, approved_on, quantity, net_amount_pln,
                                    cost_amount_pln, returned_to_stock)
 VALUES (4001, 90012, 30011, DATE '2026-10-24', 1, -90.00, -60.00, true)

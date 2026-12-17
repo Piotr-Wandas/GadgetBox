@@ -78,10 +78,10 @@ W core trzymamy dane oczyszczone i powiązane ze sobą, w postaci znormalizowane
 | `core.channel` | kanał sprzedaży | `channel_code` | kolejne kanały dodajemy jako wiersze (NFR-B07) |
 | `core.sales_order` | zamówienie w kanale | `channel_id`, `order_number` | `order_type` to `sale` albo `exchange` (wymiana ma też `rma_case_id`, K-07); `paid_at` to najwcześniejsza płatność (ADR-003); `is_guest` odróżnia gościa od klienta z kontem; prowizja podana dla całego zamówienia i jej część nieprzypisana (FR-29) |
 | `core.sales_payment` | potwierdzona płatność | `order_id`, `source_payment_id` | kwota brutto z VAT; służy tylko do ustalenia `paid_at` i do uzgodnień |
-| `core.sales_order_status` | przejście zamówienia do statusu | `order_id`, `status_code`, `changed_at` | historię tylko dopisujemy; status bieżący to ostatnia zmiana (K-06) |
-| `core.sales_order_line` | SKU w zamówieniu | `order_id`, `line_no` | rabaty, przydział rabatu koszykowego, `line_net_pln`, skopiowany `unit_cost_pln` (ADR-004) ze statusem kosztu (pełny, niepełny, brak), prowizja (pusta, gdy brak danych; FR-29), a przy wymianie `original_order_line_id` |
+| `core.sales_order_status` | przejście zamówienia do statusu | `order_id`, `status_code`, `changed_at` | historię tylko dopisujemy; status bieżący to ostatnia zmiana (K-06). Gdy dwie zmiany mają ten sam `changed_at`, wygrywa status dalszy w cyklu życia: `placed`, `paid`, `shipped`, `delivered`, a `cancelled` jest zawsze końcem (`core.current_order_status`, kontrola J-13) |
+| `core.sales_order_line` | pozycja zamówienia (jeden SKU z ilością) | `order_id`, `line_no` | rabaty, przydział rabatu koszykowego, `line_net_pln`, skopiowany `unit_cost_pln` (ADR-004) ze statusem kosztu (pełny, niepełny, brak), prowizja (pusta, gdy brak danych; FR-29), a przy wymianie `original_order_line_id` |
 | `core.promotion` | promocja albo kod rabatowy | `promotion_code` | R-12 |
-| `core.sales_correction` | korekta z jednej zatwierdzonej pozycji sprawy | `rma_line_id` | kwota ujemna, okres zatwierdzenia (FR-08, K-10) |
+| `core.sales_correction` | korekta z jednej zatwierdzonej pozycji sprawy | `rma_line_id` | kwota ujemna, okres zatwierdzenia (FR-08, K-10). `approved_on` to `decided_on` pozycji sprawy, a `order_line_id` to ta sama pozycja zamówienia co w sprawie; pilnuje tego wyzwalacz (B-16) |
 | `core.sales_plan` | plan netto | `plan_month`, `channel_id`, `plan_version` | pusty kanał oznacza plan całej firmy (K-17), dlatego klucz unikalny ma opcję `NULLS NOT DISTINCT` (etap 6) |
 
 ### C: klienci, ruch na stronie i marketing
@@ -110,7 +110,7 @@ W core trzymamy dane oczyszczone i powiązane ze sobą, w postaci znormalizowane
 | `core.goods_receipt` | przyjęcie SKU do magazynu | `source_receipt_id` | koszt jednostkowy z transportem i cłem oraz znacznik, czy koszt jest pełny (FR-04, FR-24) |
 | `core.carrier` | przewoźnik | `carrier_code` | |
 | `core.shipment` | paczka | `source_shipment_id` | daty, obiecany termin, region (K-16), koszt (FR-29) |
-| `core.shipment_line` | część pozycji zamówienia w paczce | `shipment_id`, `order_line_id` | suma ilości we wszystkich paczkach nie może przekroczyć ilości w pozycji (test w etapie 7) |
+| `core.shipment_line` | część pozycji zamówienia w paczce | `shipment_id`, `order_line_id` | suma ilości we wszystkich paczkach nie może przekroczyć ilości w pozycji (B-04); pozycja pochodzi z tego samego zamówienia co paczka (B-16). Obie reguły pilnują wyzwalacze |
 
 ### E: zwroty i reklamacje
 
@@ -119,7 +119,7 @@ W core trzymamy dane oczyszczone i powiązane ze sobą, w postaci znormalizowane
 | Tabela | Jeden wiersz to | Klucz naturalny | Uwagi |
 | --- | --- | --- | --- |
 | `core.rma_case` | sprawa klienta | `channel_id`, `source_case_id` | dotyczy jednego zamówienia (K-11); rodzaje: odstąpienie, reklamacja, korekta płatności |
-| `core.rma_line` | pozycja zamówienia objęta sprawą | `rma_case_id`, `line_no` | przyczyna zgłoszona i zweryfikowana oraz kod źródłowy; daty zgłoszenia, weryfikacji i przekazania do sprzedaży |
+| `core.rma_line` | pozycja zamówienia objęta sprawą | `rma_case_id`, `line_no` | przyczyna zgłoszona i zweryfikowana oraz kod źródłowy; daty zgłoszenia, weryfikacji, decyzji (`decided_on`, dzień korekty) i przekazania do sprzedaży. Pozycja pochodzi z zamówienia sprawy (B-16) |
 | `core.rma_status` | przejście sprawy do etapu | `rma_case_id`, `status_code`, `changed_at` | historię tylko dopisujemy (FR-OBS-07) |
 | `core.return_reason` | pozycja wspólnego słownika przyczyn | `reason_code` | |
 | `core.item_unit` | sztuka z numerem seryjnym | `sku_id`, `serial_number` | opcjonalna dla pozycji sprawy (K-12) |
@@ -180,7 +180,7 @@ Do `fact_sales_line` trafia pozycja zamówienia typu `sale`, które ma `paid_at`
 | `cogs_pln` | `quantity × unit_cost_pln`; puste, gdy nie znamy kosztu (FR-04) |
 | `cost_status` | `pełny`, `niepełny` (przyjęcie bez transportu albo cła) albo `brak`; marżę pozycji liczymy tylko przy koszcie pełnym (FR-04) |
 | `commission_pln` | prowizja z pozycji źródła albo przydział prowizji zamówienia (FR-29); pusta, gdy źródło nie podało prowizji |
-| `shipment_cost_pln` | koszt paczek podzielony na pozycje proporcjonalnie do wartości netto części pozycji w danej paczce (FR-29); puste przed wysyłką |
+| `shipment_cost_pln` | koszt paczek podzielony na pozycje proporcjonalnie do wartości netto części pozycji w danej paczce (FR-29); puste przed wysyłką. Transformacja dołącza paczki złączeniem lewostronnym (LEFT JOIN), więc pozycja bez paczki zostaje w fakcie z pustym kosztem |
 
 Podstawowe miary (słownik GB-04):
 
@@ -212,7 +212,7 @@ Przykład z testu TC-FR-30-01: w kopii źródła zamówienie na 120 zł występu
 
 ![Mart: magazyn](diagramy/M2-mart-magazyn.png)
 
-- `fact_stock_daily` ma wiersze tylko z dostarczonych plików. `product_key` wskazuje wersję ważną w dniu migawki, więc `stock_value_pln` to `qty_physical × unit_cost_pln` z tego dnia (FR-22).
+- `fact_stock_daily` ma wiersze tylko z dostarczonych plików. Ziarno to dzień, magazyn i SKU: jeden SKU ma w danym dniu jeden wiersz, nawet gdy wersje produktu się zmieniają. Klucz tabeli zawiera `product_key`, więc tę regułę sprawdza kontrola J-12. `product_key` wskazuje wersję ważną w dniu migawki, więc `stock_value_pln` to `qty_physical × unit_cost_pln` z tego dnia (FR-22).
 - `fact_stock_file` ma jeden wiersz na każdy magazyn i dzień kalendarza, także wtedy, gdy plik nie przyszedł (`file_status = 'brak'`). Raport pokazuje wtedy „brak danych” zamiast zera (FR-19, FR-23). `missing_rows` to liczba aktywnych SKU, których zabrakło w dostarczonym pliku.
 - `fact_goods_receipt` daje datę przyjęcia potrzebną do reguły zalegania (FR-24).
 - Szacunek utraconej sprzedaży (FR-23) raport liczy z `fact_stock_daily` i `fact_sales_line`. Cena to średnia ważona sztukami z 30 dni kalendarzowych przed pierwszym dniem ciągłego braku, tylko z dni z potwierdzoną dostępnością, i obowiązuje przez cały brak. Dzień bez pomiaru nie jest dniem braku. Bez sprzedaży w oknie raport pokazuje „brak podstawy do wyceny”.
@@ -309,7 +309,7 @@ W `core.sales_order` zamówienie ma identyfikator 9001: kanał SHOP, numer `SKL-
 
 W `core.shipment` i `core.shipment_line` paczka P1 zawiera pozycję 90011 (2 szt.), a P2 pozycję 90012 (1 szt.).
 
-Zwrot zapisuje się jako sprawa `core.rma_case` 3001 (odstąpienie od umowy, zamówienie 9001) z pozycją `core.rma_line` 30011 (pozycja 90012, 1 szt., weryfikacja i przekazanie do sprzedaży 24.10). Z niej powstaje korekta `core.sales_correction` 4001: zatwierdzona 24.10, -90,00 zł sprzedaży i -60,00 zł kosztu, bo towar wrócił do zapasu.
+Zwrot zapisuje się jako sprawa `core.rma_case` 3001 (odstąpienie od umowy, zamówienie 9001) z pozycją `core.rma_line` 30011 (pozycja 90012, 1 szt., weryfikacja, decyzja i przekazanie do sprzedaży 24.10). Z niej powstaje korekta `core.sales_correction` 4001: zatwierdzona 24.10, -90,00 zł sprzedaży i -60,00 zł kosztu, bo towar wrócił do zapasu.
 
 ### Tabele mart
 

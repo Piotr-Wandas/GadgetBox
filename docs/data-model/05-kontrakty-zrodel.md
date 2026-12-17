@@ -66,7 +66,7 @@ dostawy/2026-10-15/
 | `data` | `RRRR-MM-DD` | `2026-10-15` | `date` |
 | `czas` | ISO 8601 z przesunięciem strefy | `2026-10-15T00:20:00+02:00` | `timestamptz`, zapis w UTC |
 | `flaga` | `true` albo `false` | `true` | `boolean` |
-| `ean` | dokładnie 13 cyfr z poprawną cyfrą kontrolną | `5901234123457` | `varchar(40)` w `core.sku_alias` z kontrolą 13 cyfr |
+| `ean` | dokładnie 13 cyfr z poprawną cyfrą kontrolną (EAN-13) | `5901234123457` | `varchar(40)` w `core.sku_alias`; cyfrę kontrolną sprawdza `core.ean13_is_valid` |
 
 ### Kody źródeł
 
@@ -201,7 +201,7 @@ Marketplace ma te same pliki i pola co sklep, z kanałem `MARKETPLACE`. Różnic
 
 | Plik | Różnica |
 | --- | --- |
-| `orders.csv` | `customer_ref` to login kupującego (dane osobowe, ADR-006). Pola `guest_email` nie ma, bo na marketplace nie ma gości. Dodatkowe pole `order_commission_net_pln` (kwota, opcjonalne): prowizja podana tylko dla całego zamówienia. Trafia do `sales_order.source_commission_pln` (FR-29) |
+| `orders.csv` | `customer_ref` jest wymagane (puste pole to błąd T-03): to login kupującego (dane osobowe, ADR-006). Pola `guest_email` nie ma, bo na marketplace nie ma gości, więc `is_guest` jest zawsze `false`. Dodatkowe pole `order_commission_net_pln` (kwota, opcjonalne): prowizja podana tylko dla całego zamówienia. Trafia do `sales_order.source_commission_pln` (FR-29) |
 | `order_lines.csv` | dodatkowe pole `commission_net_pln` (kwota, opcjonalne, od 0 w górę): prowizja marketplace za pozycję, netto. Trafia do `sales_order_line.commission_pln` (FR-29) |
 | `customers.csv` | `email` jest opcjonalny, bo marketplace często go maskuje. Klient bez e-maila dostaje skrót z loginu i nie łączy się z klientem sklepu (GB-17) |
 | `promotions.csv` | kody promocji marketplace zaczynają się od `MP-`, więc nie pokrywają się z kodami sklepu |
@@ -214,20 +214,86 @@ Kod oferty na marketplace i kod oferty w sklepie to dwa różne aliasy tego same
 
 ### Katalog (GB-10)
 
-| Plik | Klucz naturalny | Pola | Do core |
-| --- | --- | --- | --- |
-| `categories.csv` | `category_code` | wymagane: `category_code`, `category_name`, `is_active`; opcjonalne: `parent_category_code`, `slow_moving_days` (liczba większa od 0, próg zalegania, K-03) | `core.category` |
-| `brands.csv` | `brand_code` | wymagane: `brand_code`, `brand_name` | `core.brand` |
-| `products.csv` | `product_code` | wymagane: `product_code`, `product_name`, `category_code`, `brand_code` | `core.product` |
-| `skus.csv` | `sku_code` | wymagane: `sku_code`, `product_code`, `variant_name`, `is_bundle`, `is_seasonal` (FR-22), `is_active`, `updated_at`; opcjonalne: `withdrawn_on` (FR-10) | `core.sku` |
-| `bundle_components.csv` | `bundle_sku_code`, `component_sku_code` | wszystkie wymagane, `quantity` większa od 0; zestaw nie może być swoim własnym składnikiem | `core.bundle_component` |
-| `sku_ean.csv` | `ean` | wymagane: `ean` (typ `ean`), `sku_code` | `core.sku_alias` (`alias_type` = `ean`) |
+Każdy plik katalogu ma własną tabelę pól z typami, tak jak pliki sklepu. Puste pole opcjonalne to brak wartości.
+
+#### `categories.csv`: kategorie
+
+Klucz naturalny: `category_code`.
+
+| Pole | Typ | Wymagane | Opis i reguła | Do core |
+| --- | --- | --- | --- | --- |
+| `category_code` | kod | tak | | `category.category_code` |
+| `category_name` | tekst | tak | | `category.category_name` |
+| `parent_category_code` | kod | | kategoria nadrzędna; puste pole oznacza kategorię główną. Nie może wskazywać samej siebie, a nieznany kod daje błąd B-12 | `category.parent_category_id` |
+| `slow_moving_days` | liczba | | większa od 0; próg zalegania towaru w dniach (K-03). Puste pole oznacza próg domyślny | `category.slow_moving_days` |
+| `is_active` | flaga | tak | | `category.is_active` |
+
+#### `brands.csv`: marki
+
+Klucz naturalny: `brand_code`.
+
+| Pole | Typ | Wymagane | Opis i reguła | Do core |
+| --- | --- | --- | --- | --- |
+| `brand_code` | kod | tak | | `brand.brand_code` |
+| `brand_name` | tekst | tak | | `brand.brand_name` |
+
+#### `products.csv`: produkty
+
+Klucz naturalny: `product_code`.
+
+| Pole | Typ | Wymagane | Opis i reguła | Do core |
+| --- | --- | --- | --- | --- |
+| `product_code` | kod | tak | | `product.product_code` |
+| `product_name` | tekst | tak | | `product.product_name` |
+| `category_code` | kod | tak | kategoria musi istnieć, inaczej błąd B-12 | `product.category_id` |
+| `brand_code` | kod | tak | marka musi istnieć, inaczej błąd B-12 | `product.brand_id` |
+
+#### `skus.csv`: warianty sprzedażowe (SKU)
+
+Klucz naturalny: `sku_code`.
+
+| Pole | Typ | Wymagane | Opis i reguła | Do core |
+| --- | --- | --- | --- | --- |
+| `sku_code` | kod | tak | | `sku.sku_code` |
+| `product_code` | kod | tak | produkt musi istnieć, inaczej błąd B-12 | `sku.product_id` |
+| `variant_name` | tekst | tak | np. kolor albo pojemność | `sku.variant_name` |
+| `is_bundle` | flaga | tak | `true` dla zestawu; skład w `bundle_components.csv` | `sku.is_bundle` |
+| `is_seasonal` | flaga | tak | towar sezonowy (FR-22) | `sku.is_seasonal` |
+| `is_active` | flaga | tak | | `sku.is_active` |
+| `withdrawn_on` | data | | dzień wycofania (FR-10); wypełnione tylko przy `is_active = false` | `sku.withdrawn_on` |
+| `updated_at` | czas | tak | ostatnia zmiana wiersza w źródle (R-08) | nie trafia do core |
+
+#### `bundle_components.csv`: skład zestawów
+
+Klucz naturalny: `bundle_sku_code`, `component_sku_code`.
+
+| Pole | Typ | Wymagane | Opis i reguła | Do core |
+| --- | --- | --- | --- | --- |
+| `bundle_sku_code` | kod | tak | SKU z `is_bundle = true`; nieznany kod daje błąd B-12 | `bundle_component.bundle_sku_id` |
+| `component_sku_code` | kod | tak | inny niż `bundle_sku_code`, bo zestaw nie może być swoim składnikiem; nieznany kod daje błąd B-12 | `bundle_component.component_sku_id` |
+| `quantity` | liczba | tak | większa od 0 | `bundle_component.quantity` |
+
+#### `sku_ean.csv`: kody EAN
+
+Klucz naturalny: `ean`.
+
+| Pole | Typ | Wymagane | Opis i reguła | Do core |
+| --- | --- | --- | --- | --- |
+| `ean` | ean | tak | 13 cyfr z poprawną cyfrą kontrolną; zła cyfra to błąd typu T-02. Baza sprawdza to samo ograniczeniem `sku_alias_ean_check_digit` | `sku_alias.alias_code` (`source_system` = `erp`, `alias_type` = `ean`) |
+| `sku_code` | kod | tak | SKU musi istnieć, inaczej błąd B-12 | `sku_alias.sku_id` |
 
 Kategoria nadrzędna musi być w tym samym albo we wcześniejszym pliku (B-12). Wycofanie SKU zapisujemy jako `is_active = false` z datą, wiersza nie usuwamy (FR-10).
 
 ### Magazyn, przyjęcia i paczki (GB-11)
 
-`warehouses.csv` ma dwa wymagane pola: `warehouse_code` (klucz) i `warehouse_name`. Trafia do `core.warehouse`.
+#### `warehouses.csv`: magazyny
+
+Klucz naturalny: `warehouse_code`.
+
+| Pole | Typ | Wymagane | Opis i reguła | Do core |
+| --- | --- | --- | --- | --- |
+| `warehouse_code` | kod | tak | | `warehouse.warehouse_code` |
+| `warehouse_name` | tekst | tak | | `warehouse.warehouse_name` |
 
 #### `goods_receipts.csv`: przyjęcie towaru
 
@@ -282,7 +348,7 @@ Klucz naturalny: `shipment_id`, `line_no`.
 | Pole | Typ | Wymagane | Opis i reguła | Do core |
 | --- | --- | --- | --- | --- |
 | `shipment_id` | kod | tak | | `shipment_line.shipment_id` |
-| `line_no` | liczba | tak | numer pozycji w zamówieniu, do którego należy paczka | `shipment_line.order_line_id` |
+| `line_no` | liczba | tak | numer pozycji w zamówieniu, do którego należy paczka. Pozycja zawsze pochodzi z tego samego zamówienia co paczka; wskazanie pozycji innego zamówienia to błąd B-16 | `shipment_line.order_line_id` |
 | `quantity` | liczba | tak | większa od 0; suma ilości we wszystkich paczkach nie może przekroczyć ilości w pozycji, inaczej błąd B-04 | `shipment_line.quantity` |
 
 #### `item_units.csv`: sztuka z numerem seryjnym
@@ -373,7 +439,14 @@ Generator podaje koszty w PLN. Przeliczanie walut jest poza zakresem projektu.
 
 ## 6. Przewoźnicy (`carrier`)
 
-`carrier/carriers.csv` ma dwa wymagane pola: `carrier_code` (klucz) i `carrier_name`. Trafia do `core.carrier`.
+### `carrier/carriers.csv`: przewoźnicy
+
+Klucz naturalny: `carrier_code`.
+
+| Pole | Typ | Wymagane | Opis i reguła | Do core |
+| --- | --- | --- | --- | --- |
+| `carrier_code` | kod | tak | ten sam kod co w paczkach WMS | `carrier.carrier_code` |
+| `carrier_name` | tekst | tak | | `carrier.carrier_name` |
 
 ### `carrier/shipment_status.jsonl`: odpowiedź API przewoźnika
 
@@ -417,8 +490,8 @@ Klucz naturalny: `channel_code`, `case_number`, `line_no`.
 | --- | --- | --- | --- | --- |
 | `channel_code`, `case_number` | kod | tak | | `rma_line.rma_case_id` |
 | `line_no` | liczba | tak | | `rma_line.line_no` |
-| `order_line_no` | liczba | tak | pozycja zamówienia, której dotyczy sprawa | `rma_line.order_line_id` |
-| `quantity` | liczba | tak | większa od 0. Suma ze wszystkich spraw jednej pozycji zamówienia nie może przekroczyć ilości sprzedanej, inaczej błąd B-03. Każdą sztukę liczymy raz, więc reklamacja, a potem zwrot tej samej sztuki to nie błąd (NFR-OBS-02) | `rma_line.quantity` |
+| `order_line_no` | liczba | tak | pozycja zamówienia ze sprawy (`order_number` w `cases.csv`). Nieznana pozycja to błąd B-10, a pozycja innego zamówienia to błąd B-16 | `rma_line.order_line_id` |
+| `quantity` | liczba | tak | większa od 0. Suma ze wszystkich spraw jednej pozycji zamówienia nie może przekroczyć ilości sprzedanej, inaczej błąd B-03. Każdą sztukę liczymy raz, więc reklamacja, a potem zwrot tej samej sztuki to nie błąd (NFR-OBS-02). Zwrot odrzucony (`rejected`) nie zabiera sztuki, więc nie wlicza się do limitu, a sprawa w toku się wlicza | `rma_line.quantity` |
 | `serial_number` | kod | | numer seryjny sztuki (K-12) | `rma_line.unit_id` |
 | `reported_reason_code` | kod | | przyczyna zgłoszona, kod źródłowy | `rma_line.source_reason_code`, `reported_reason_id` |
 | `verified_reason_code` | kod | | przyczyna zweryfikowana, kod źródłowy | `rma_line.verified_reason_id` |
@@ -426,11 +499,11 @@ Klucz naturalny: `channel_code`, `case_number`, `line_no`.
 | `fulfilment_method` | kod | tak | `bank_transfer`, `exchange_order`, `repair` albo `none` | `rma_line.fulfilment_method` |
 | `reported_on` | data | tak | | `rma_line.reported_on` |
 | `verified_on` | data | | weryfikacja przez dział reklamacji (FR-26) | `rma_line.verified_on` |
-| `decided_on` | data | | zatwierdzenie rozstrzygnięcia, czyli dzień korekty sprzedaży (FR-08) | `sales_correction.approved_on` |
+| `decided_on` | data | | zatwierdzenie rozstrzygnięcia, czyli dzień korekty sprzedaży (FR-08). Wypełnione tylko razem z `resolution_code`, nie wcześniej niż `reported_on`. Może być późniejsze niż `verified_on`, także w innym miesiącu | `rma_line.decided_on`, `sales_correction.approved_on` |
 | `returned_to_sale_on` | data | | przekazanie sprawnej sztuki do zapasu sprzedażnego | `rma_line.returned_to_sale_on`, `sales_correction.returned_to_stock` |
 | `correction_net_pln` | kwota | | tylko dla `payment_correction`: kwota korekty netto, większa od 0. Przy zwrotach kwotę liczy transformacja z wartości netto pozycji | `sales_correction.net_amount_pln` |
 
-Korekta sprzedaży w `core.sales_correction` powstaje z pozycji, która ma `resolution_code = refund` i `decided_on`. Kwota korekty to minus (`line_net_pln` podzielone przez ilość w pozycji, pomnożone przez ilość w sprawie). Koszt odwracamy tylko wtedy, gdy jest `returned_to_sale_on` (FR-08).
+Korekta sprzedaży w `core.sales_correction` powstaje z pozycji, która ma `resolution_code = refund` i `decided_on`. Dzień korekty to zawsze `decided_on`, nigdy `verified_on`: pozycja zweryfikowana 28.10 i zatwierdzona 2.11 zmniejsza sprzedaż listopada, a sprzedaż zostaje w październiku. Korekta dotyczy tej samej pozycji zamówienia co pozycja sprawy; baza pilnuje obu warunków wyzwalaczem (B-16, FR-08). Kwota korekty to minus (`line_net_pln` podzielone przez ilość w pozycji, pomnożone przez ilość w sprawie). Koszt odwracamy tylko wtedy, gdy jest `returned_to_sale_on` (FR-08).
 
 ### `rma/case_status_history.csv`: zmiana statusu sprawy
 
@@ -493,7 +566,7 @@ Wykrywa je transformacja przy przenoszeniu danych ze staging do core. Rekord zos
 | --- | --- | --- |
 | B-01 | pozycja, płatność albo status bez zamówienia | shop, marketplace |
 | B-02 | nieznany status zamówienia albo sprawy | shop, marketplace, rma |
-| B-03 | zwrot większy niż sprzedaż (np. 4 zwrócone sztuki przy 3 sprzedanych) | rma |
+| B-03 | zwrot większy niż sprzedaż (np. 4 zwrócone sztuki przy 3 sprzedanych); zwroty odrzucone się nie liczą | rma |
 | B-04 | suma ilości w paczkach większa niż ilość w pozycji | erp |
 | B-05 | w dostarczonym pliku stanów brakuje wiersza aktywnego SKU | erp |
 | B-06 | nieznany kod rozstrzygnięcia | rma |
@@ -506,6 +579,7 @@ Wykrywa je transformacja przy przenoszeniu danych ze staging do core. Rekord zos
 | B-13 | zdarzenie albo koszyk z nieistniejącą sesją | web |
 | B-14 | koszt kampanii, której nie ma w słowniku | ads |
 | B-15 | odpowiedź przewoźnika o nieznanej paczce | carrier |
+| B-16 | paczka, pozycja sprawy RMA albo korekta wskazuje pozycję innego zamówienia | erp, rma |
 
 ### Rozbieżności
 
@@ -524,7 +598,7 @@ Rekord trafia do core, ale z oznaczeniem.
 | RZ-09 | przyjęcie towaru z niepełnym kosztem (bez transportu albo cła) | przyjęcie i wersja kosztu z oznaczeniem; marża pozycji niedostępna (FR-04) |
 | RZ-10 | suma prowizji pozycji różna od prowizji zamówienia | obowiązują kwoty z pozycji, różnica trafia do uzgodnienia (FR-29, FR-30) |
 
-Razem mamy 32 reguły. R-07 z wymagań prowadzącego wymaga co najmniej 10 testów jakości, więc testy w etapie 7 wybierzemy z tej listy.
+Razem mamy 33 reguły. R-07 z wymagań prowadzącego wymaga co najmniej 10 testów jakości, więc testy w etapie 7 wybierzemy z tej listy.
 
 ## Skąd biorą się tabele core
 

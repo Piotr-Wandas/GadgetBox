@@ -65,7 +65,7 @@ Główna oś modelu to zamówienie, jego pozycje i SKU. Do pozycji zamówienia p
 | Zamówienie | zamówienie złożone w kanale, typu sprzedaż albo wymiana | sklep, marketplace | FR-01, FR-02 |
 | Płatność | jedno potwierdzenie płatności za zamówienie | sklep, marketplace | FR-01, FR-02 |
 | Zmiana statusu zamówienia | przejście zamówienia do statusu (złożone, opłacone, wysłane, doręczone, anulowane) w danej chwili | sklep, marketplace | FR-02 |
-| Pozycja zamówienia | SKU w zamówieniu z ilością, ceną, rabatami i prowizją | sklep, marketplace | FR-01, FR-04, FR-29 |
+| Pozycja zamówienia | jeden wiersz zamówienia: SKU z ilością, ceną, rabatami i prowizją | sklep, marketplace | FR-01, FR-04, FR-29 |
 | Promocja | akcja albo kod rabatowy obniżający cenę | sklep | R-12 |
 | Korekta sprzedaży | korekta wartości i kosztu pozycji w okresie zatwierdzenia | pozycja sprawy RMA | FR-08 |
 

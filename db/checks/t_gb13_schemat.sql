@@ -60,7 +60,7 @@ SELECT pg_temp.expect((SELECT count(*) FROM core.calendar_day WHERE year = 2026 
                       '2026: 14 świąt (z Wigilią)');
 SELECT pg_temp.expect((SELECT count(*) FROM core.calendar_day WHERE year = 2026 AND is_working_day) = 253,
                       '2026: 253 dni robocze (261 pon.–pt. minus 8 świąt w tygodniu)');
-SELECT pg_temp.expect(NOT is_working_day AND holiday_name = 'Boże Ciało', '4.06.2026 Boże Ciało, dzień wolny')
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(NOT is_working_day AND holiday_name = 'Boże Ciało'), '4.06.2026 Boże Ciało, dzień wolny')
 FROM core.calendar_day WHERE date_day = DATE '2026-06-04';
 
 \echo '--- 3. Ograniczenia na przykładzie zamówienia jak SKL-000123 (dane syntetyczne, kody T13)'
@@ -174,7 +174,7 @@ VALUES (:t13_run, :t13_file, 'import', 'shop', 'shop_orders', 'wiersz 2', 'odrzu
 INSERT INTO staging.load_count (run_id, step, table_name, rows_read, rows_accepted, rows_rejected)
 VALUES (:t13_run, 'import', 'shop_orders', 2, 1, 1);
 UPDATE staging.load_run SET finished_at = now(), status = 'succeeded' WHERE run_id = :t13_run;
-SELECT pg_temp.expect(o.order_number = 'T13-000200' AND r.status = 'succeeded' AND c.rows_read = 2,
+SELECT pg_temp.expect(count(*) = 1 AND bool_and(o.order_number = 'T13-000200' AND r.status = 'succeeded' AND c.rows_read = 2),
                       'gb_loader zapisuje próbny rekord w staging, rejestr i liczności, po czym zamyka przebieg')
 FROM staging.load_run AS r JOIN staging.shop_orders AS o USING (run_id) JOIN staging.load_count AS c USING (run_id)
 WHERE r.run_id = :t13_run;

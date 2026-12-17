@@ -1,4 +1,4 @@
--- Etap 7, test 2: każda kontrola jakości z core.quality_check() wykrywa swój błąd.
+-- Etap 7, test 2: każda kontrola jakości z core.quality_check() wykrywa swój błąd (B-16 i J-11–J-13 z migracji 009).
 -- Na danych demo wszystkie kontrole dają 0. Potem dla każdej reguły psujemy jeden rekord w punkcie zapisu,
 -- sprawdzamy, że kontrola daje dokładnie 1 naruszenie, i wycofujemy zmianę. Dane są syntetyczne.
 \set ON_ERROR_STOP on
@@ -37,7 +37,7 @@ BEGIN
 END $$;
 
 \echo '--- Stan wyjściowy'
-SELECT pg_temp.expect(count(*) = 14 AND sum(violations) = 0, 'dane demo: 14 kontroli, 0 naruszeń')
+SELECT pg_temp.expect(count(*) = 18 AND sum(violations) = 0, 'dane demo: 18 kontroli, 0 naruszeń')
 FROM core.quality_check();
 
 \echo '--- Reguły z katalogu błędów'
@@ -45,6 +45,13 @@ SELECT pg_temp.detects('B-03',
     $$INSERT INTO core.rma_line (rma_case_id, line_no, order_line_id, quantity, fulfilment_method, reported_on)
       VALUES (3001, 2, 90012, 1, 'bank_transfer', DATE '2026-10-25')$$,
     'drugi zwrot tej samej sztuki: zwrócono 2 z 1 sprzedanej');
+SELECT pg_temp.detects('B-03',
+    $$INSERT INTO core.rma_line (rma_case_id, line_no, order_line_id, quantity, resolution_code, fulfilment_method,
+                                 reported_on)
+      VALUES (3001, 2, 90012, 1, 'rejected', 'none', DATE '2026-10-25');
+      INSERT INTO core.rma_line (rma_case_id, line_no, order_line_id, quantity, fulfilment_method, reported_on)
+      VALUES (3001, 3, 90012, 1, 'bank_transfer', DATE '2026-10-26')$$,
+    'zwrot odrzucony się nie liczy, ale kolejny zwrot w toku już tak (2 z 1)');
 SELECT pg_temp.detects('B-04',
     $$ALTER TABLE core.shipment_line DISABLE TRIGGER shipment_line_quantity_b04;
       INSERT INTO core.shipment_line (shipment_id, order_line_id, quantity) VALUES (1802, 90011, 1)$$,
@@ -61,6 +68,10 @@ SELECT pg_temp.detects('B-07',
 SELECT pg_temp.detects('B-08',
     $$UPDATE core.shipment SET shipped_at = '2026-10-14 20:00+02' WHERE source_shipment_id = 'P1'$$,
     'paczka nadana przed złożeniem zamówienia');
+SELECT pg_temp.detects('B-16',
+    $$ALTER TABLE core.rma_case DISABLE TRIGGER rma_case_order_change_b16;
+      UPDATE core.rma_case SET order_id = 9002 WHERE rma_case_id = 3001$$,
+    'dane sprzed wyzwalacza: sprawa zamówienia SKL-000124 z pozycją zamówienia SKL-000123');
 
 \echo '--- Spójność core'
 SELECT pg_temp.detects('J-01',
@@ -98,6 +109,17 @@ SELECT pg_temp.detects('J-09',
 SELECT pg_temp.detects('J-10',
     $$UPDATE mart.fact_sales_line SET shipment_cost_pln = 11.00 WHERE order_line_id = 90011$$,
     'koszt paczek na pozycjach 21 zł, a paczki kosztowały 22 zł');
+SELECT pg_temp.detects('J-11',
+    $$UPDATE core.rma_line SET decided_on = DATE '2026-10-25' WHERE rma_line_id = 30011$$,
+    'decyzja przesunięta na 25.10, a korekta została z 24.10');
+SELECT pg_temp.detects('J-12',
+    $$INSERT INTO mart.fact_stock_daily (date_key, warehouse_key, product_key, qty_physical, qty_reserved, qty_available,
+                                         qty_damaged, unit_cost_pln, stock_value_pln, is_available)
+      VALUES (20261015, 901, 1101, 10, 2, 8, 0, 30.00, 300.00, true)$$,
+    'drugi stan SKU A w W1 15.10, z wersji produktu ważnej do 14.10');
+SELECT pg_temp.detects('J-13',
+    $$UPDATE core.sales_order SET current_status = 'shipped' WHERE order_id = 9001$$,
+    'status bieżący „wysłane”, a w historii ostatnie jest „doręczone”');
 
 \echo '--- Po wycofaniu zmian'
 SELECT pg_temp.expect(sum(violations) = 0, 'dane demo nadal bez naruszeń') FROM core.quality_check();

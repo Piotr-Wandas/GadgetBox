@@ -496,7 +496,7 @@ COMMENT ON TABLE core.promotion IS 'Jeden wiersz to promocja albo kod rabatowy (
 COMMENT ON TABLE core.sales_order IS 'Jeden wiersz to zamówienie w kanale; paid_at = najwcześniejsza płatność (ADR-003)';
 COMMENT ON TABLE core.sales_payment IS 'Jeden wiersz to potwierdzona płatność, kwota brutto (K-05)';
 COMMENT ON TABLE core.sales_order_status IS 'Jeden wiersz to przejście zamówienia do statusu (K-06)';
-COMMENT ON TABLE core.sales_order_line IS 'Jeden wiersz to SKU w zamówieniu z rabatami i skopiowanym kosztem (FR-01, ADR-004)';
+COMMENT ON TABLE core.sales_order_line IS 'Jeden wiersz to pozycja zamówienia (jeden SKU z ilością) z rabatami i skopiowanym kosztem (FR-01, ADR-004)';
 COMMENT ON TABLE core.cart IS 'Jeden wiersz to koszyk; najwyżej jedno zamówienie (R-09)';
 COMMENT ON TABLE core.sales_plan IS 'Jeden wiersz to plan netto: miesiąc × kanał × wersja; pusty kanał = cała firma (K-17)';
 COMMENT ON TABLE core.warehouse IS 'Jeden wiersz to magazyn';
