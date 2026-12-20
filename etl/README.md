@@ -1,151 +1,348 @@
-﻿# GB-14 — import zamówień do staging
+﻿# ETL GadgetBox — import do staging (GB-14, GB-16)
 
-Pakiet ETL GadgetBox, wersja 0.1.0, zgodny z kontraktem GB-09 z kopii
-repozytorium z 18.12.2026 (migracje 001–009, generator GB-10 v1.3.0).
-Implementuje polecenie importu CSV. Propozycja architektury
-`docs/architecture/etl-architecture.md` z gałęzi projektowej była
-podstawą organizacji pakietu; nie zmienia zatwierdzonych ADR.
+Wspólny pakiet ETL GadgetBox, wersja 0.2.0. GB-14 zbudował import CSV
+sklepu, marketplace i katalogu ERP (GB-10). GB-16 rozszerza ten sam importer
+o pozostałe źródła kontraktu GB-09: Web (JSON Lines), magazyn i paczki ERP,
+Ads, Carrier (CSV i JSON Lines), RMA i plan sprzedaży. Nie ma drugiego
+importera: jedno CLI, jeden rejestr mapowań, jedna walidacja i jeden rejestr
+audytu w `staging`.
 
-## Zakres
+Dokumenty nadrzędne: [kontrakty GB-09](../docs/data-model/05-kontrakty-zrodel.md),
+[wspólny kontrakt ETL](../docs/architecture/etl-architecture.md),
+[ADR-005](../docs/adr/ADR-005-run-id-i-rejestr-odrzucen.md),
+[ADR-006](../docs/adr/ADR-006-pseudonimizacja-dane-osobowe-w-staging.md) i
+[migracje](../db/migrations/). Raport odbiorowy GB-16:
+[evidence/GB-16-odbior.md](evidence/GB-16-odbior.md).
 
-- Wszystkie 22 typy plików CSV z shop, marketplace i katalogu ERP z GB-10
-  oraz wykazy `control_cases.csv`.
-- Jeden manifest = atomowa dostawa, osobny run dla każdego źródła,
-  walidacja SHA-256, liczności, nagłówków i danych syntetycznych.
-- Odrzucenia T-01–T-07, zgodnie z katalogiem błędów; konflikty T-04
-  odrzucają wszystkie wiersze z tym kluczem. Jeden powód na odrzucony
-  rekord: pierwszeństwo T-04, następnie T-02, T-05, T-03.
-- Identyczne powtórzenie przyjmowane do staging. Błędy B i rozbieżności RZ
-  obsłuży transformacja, nie GB-14. Wykaz przypadków kontrolnych nie jest
-  filtrem wejścia.
-- Staging zachowuje klucze źródła oraz `run_id`, `load_file_id`, `row_no`.
-  Liczności potwierdzane zapytaniami do staging i reject_log przed commit.
-- Rola gb_loader; żadnych zmian migracji, uprawnień, danych wejściowych
-  ani cudzych generatorów. Blokada doradcza serializuje importer.
-- Ponowny identyczny manifest jest pomijany. Plik o już zapisanym SHA-256
-  jest pomijany z informacją o poprzednim wystąpieniu. Jeżeli różnią się
-  dzień lub logiczny plik, raport ma `completeness_requires_review`.
-  Nie próbujemy obejść UNIQUE z migracji 002 ani nie deklarujemy wtedy
-  kompletności źródła.
-- Wyjątki bez zdefiniowanego kodu (np. awaria DB, nieobsługiwany format)
-  kończą run jako failed, z technicznym raportem bez PII. Nie wymyślamy
-  nowych kodów T. Krytyczna awaria wycofuje cały niezatwierdzony manifest.
-- `core/` i `mart/` są pustymi punktami rozszerzeń. GB-16 doda
-  pozostałe adaptery; transform i publish nie są jeszcze implementowane.
+## 1. Cel i zakres GB-16
 
-## Uruchomienie na Windows
+- Import plików CSV i JSONL wszystkich ośmiu źródeł GB-09 do tabel
+  `staging.<źródło>_<plik>` bez ręcznego przepisywania na SQL.
+- Walidacja manifestów generatorów GB-10, GB-11 i GB-12, odrzucenia T-01–T-07
+  zgodnie z katalogiem błędów, pełny audyt w `staging.delivery`,
+  `load_run`, `load_file`, `load_count` i `reject_log`.
+- Atomowość manifestu, idempotencja, odzyskanie po awarii, wydajność
+  pełnej historii (24 miesiące, ponad 8 mln rekordów).
 
-Uruchom wcześniej bazę zgodnie z [instrukcją GB-13](../db/README.md).
-Z głównego katalogu repozytorium, w PowerShell:
+Poza zakresem: transformacje staging → core, mart, KPI, pseudonimizacja
+(GB-17), reguły B/RZ (GB-18), SCD2 (GB-26), watermark i orkiestracja (GB-25).
+`core/` i `mart/` pozostają pustymi punktami rozszerzeń.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r etl\requirements.txt
-.\.venv\Scripts\python.exe --version
-.\.venv\Scripts\python.exe -m pip show psycopg psycopg-binary
-.\.venv\Scripts\python.exe -m unittest discover -s etl/tests -v
+## 2. Architektura
+
+```text
+python -m etl import --root <dostawy> --from <data> --to <data>
+  └─ etl/__main__.py           CLI, wybór katalogów RRRR-MM-DD z zakresu
+     └─ staging/importer.py    blokada potoku, przebiegi, transakcja manifestu, COPY
+        ├─ extract/delivery.py manifest, ścieżki, właściciel pliku, SHA-256, liczności
+        ├─ extract/formats.py  adaptery CSV i JSONL (rejestr READERS)
+        ├─ config/contracts.py jawne mapowania plik → tabela, typy, klucze, słowniki
+        └─ validation/technical.py  T-02–T-05, T-04 po typowanym kluczu
 ```
 
-Konfiguracja libpq korzysta z istniejącego pliku hasła wygenerowanego
-przez skrypt GB-13. Nie zapisuj ani nie przesyłaj pliku `pgpass.conf`.
+Zasady:
+
+- Rejestr `config/contracts.py` jest jedynym miejscem mapowań. Nieznana
+  ścieżka nie tworzy tabeli; plik spoza rejestru albo cudzego generatora
+  odrzuca dostawę.
+- Adapter formatu działa na bajtach, dla których policzono SHA-256. Walidacja
+  (przejście 1) i zapis przyjętych rekordów (przejście 2) czytają ten sam bufor,
+  więc zmiana pliku po walidacji nie trafi do staging.
+- Nowy format to nowa klasa w `extract/formats.py` i wpis w `READERS`.
+  Nowy typ pliku to wpis w rejestrze z tabelą istniejącą w migracji.
+
+Decyzje GB-16 (do potwierdzenia w review):
+
+| Temat | Decyzja | Podstawa |
+| --- | --- | --- |
+| T-04 i typy | klucz porównujemy po typie: `1` = `01`, `10:00+02:00` = `08:00+00:00` | review PR #9, P1-1 |
+| T-04 i wiersz uszkodzony | rekord z innym błędem, ale poprawnym kluczem, uczestniczy w grupowaniu; różna treść odrzuca wszystkie rekordy klucza | GB-09: „nie wiadomo, który jest prawdziwy” |
+| Identyczne powtórzenie | ta sama treść po normalizacji typów: przyjęte, RZ-08 w transformacji | GB-09 T-04 |
+| Przesunięcie strefy | `±HH:MM`, godziny 00–15, minuty 00–59 (limit PostgreSQL 17) | review PR #9, P2-4 |
+| Kod magazynu w pliku stanów | z nazwy `stock_<kod>.csv` (typ kod) do `scope_code`; inny `warehouse_code` lub `snapshot_date` w wierszu: T-05 | GB-09 3, „taki sam w całym pliku” |
+| JSONL | wiersz = rekord; zła składnia, pusty wiersz, zły typ JSON, pole spoza kontraktu: T-02; brak klucza lub `null` w polu wymaganym: T-03 | etl-architecture 5 |
+| Kanał, status, rozstrzygnięcie | bez T-05: nieznany status B-02, rozstrzygnięcie B-06, kanał planu B-11; kanały to dane (NFR-B07) | GB-09 |
+| Zakresy liczb | bez reguły T (np. ujemny stan to B-09) | katalog GB-09 |
+
+## 3. Zależności
+
+| Składnik | Wersja |
+| --- | --- |
+| Python | 3.12+ (sprawdzono 3.12 w CI i 3.13.3 lokalnie) |
+| psycopg (libpq) | `psycopg[binary]>=3.2,<4` (sprawdzono 3.3.10) |
+| PostgreSQL | 17 (sprawdzono 17.12 lokalnie i obraz `postgres:17` w CI) |
+| ruff (lint, tylko CI) | 0.17.8 |
+
+Generatory mają własne wymagania (GB-10: Python 3.13, NumPy, pandas).
+
+## 4. Struktura katalogów
+
+```text
+etl/
+  __main__.py, __init__.py, ruff.toml
+  config/contracts.py           rejestr 40 typów plików + 8 wykazów control_cases
+  extract/delivery.py           manifest i kontrola pliku
+  extract/formats.py            CsvReader, JsonlReader
+  staging/importer.py           import manifestu
+  validation/technical.py       reguły T-02–T-05
+  tests/test_import.py          testy jednostkowe GB-14
+  tests/test_gb16.py            testy jednostkowe GB-16
+  tests/test_integration_gb16.py  testy na PostgreSQL 17
+  tests/acceptance.py           test odbiorowy GB-14/15
+  tests/dbsetup.py              nowa baza testowa z migracjami
+  tests/fixture.py, fixture_gb16.py  syntetyczne dostawy testowe
+  tests/performance.py          pomiar czasu i pamięci
+  tests/verify_gb14.sql, verify_gb16.sql  zapytania kontrolne
+  evidence/                     raporty odbiorowe
+```
+
+## 5. Instalacja (Windows, PowerShell)
+
+Z głównego katalogu repozytorium:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r etl\requirements.txt
+.\.venv\Scripts\python.exe -m unittest discover -s etl/tests -t . -v
+```
+
+## 6. Połączenie z PostgreSQL
+
+Konfiguracja libpq jak w [db/.env.example](../db/.env.example). Hasło jest
+w pliku `pgpass.conf` poza repozytorium. Import działa wyłącznie rolą
+`gb_loader` (połączenie z inną rolą jest odrzucane):
 
 ```powershell
 $env:PGHOST = '127.0.0.1'
 $env:PGPORT = '55432'
-$env:PGDATABASE = 'gadgetbox_gb14_test'
 $env:PGUSER = 'gadgetbox_admin'
 $env:PGCLIENTENCODING = 'UTF8'
 $env:PGPASSFILE = "$env:LOCALAPPDATA\GadgetBox\PostgreSQL17\pgpass.conf"
+$env:PGDATABASE = 'gadgetbox_gb16_test'
 $env:PGOPTIONS = '-c role=gb_loader'
 ```
 
-Walidacja bez bazy i import rzeczywistej próbki GB-10:
+## 7. Przygotowanie bazy testowej
+
+Nie używaj bazy deweloperskiej `gadgetbox_dev` (zawiera dane demo). Narzędzie
+tworzy nową bazę, stosuje migracje 001–010 i odmawia pracy, gdy nazwa jest
+zajęta. Połączenie administracyjne pomija `PGOPTIONS`:
 
 ```powershell
-.\.venv\Scripts\python.exe -m etl validate --root GB-10_generator/dane_sample/dostawy --from 2026-10-31 --to 2026-12-01 --report data/gb14_preview.json
-.\.venv\Scripts\python.exe -m etl import --root GB-10_generator/dane_sample/dostawy --from 2026-10-31 --to 2026-12-01 --report data/gb14_import.json
+.\.venv\Scripts\python.exe -m etl.tests.dbsetup create gadgetbox_gb16_test
 ```
 
-Import nie czyta wewnętrznego modelu generatora. Eksporty CSV z tabel
-relacyjnych są formą dostawy przyjętą w
-[kontrakcie GB-09](../docs/data-model/05-kontrakty-zrodel.md). Nie tworzymy
-drugiej relacyjnej bazy źródłowej. Potwierdzenie zgodności tego sposobu
-demonstracji z kartą GB-14 należy do recenzenta D.
+Alternatywa GB-14: `.\etl\tests\prepare_test_db.ps1 -Database gadgetbox_gb14_acceptance`.
 
-## Test odbiorowy GB-14 i przekazanie GB-15
+## 8. Uruchomienie generatorów
 
-Test musi rozpocząć się w pustym staging. Skrypt GB-13 Start domyślnie
-wczytuje demo, zatem używamy osobnej, nowej bazy bez danych demo. Poniższy
-skrypt korzysta z już uruchomionej instancji, stosuje migracje i niczego
-nie usuwa. Odmówi pracy, jeżeli baza o podanej nazwie już istnieje.
+Każdy generator ma osobny katalog dostaw; daty manifestów mogą się
+pokrywać, więc katalogów nie łączymy.
 
 ```powershell
-.\etl\tests\prepare_test_db.ps1 -Database gadgetbox_gb14_acceptance
-$env:PGDATABASE = 'gadgetbox_gb14_acceptance'
-.\.venv\Scripts\python.exe -m etl.tests.acceptance --out data/gb14_acceptance
+$py = (Resolve-Path .\.venv\Scripts\python.exe).Path
+Push-Location GB-10_generator\kod
+& $py generate_sales.py --preset full --out ..\..\data\gb10_full
+Pop-Location
+& $py GB-11_generator\kod\generate.py --gb10 data\gb10_full --out data\gb11_full --events 1000000 --seed 20261201
 ```
 
-Test generuje odrębną syntetyczną dostawę kontrolną na podstawie
-istniejących kodów ofert GB-10. Nie modyfikuje generatora GB-10.
-Manifest ma generator GB-10 (rodzina kontraktu) i wersję GB14-fixture-1,
-aby jednoznacznie odróżnić próbkę testową od danych generatora v1.3.0.
+GB-11 jest w PR #10. Do czasu scalenia można użyć jego kodu z gałęzi PR
+(np. `git archive`), nie kopiując go do tej gałęzi. GB-12 (RMA, plan) nie
+ma jeszcze implementacji; adapter jest przetestowany na fiksturach
+kontraktowych `fixture_gb16.py` (wersja `GB16-fixture-1`).
 
-- Dzień: 2026-10-15.
-- Zamówienie GB14-TEST-001: pozycje netto 40 zł i 60 zł, 1 pozycja
-  z błędnym typem quantity.
-- Zamówienie GB14-TEST-002: pozycja netto 80 zł.
-- Oba mają potwierdzoną pierwszą płatność w dniu próbki i status delivered.
-- Oczekiwane: zamówienia 2 = 2 + 0, pozycje 4 = 3 + 1.
-- Odrzucenie: GB14-TEST-001|3, T-02.
-- Wynik demonstracyjny: 2 zamówienia, 180,00 PLN.
-- Test sprawdza rollback, ponowienie, brak duplikacji manifestu,
-  odrzucenia krytyczne T-01/T-06/T-07 i role.
+## 9. Import dla zakresu dat
 
-Po sukcesie raport `data/gb14_acceptance/acceptance.json` zawiera
-faktyczne run_id, liczności, odrzucenie, kwoty i wynik porównania.
-Próbka wejściowa pozostaje w `data/gb14_acceptance/gb15/2026-10-15`.
-Do GB-15 przekazujemy raport, dostęp do zaakceptowanej próbki/bazy,
-polecenie importu oraz [zapytanie kontrolne](tests/verify_gb14.sql) i
-[SQL demonstracyjny](tests/demo_gb15.sql). Demonstracja używa roli
-gb_transform, nie jest docelowym mart ani pełnym obliczeniem KPI.
+Składnia CLI GB-14 bez zmian. `--root` wskazuje katalog dostaw jednego
+generatora; zakres dat jest włączny. `validate` wykonuje te same kontrole
+bez bazy.
 
-Przy powtórzeniu całego testu odbiorowego wybierz nową nazwę bazy
-(gadgetbox_gb14_acceptance2) i nowy katalog --out. Nie usuwaj istniejącej
-bazy przez Reset.
+```powershell
+& $py -m etl validate --root data\gb11_full\dostawy --from 2026-10-01 --to 2026-10-31 --report data\gb11_preview.json
+& $py -m etl import --root data\gb10_full\dostawy --from 2024-12-01 --to 2026-12-01 --report data\gb10_import.json
+& $py -m etl import --root data\gb11_full\dostawy --from 2024-12-01 --to 2026-12-01 --report data\gb11_import.json
+```
 
-### Pełna skala
+Raport `--report` ma format GB-14 (lista dostaw). Obok powstaje
+`<nazwa>.summary.json`: statusy dostaw i plików, liczności per tabela, czas
+i rekordy na sekundę. Kod wyjścia 1 oznacza nieudaną dostawę; kolejne dni
+nie są wtedy importowane.
 
-Po otrzymaniu pełnej dostawy GB-10 uruchom ten sam CLI z zakresem dat i
-katalogiem jej dostaw w osobnej bazie testowej. Pełny generator v1.3.0
-przypina Python 3.13 w swoim README — nie zmieniamy jego zależności
-dla Pythona 3.12 używanego przez importer.
+## 10. Mapowanie plików na tabele staging
 
-## Znana rozbieżność GB-09 i GB-10
+| Źródło | Plik | Format | Tabela | Klucz naturalny | Generator |
+| --- | --- | --- | --- | --- | --- |
+| shop, marketplace | orders, order_lines, payments, order_status_history, customers, offers, prices, promotions | CSV | `<źródło>_<plik>` | jak w GB-09 | GB-10 |
+| erp | categories, brands, products, skus, bundle_components, sku_ean | CSV | `erp_<plik>` | jak w GB-09 | GB-10 |
+| erp | warehouses.csv | CSV | `erp_warehouses` | warehouse_code | GB-11 |
+| erp | goods_receipts.csv | CSV | `erp_goods_receipts` | receipt_id | GB-11 |
+| erp | stock_`<kod>`.csv, dowolna liczba magazynów | CSV | `erp_stock`, kod w `load_file.scope_code` | snapshot_date, warehouse_code, sku_code | GB-11 |
+| erp | shipments.csv | CSV | `erp_shipments` | shipment_id | GB-11 |
+| erp | shipment_lines.csv | CSV | `erp_shipment_lines` | shipment_id, line_no | GB-11 |
+| erp | item_units.csv | CSV | `erp_item_units` | sku_code, serial_number | GB-11 |
+| web | sessions.jsonl | JSONL | `web_sessions` | session_id | GB-11 |
+| web | events.jsonl | JSONL | `web_events` | event_id | GB-11 |
+| web | carts.jsonl | JSONL | `web_carts` | cart_id | GB-11 |
+| ads | campaigns.csv | CSV | `ads_campaigns` | campaign_code | GB-11 |
+| ads | campaign_costs.csv | CSV | `ads_campaign_costs` | cost_date, campaign_code | GB-11 |
+| carrier | carriers.csv | CSV | `carrier_carriers` | carrier_code | GB-11 |
+| carrier | shipment_status.jsonl | JSONL | `carrier_shipment_status` | shipment_id, response_at | GB-11 |
+| rma | cases.csv | CSV | `rma_cases` | channel_code, case_number | GB-12 |
+| rma | case_lines.csv | CSV | `rma_case_lines` | channel_code, case_number, line_no | GB-12 |
+| rma | case_status_history.csv | CSV | `rma_case_status_history` | channel_code, case_number, status_code, changed_at | GB-12 |
+| rma | reason_codes.csv | CSV | `rma_reason_codes` | source_system, source_code | GB-12 |
+| plan | sales_plan.csv | CSV | `plan_sales_plan` | plan_month, channel_code (pusty = firma), plan_version | GB-12 |
+| każde | control_cases.csv | CSV | `control_case` (`file` → `file_name`, bez `description`) | — | właściciel źródła |
 
-Aktualny kontrakt marketplace wymaga `customer_ref` w orders.csv.
-W próbce GB-10 v1.3.0 znaleziono 12 wierszy kontrolnych z pustym polem.
-Wszystkie 15 unikatowych zapowiedzianych kluczy/kodów T zostało wykryte,
-ale 6 dodatkowych kluczy (7 wierszy) otrzymuje T-03. Są to przykłady
-zaprojektowane dla B/RZ, które po technicznym odrzuceniu nie trafią do
-transformacji. Nie omijamy walidacji na podstawie prefiksu ERR.
+Pola, typy, wymagalność i słowniki T-05 są w rejestrze (np.
+`device`, `event_type`, `delivery_method`, `split_reason`, `case_type`,
+`fulfilment_method`, `reason_codes.source_system`, `region` jako 16 kodów
+TERYT 02–32). Test `test_contract_ddl` porównuje kolumny wszystkich 40
+kontraktów z migracjami 002/003. Pochodzenie każdego wiersza: `run_id`,
+`load_file_id`, `row_no` (numer rekordu CSV bez nagłówka albo numer linii
+JSONL). Staging przechowuje tekst źródła; JSON `true`/`false` jako
+`'true'`/`'false'`, liczby całkowite jako tekst, `null` i brak klucza jako
+NULL. Zgody (`has_consent`) i dane osobowe pozostają w staging (ADR-006).
 
-Do uzgodnienia z D (GB-10) i C (kontrakt GB-09): poprawić testowe dane
-marketplace, uzupełniając wymagane customer_ref tam, gdzie celem nie jest
-T-03, albo uzgodnić inną regułę. Bez zmiany kontraktu przez importer.
+## 11. Walidacja manifestu
 
-## Stan weryfikacji
+Importujemy wyłącznie pliki z poprawnego manifestu `manifest.json`:
 
-- [Testy jednostkowe](evidence/unit_tests.txt): 16/16 OK.
-- [Walidacja próbki GB-10](evidence/gb10_sample_preflight.json):
-  dostawy 2026-10-31, 2026-11-30, 2026-12-01; 30 005 odczytanych
-  rekordów, 29 979 technicznie poprawnych i 26 odrzuconych.
-  Te liczby są przed pominięciem plików o identycznym hashu i przed
-  zapisem do PostgreSQL. Obejmują wszystkie typy plików wraz z kontrolami,
-  nie tylko zamówienia.
-- Test integracyjny PostgreSQL: 25/25 OK, run_id = 2.
-- Import próbki GB-10: 30 005 odczytanych, 29 979 przyjętych,
-  26 odrzuconych rekordów.
-- [Dowód odbioru GB-14](evidence/GB-14-odbior.md).
-- [Instrukcja przekazania GB-15](GB-15-handoff.md).
-- Pełny import historii i niezależny przegląd D pozostają
-  do wykonania.
+- `synthetic` = `true` (inaczej albo przy braku manifestu T-07), generator
+  GB-10/GB-11/GB-12, `generator_version`, całkowity `seed`, `data_day`
+  równy nazwie katalogu, niepusta lista plików (inaczej T-06);
+- każda ścieżka z rejestru i należąca do generatora manifestu; ścieżka
+  spoza katalogu dostawy, dowiązania, powtórzony wpis, plik nieujęty
+  w manifeście, brak deklarowanego pliku, niezgodny SHA-256 lub liczność:
+  błąd dostawy (T-06 albo bez kodu, gdy GB-09 go nie przewiduje);
+- hash z rzeczywistych bajtów, ponownie w transakcji; liczność CSV bez
+  nagłówka, JSONL w liniach; brak pliku nie jest plikiem pustym.
+
+`model_wewnetrzny`, `przekazanie` i `testy_negatywne` nie są dniami dostaw
+(CLI wybiera tylko katalogi `RRRR-MM-DD`). Testy negatywne uruchamiamy
+osobno, wskazując ich katalog `dostawy`.
+
+## 12. Reguły T-01–T-07
+
+| Kod | Wykrycie | Skutek w imporcie |
+| --- | --- | --- |
+| T-01 | brak wymaganej kolumny w nagłówku CSV | dostawa failed, wpis w reject_log bez load_file_id |
+| T-02 | zły typ lub format, zła liczba pól CSV, zła składnia/kodowanie/typ JSON, pole spoza kontraktu | rekord odrzucony |
+| T-03 | puste wymagane pole, brak klucza lub `null` w JSONL | rekord odrzucony |
+| T-04 | ten sam typowany klucz z różną treścią w pliku | wszystkie rekordy klucza odrzucone |
+| T-05 | wartość spoza słownika; kod magazynu lub dzień niezgodny z plikiem stanów | rekord odrzucony |
+| T-06 | hash, liczność, brak deklarowanego pliku, metadane manifestu | dostawa failed |
+| T-07 | brak `synthetic: true` lub brak manifestu | dostawa failed, brak rekordu delivery |
+
+Jeden powód na rekord: T-04, potem T-02, T-05, T-03. `reject_log` zawiera
+`run_id`, `load_file_id`, tabelę, surowy klucz źródłowy (jak w
+`control_cases.csv`; `row:<n>` gdy klucza nie da się odczytać), kod i opis
+z numerem wiersza (`wiersz 12: …`). Opis nie zawiera wartości pól.
+Błąd pliku bez kodu w GB-09 (np. BOM, kodowanie CSV, nieznany nagłówek)
+kończy dostawę jako failed bez wpisu w reject_log; szczegół jest w raporcie.
+
+## 13. Transakcje
+
+1. Blokada doradcza `LOCK` (wspólna dla potoku) na czas importu dostawy.
+2. Preflight wszystkich plików przed zapisem danych.
+3. Zatwierdzony `load_run` dla każdego źródła manifestu.
+4. Jedna transakcja: `delivery`, `load_file`, COPY wierszy, COPY odrzuceń,
+   kontrola zapisu zapytaniem, `load_count`, statusy `succeeded`.
+5. Błąd (T-01/T-06/T-07, awaria, błąd bazy): rollback całego manifestu,
+   potem osobna transakcja z diagnostyką i `failed`.
+
+## 14. Idempotencja
+
+- Zatwierdzony manifest (`delivery.manifest_hash`) jest pomijany
+  (`skipped_manifest`), bez nowych przebiegów i wierszy.
+- Plik o zapisanym `(source_system, file_hash)` jest pomijany
+  (`skipped_file`) z poprzednim `load_file_id`, dniem i plikiem;
+  `load_count` dostaje dla tabeli jawne 0/0/0. Inne wystąpienie (dzień,
+  ścieżka, magazyn) ustawia `completeness_requires_review` w raporcie.
+- Równoległe importy tej samej dostawy serializuje blokada: jeden zapis,
+  drugi `skipped_manifest`.
+
+## 15. Błędy i ponowienia
+
+- Po rollback ponowne uruchomienie tego samego polecenia importuje dostawę
+  od początku (nie ma częściowego stanu do wznowienia).
+- Zerwane połączenie lub zabity proces zostawia przebiegi `running`.
+  Następny import, po uzyskaniu blokady, zamyka je jako `failed`
+  (`recovered_orphan_runs` w raporcie). Warunek: każdy proces zapisujący
+  `load_run` (także przyszła transformacja) trzyma tę samą blokadę, dopóki
+  ma przebieg `running`.
+- Komunikaty CLI i raporty nie zawierają DSN, haseł ani wartości danych.
+
+## 16. Audyt
+
+| Pytanie | Gdzie |
+| --- | --- |
+| generator, wersja, seed, dzień, manifest | `staging.delivery` |
+| przebieg źródła, status, czas | `staging.load_run` |
+| plik, hash, magazyn, dzień, liczność manifestu, dostawa | `staging.load_file` |
+| odczytane = przyjęte + odrzucone per przebieg i tabela (wszystkie pliki tabeli) | `staging.load_count` |
+| rekord, klucz, kod, przyczyna, wiersz | `staging.reject_log` |
+| pliki pominięte, odrzucone, wycofane, niedostarczone źródła, czasy | raport `--report` |
+
+Zapytania kontrolne: [tests/verify_gb16.sql](tests/verify_gb16.sql).
+
+## 17. Testy
+
+```powershell
+# jednostkowe (bez bazy), w tym regresja GB-14
+& $py -m unittest discover -s etl/tests -t . -v
+# integracyjne na PostgreSQL 17 (konto administracyjne instancji testowej w libpq)
+$env:GB16_INTEGRATION = '1'
+Remove-Item Env:PGOPTIONS, Env:PGDATABASE -ErrorAction SilentlyContinue
+& $py -m unittest etl.tests.test_integration_gb16 -v
+# wydajność dużych plików
+& $py -m etl.tests.performance synthetic --events 1000000 --stock-rows 600000 --warehouses 5 --out data\perf.json
+```
+
+Testy integracyjne tworzą i usuwają bazę `gadgetbox_gb16_it_*`
+(`GB16_KEEP_DB=1` ją zostawia). `GB16_GB11_SAMPLE` wskazuje próbkę GB-11,
+dopóki PR #10 nie jest scalony. CI: workflow `PR ETL` (lint, testy
+jednostkowe, integracja na `postgres:17`, test odbiorowy GB-14) i
+`ETL Volume` (pełne wolumeny, na żądanie i co tydzień).
+
+## 18. Znane ograniczenia
+
+- Pominięty identyczny plik nie ma trwałego wiersza wystąpienia: UNIQUE
+  `(source_system, file_hash)` w `load_file` pozwala zapisać tylko pierwsze
+  wystąpienie. Przebieg źródła, którego wszystkie pliki pominięto, nie jest
+  wtedy powiązany z dostawą (chyba że to pierwsze źródło). Propozycja
+  migracji w raporcie odbiorowym; DDL nie zmieniamy.
+  Dowód: zapytanie K13 w [tests/verify_gb16.sql](tests/verify_gb16.sql).
+- Importer trzyma bajty pliku w pamięci, aby COPY użył dokładnie tych bajtów,
+  których SHA-256 sprawdzono. Pamięć rośnie z rozmiarem największego pliku
+  (786,5 MB dla 1 mln zdarzeń i 5 × 600 tys. stanów w jednej dostawie).
+- GB-12 nie istnieje: RMA i plan są przetestowane tylko kontraktowo.
+- GB-10 v1.3.0: 7 wierszy (6 zamówień kontrolnych B/RZ) marketplace bez `customer_ref`
+  dostaje T-03 (review PR #9, P1-3); importer nie luzuje walidacji.
+- Warunkowe wymagania zdarzeń Web (`offer_code` dla `product_view`,
+  `order_number` dla `purchase`) nie mają kodu w GB-09; import ich nie
+  odrzuca.
+
+## 19. Test odbiorowy GB-14 i przekazanie GB-15
+
+Bez zmian względem GB-14: `prepare_test_db.ps1` albo `dbsetup`, potem
+`python -m etl.tests.acceptance --out data/gb14_acceptance` w nowej bazie
+`gadgetbox_gb14_*`. Opis próbki i materiały: [GB-15-handoff.md](GB-15-handoff.md),
+[dowód GB-14](evidence/GB-14-odbior.md).
+
+## 20. Przekazanie do GB-17 i GB-18
+
+- Wejście: wiersze staging wybierane po `run_id` z `load_run` o statusie
+  `succeeded` (lista w raporcie i w `staging.delivery` / `load_file`).
+  Nie czytać przebiegów `failed`.
+- GB-17 (pseudonimizacja): dane osobowe są w kolumnach oznaczonych
+  komentarzem „DANE OSOBOWE” (migracja 003), m.in. `rma_cases.contact_*`,
+  `description`, `marketplace_*.customer_ref`. Staging ich nie zmienia.
+- GB-18 (B/RZ): rekordy przeznaczone do B/RZ są w staging (poza znaną wadą
+  GB-10). `control_case` zawiera oczekiwane kody, `reject_log` wyłącznie
+  kody T z `step = 'import'`. Identyczne powtórzenia (RZ-08) są w staging
+  jako osobne wiersze z różnym `row_no`. Brak pliku stanów to brak danych,
+  nie zero (B-05, `core.source_completeness`).
+- Wartości do konwersji typów: kwoty z dwoma miejscami, czasy z
+  przesunięciem w zakresie PostgreSQL, flagi `true`/`false`.

@@ -1,0 +1,37 @@
+== Testy jednostkowe (GB16_GB11_SAMPLE ustawione; 12 pominiętych = integracyjne bez GB16_INTEGRATION)
+......................................................ssssssssssss
+----------------------------------------------------------------------
+Ran 66 tests in 2.882s
+
+OK (skipped=12)
+
+== Testy integracyjne PostgreSQL 17.12 (GB16_INTEGRATION=1)
+test_01_gb10_sample_regression (etl.tests.test_integration_gb16.IntegrationGb16.test_01_gb10_sample_regression)
+C: import trzech dostaw GB-10 v1.3.0 (regresja GB-14) z rozliczeniem. ... ok
+test_02_gb11_sample_delivery (etl.tests.test_integration_gb16.IntegrationGb16.test_02_gb11_sample_delivery)
+B/G: rzeczywiste dostawy przykładowe GB-11: scope_code, liczności, przypadki kontrolne. ... ok
+test_03_all_gb16_sources_fixture (etl.tests.test_integration_gb16.IntegrationGb16.test_03_all_gb16_sources_fixture)
+B: wszystkie 18 tabel GB-16, metadane pochodzenia, NULL kontra zero. ... ok
+test_04_technical_rejects (etl.tests.test_integration_gb16.IntegrationGb16.test_04_technical_rejects)
+A/D/G: kody T-02–T-05 w reject_log z kluczem, numerem wiersza i plikiem. ... ok
+test_05_idempotence (etl.tests.test_integration_gb16.IntegrationGb16.test_05_idempotence)
+E: manifest, plik, różne dni, puste pliki, wiele plików stanów. ... ok
+test_06_rollback_multisource_and_retry (etl.tests.test_integration_gb16.IntegrationGb16.test_06_rollback_multisource_and_retry)
+E: kontrolowana awaria po zapisie części plików wieloźródłowego manifestu. ... ok
+test_07_critical_errors_diagnostics (etl.tests.test_integration_gb16.IntegrationGb16.test_07_critical_errors_diagnostics)
+D: T-01/T-06/T-07 i błędy bez kodu: failed, diagnostyka, bez fikcyjnej dostawy. ... ok
+test_08_connection_loss_and_orphan_recovery (etl.tests.test_integration_gb16.IntegrationGb16.test_08_connection_loss_and_orphan_recovery)
+E: zerwanie połączenia w transakcji danych; przebieg running zamknięty przy ponowieniu. ... ok
+test_09_process_kill_during_copy (etl.tests.test_integration_gb16.IntegrationGb16.test_09_process_kill_during_copy)
+E: fizyczne przerwanie procesu importu w trakcie COPY i ponowienie. ... ok
+test_10_parallel_same_delivery (etl.tests.test_integration_gb16.IntegrationGb16.test_10_parallel_same_delivery)
+E: dwa równoległe importy tej samej dostawy: jeden zapis, jeden no-op. ... ok
+test_11_permissions (etl.tests.test_integration_gb16.IntegrationGb16.test_11_permissions)
+B: gb_loader zapisuje tylko staging; nie zmienia ani nie usuwa wczytanych wierszy. ... ok
+test_99_core_and_mart_untouched (etl.tests.test_integration_gb16.IntegrationGb16.test_99_core_and_mart_untouched)
+AC1: import nie zasila core ani mart. ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 65.005s
+
+OK
