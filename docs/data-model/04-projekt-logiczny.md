@@ -3,29 +3,29 @@
 | | |
 | --- | --- |
 | Karta | GB-09 ERD, ziarna i kontrakty danych (etap 4 z 7) |
-| Autorzy | C (Michał Piszczek), D (Dariusz Rolka) |
+| Autor | C (Michał Piszczek) |
 | Recenzent | E (Piotr Wandas) |
 | Data | 8.12.2026 |
 | Status | zaakceptowany 9.12.2026; zmiany z 12.12.2026 po odpowiedziach zespołu czekają na recenzję B |
 | Confluence | [Etap 4: Projekt logiczny](https://gadget-box.atlassian.net/wiki/spaces/~7120203c1da530eb5e4b6aba8cb7cb4f7376c2/pages/22839370) |
 | Poprzednie etapy | [Etap 2: Model koncepcyjny](02-model-koncepcyjny.md), [Etap 3: Weryfikacja architektury](03-weryfikacja-architektury.md) |
 
-W tym etapie zamieniamy encje z modelu koncepcyjnego na tabele z kluczami, ustalamy ziarno każdego faktu, wymiary i miejsca z SCD2. Na końcu przeprowadzamy jedno zamówienie przez wszystkie tabele i sprawdzamy, czy raport da ten sam wynik, który policzyliśmy ręcznie w etapie 3.
+W tym etapie zamieniam encje z modelu koncepcyjnego na tabele z kluczami, ustalam ziarno każdego faktu, wymiary i miejsca z SCD2. Na końcu przeprowadzam jedno zamówienie przez wszystkie tabele i sprawdzam, czy raport da ten sam wynik, który policzyłem ręcznie w etapie 3.
 
 ## Przyjęte zasady
 
 | Temat | Zasada |
 | --- | --- |
 | Nazwy | tabele i kolumny po angielsku w `snake_case`, poprzedzone schematem strefy (`core.sales_order`), opisy po polsku. Kwoty kończą się na `_pln`, daty na `_on` albo `_date`, znaczniki czasu na `_at`, flagi zaczynają się od `is_` albo `has_` |
-| Klucze w core | tabele mają klucz zastępczy z końcówką `_id` (np. `order_id`) i klucz naturalny ze źródła jako UNIQUE (np. kanał i numer zamówienia). Tabele łączące i dzienne (składnik zestawu, migawka, pozycja w paczce, koszt kampanii) mają za klucz główny od razu klucz naturalny. Przy ponownym ładowaniu aktualizujemy wiersz po kluczu naturalnym, więc nie powstają duplikaty (NFR-03) |
+| Klucze w core | tabele mają klucz zastępczy z końcówką `_id` (np. `order_id`) i klucz naturalny ze źródła jako UNIQUE (np. kanał i numer zamówienia). Tabele łączące i dzienne (składnik zestawu, migawka, pozycja w paczce, koszt kampanii) mają za klucz główny od razu klucz naturalny. Przy ponownym ładowaniu aktualizuję wiersz po kluczu naturalnym, więc nie powstają duplikaty (NFR-03) |
 | Klucze w mart | wymiary mają klucz `<nazwa>_key`, a fakty odwołują się do nich tylko przez te klucze. Kluczem faktu jest jego ziarno, np. `order_line_id` |
 | Brakujące wartości | klucz obcy w fakcie nigdy nie jest pusty. Gdy wartości brakuje, wskazuje rekord specjalny wymiaru (`-1`, „nieznany” albo „nieprzypisany”). Nieznana kwota jest pusta (NULL), a nie równa 0 zł (NFR-11) |
-| Czas | znaczniki czasu zapisujemy w UTC, a daty biznesowe (dzień sprzedaży, dzień kosztu) liczymy w strefie Europe/Warsaw (ADR-003) |
+| Czas | znaczniki czasu zapisuję w UTC, a daty biznesowe (dzień sprzedaży, dzień kosztu) liczę w strefie Europe/Warsaw (ADR-003) |
 | SCD2 | kolumny `valid_from`, `valid_to` (włącznie, pusta dla wersji bieżącej) i `is_current`. Okresy wersji tego samego klucza nie mogą na siebie nachodzić (ADR-004) |
-| Typy | na diagramach są typy logiczne: id, klucz, kod, tekst, data, czas, kwota, liczba, flaga. Typy fizyczne, indeksy i ewentualne partycje dobieramy w etapie 6 |
-| Diagramy | rysuje je skrypt [diagramy/rysuj_model_logiczny.py](diagramy/rysuj_model_logiczny.py) na podstawie słownika `TABELE`; zmianę tabeli robimy w skrypcie |
+| Typy | na diagramach są typy logiczne: id, klucz, kod, tekst, data, czas, kwota, liczba, flaga. Typy fizyczne, indeksy i ewentualne partycje dobieram w etapie 6 |
+| Diagramy | rysuje je skrypt [diagramy/rysuj_model_logiczny.py](diagramy/rysuj_model_logiczny.py) na podstawie słownika `TABELE`; zmianę tabeli robię w skrypcie |
 
-Oznaczenia na diagramach: PK to klucz główny, FK klucz obcy, U albo U1 klucz unikalny (ta sama cyfra oznacza jeden klucz złożony), a znak zapytania wartość opcjonalną. Liczebność rysujemy jak w etapie 2, w notacji kurzej łapki.
+Oznaczenia na diagramach: PK to klucz główny, FK klucz obcy, U albo U1 klucz unikalny (ta sama cyfra oznacza jeden klucz złożony), a znak zapytania wartość opcjonalną. Liczebność rysuję jak w etapie 2, w notacji kurzej łapki.
 
 ## Od encji do tabel
 
@@ -52,7 +52,7 @@ Każda z 40 encji modelu koncepcyjnego ma swoją tabelę. Trzy encje dostały po
 
 ## Strefa core
 
-W core trzymamy dane oczyszczone i powiązane ze sobą, w postaci znormalizowanej. Mart budujemy z core, nigdy bezpośrednio ze staging.
+W core trzymam dane oczyszczone i powiązane ze sobą, w postaci znormalizowanej. Mart buduję z core, nigdy bezpośrednio ze staging.
 
 ### A: produkt i asortyment
 
@@ -75,10 +75,10 @@ W core trzymamy dane oczyszczone i powiązane ze sobą, w postaci znormalizowane
 
 | Tabela | Jeden wiersz to | Klucz naturalny | Uwagi |
 | --- | --- | --- | --- |
-| `core.channel` | kanał sprzedaży | `channel_code` | kolejne kanały dodajemy jako wiersze (NFR-B07) |
+| `core.channel` | kanał sprzedaży | `channel_code` | kolejne kanały dodaję jako wiersze (NFR-B07) |
 | `core.sales_order` | zamówienie w kanale | `channel_id`, `order_number` | `order_type` to `sale` albo `exchange` (wymiana ma też `rma_case_id`, K-07); `paid_at` to najwcześniejsza płatność (ADR-003); `is_guest` odróżnia gościa od klienta z kontem; prowizja podana dla całego zamówienia i jej część nieprzypisana (FR-29) |
 | `core.sales_payment` | potwierdzona płatność | `order_id`, `source_payment_id` | kwota brutto z VAT; służy tylko do ustalenia `paid_at` i do uzgodnień |
-| `core.sales_order_status` | przejście zamówienia do statusu | `order_id`, `status_code`, `changed_at` | historię tylko dopisujemy; status bieżący to ostatnia zmiana (K-06). Gdy dwie zmiany mają ten sam `changed_at`, wygrywa status dalszy w cyklu życia: `placed`, `paid`, `shipped`, `delivered`, a `cancelled` jest zawsze końcem (`core.current_order_status`, kontrola J-13) |
+| `core.sales_order_status` | przejście zamówienia do statusu | `order_id`, `status_code`, `changed_at` | historię tylko dopisuję; status bieżący to ostatnia zmiana (K-06). Gdy dwie zmiany mają ten sam `changed_at`, wygrywa status dalszy w cyklu życia: `placed`, `paid`, `shipped`, `delivered`, a `cancelled` jest zawsze końcem (`core.current_order_status`, kontrola J-13) |
 | `core.sales_order_line` | pozycja zamówienia (jeden SKU z ilością) | `order_id`, `line_no` | rabaty, przydział rabatu koszykowego, `line_net_pln`, skopiowany `unit_cost_pln` (ADR-004) ze statusem kosztu (pełny, niepełny, brak), prowizja (pusta, gdy brak danych; FR-29), a przy wymianie `original_order_line_id` |
 | `core.promotion` | promocja albo kod rabatowy | `promotion_code` | R-12 |
 | `core.sales_correction` | korekta z jednej zatwierdzonej pozycji sprawy | `rma_line_id` | kwota ujemna, okres zatwierdzenia (FR-08, K-10). Tylko do pozycji sprawy z `resolution_code = refund`. `approved_on` to `decided_on` tej pozycji, a `order_line_id` i `quantity` są takie same jak w sprawie; pilnują tego wyzwalacze, także przy późniejszej zmianie sprawy (B-16, FR-08) |
@@ -92,7 +92,7 @@ W core trzymamy dane oczyszczone i powiązane ze sobą, w postaci znormalizowane
 | --- | --- | --- | --- |
 | `core.customer` | klient wspólny dla kanałów | `customer_hash` (skrót z solą, ADR-006) | z danych adresowych tylko miasto i kod pocztowy; `first_paid_at` dla FR-15 |
 | `core.customer_segment_version` | segment klienta w okresie | `customer_id`, `valid_from` | B2C albo B2B, SCD2 (ADR-004) |
-| `core.customer_channel_account` | konto klienta w kanale | `channel_id`, `account_hash` | konta łączymy według zasad z GB-17 |
+| `core.customer_channel_account` | konto klienta w kanale | `channel_id`, `account_hash` | konta łączę według zasad z GB-17 |
 | `core.web_session` | sesja na stronie | `source_session_id` | urządzenie, źródło, medium, kampania, zgoda (K-15) |
 | `core.web_event` | zdarzenie w sesji | `source_event_id` | SKU opcjonalne, potrzebne do lejka karty produktu (FR-18) |
 | `core.cart` | koszyk | `source_cart_id` | najwyżej jedno zamówienie (R-09) |
@@ -120,7 +120,7 @@ W core trzymamy dane oczyszczone i powiązane ze sobą, w postaci znormalizowane
 | --- | --- | --- | --- |
 | `core.rma_case` | sprawa klienta | `channel_id`, `source_case_id` | dotyczy jednego zamówienia (K-11); rodzaje: odstąpienie, reklamacja, korekta płatności |
 | `core.rma_line` | pozycja zamówienia objęta sprawą | `rma_case_id`, `line_no` | przyczyna zgłoszona i zweryfikowana oraz kod źródłowy; daty zgłoszenia, weryfikacji, decyzji (`decided_on`, dzień korekty) i przekazania do sprzedaży. Pozycja pochodzi z zamówienia sprawy (B-16). Zmiana rozstrzygnięcia, dnia decyzji albo liczby sztuk wymaga poprawienia korekty w tej samej transakcji |
-| `core.rma_status` | przejście sprawy do etapu | `rma_case_id`, `status_code`, `changed_at` | historię tylko dopisujemy (FR-OBS-07) |
+| `core.rma_status` | przejście sprawy do etapu | `rma_case_id`, `status_code`, `changed_at` | historię tylko dopisuję (FR-OBS-07) |
 | `core.return_reason` | pozycja wspólnego słownika przyczyn | `reason_code` | przyczyna „nieznana” dla kodu bez mapowania ma `reason_id = -1` (RZ-04) |
 | `core.item_unit` | sztuka z numerem seryjnym | `sku_id`, `serial_number` | opcjonalna dla pozycji sprawy (K-12) |
 
@@ -160,7 +160,7 @@ Mart to zestaw schematów gwiazdy. Każdy fakt ma opisane ziarno, a raport łąc
 | `fact_rma_line` | pozycja sprawy RMA | zgłoszenie, weryfikacja, sprzedaż | tak | tak | tak | | | | | tak (dwa razy) |
 | `fact_source_reconciliation` | rekord źródłowy z różnicą kwoty względem raportu | miesiąc | | | tak | | | | | |
 
-Wymagania z PDF (R-03) są spełnione: mamy 14 faktów o różnym ziarnie, w tym migawkę, 9 wymiarów i dwa wymiary z SCD2.
+Wymagania z PDF (R-03) są spełnione: jest 14 faktów o różnym ziarnie, w tym migawka, 9 wymiarów i dwa wymiary z SCD2.
 
 ### Sprzedaż i korekty
 
@@ -168,7 +168,7 @@ Wymagania z PDF (R-03) są spełnione: mamy 14 faktów o różnym ziarnie, w tym
 
 Do `fact_sales_line` trafia pozycja zamówienia typu `sale`, które ma `paid_at` i nie zostało anulowane przed płatnością (FR-02, ADR-003). Anulowanie po płatności nie usuwa wiersza, a zwrot pojawia się osobno w `fact_sales_correction`.
 
-| Kolumna | Jak ją wyznaczamy |
+| Kolumna | Jak ją wyznaczam |
 | --- | --- |
 | `sale_date_key` | data z `paid_at` w strefie Europe/Warsaw |
 | `order_date_key` | data z `ordered_at` w strefie Europe/Warsaw |
@@ -177,8 +177,8 @@ Do `fact_sales_line` trafia pozycja zamówienia typu `sale`, które ma `paid_at`
 | `campaign_key` | kampania sesji, z którą zamówienie jest jednoznacznie powiązane (FR-14). Brak powiązania, konflikt identyfikatorów (to samo zamówienie w kilku sesjach) albo sesja bez zgody daje `-1` „nieprzypisane”, a sesja bez kampanii `-2` „brak kampanii”, bo nieokreślone źródło to nie wejście bezpośrednie (FR-13) |
 | `is_first_order` | czy to pierwsze opłacone zamówienie klienta (FR-15) |
 | `basket_discount_pln` | przydział rabatu koszykowego proporcjonalny do wartości po rabatach produktowych; grosze metodą największych reszt, przy remisie według rosnącego `line_no` (FR-01, NFR-09) |
-| `cogs_pln` | `quantity × unit_cost_pln`; puste, gdy nie znamy kosztu (FR-04) |
-| `cost_status` | `pełny`, `niepełny` (przyjęcie bez transportu albo cła) albo `brak`; marżę pozycji liczymy tylko przy koszcie pełnym (FR-04) |
+| `cogs_pln` | `quantity × unit_cost_pln`; puste, gdy koszt jest nieznany (FR-04) |
+| `cost_status` | `pełny`, `niepełny` (przyjęcie bez transportu albo cła) albo `brak`; marżę pozycji liczę tylko przy koszcie pełnym (FR-04) |
 | `commission_pln` | prowizja z pozycji źródła albo przydział prowizji zamówienia (FR-29); pusta, gdy źródło nie podało prowizji |
 | `shipment_cost_pln` | koszt paczek podzielony na pozycje proporcjonalnie do wartości netto części pozycji w danej paczce (FR-29); puste przed wysyłką. Transformacja dołącza paczki złączeniem lewostronnym (LEFT JOIN), więc pozycja bez paczki zostaje w fakcie z pustym kosztem |
 
@@ -187,7 +187,7 @@ Podstawowe miary (słownik GB-04):
 - sprzedaż netto to `SUM(line_net_pln)`;
 - liczba zamówień to `COUNT(DISTINCT order_id)`;
 - AOV to sprzedaż netto podzielona przez liczbę zamówień;
-- marża to `SUM(line_net_pln) - SUM(cogs_pln)`, liczona tylko z wierszy z kosztem pełnym, a obok podajemy liczbę wierszy z kosztem niepełnym albo bez kosztu;
+- marża to `SUM(line_net_pln) - SUM(cogs_pln)`, liczona tylko z wierszy z kosztem pełnym, a obok podaję liczbę wierszy z kosztem niepełnym albo bez kosztu;
 - wynik po prowizji to marża minus `SUM(commission_pln)`; prowizję nieprzypisaną raport pokazuje osobno, z `fact_order`;
 - sprzedaż po korektach to sprzedaż netto plus `SUM(fact_sales_correction.net_amount_pln)`.
 
@@ -210,10 +210,10 @@ Tę regułę sprawdzają kontrole J-16 i J-19 (etap 7).
 
 - Zamówienia na 100 mierzonych sesji to 100 × liczba zamówień sklepu według `order_date_key` podzielona przez liczbę sesji ze zgodą z `fact_web_session`.
 - Odsetek mierzonych sesji z zakupem to liczba różnych `session_id` w `fact_order` podzielona przez liczbę sesji ze zgodą.
-- `campaign_key` i `session_id` wyznaczamy według tej samej reguły atrybucji co w `fact_sales_line`.
+- `campaign_key` i `session_id` wyznaczam według tej samej reguły atrybucji co w `fact_sales_line`.
 - `unassigned_commission_pln` to prowizja zamówienia, której nie dało się rozdzielić na pozycje, bo ich wartość netto wynosi 0 zł (FR-29). Suma prowizji pozycji i tej kwoty równa się prowizji ze źródła.
 
-`fact_source_reconciliation` obsługuje FR-30. Jeden wiersz to rekord źródłowy (zamówienie albo korekta), którego kwota w raporcie różni się od kwoty w źródle. Wiersz ma miesiąc, kanał, identyfikator ze źródła, obie kwoty, różnicę liczoną jako źródło minus raport i przyczynę z katalogu błędów z etapu 5. Gdy przyczyny nie znamy, kod to `BRAK`. Przez `run_id`, `load_file_id` i `row_no` finanse przechodzą do przebiegu ładowania i wiersza pliku. Fakt buduje transformacja z `staging.reject_log` i z uzgodnienia sumy pozycji z wartością zamówienia.
+`fact_source_reconciliation` obsługuje FR-30. Jeden wiersz to rekord źródłowy (zamówienie albo korekta), którego kwota w raporcie różni się od kwoty w źródle. Wiersz ma miesiąc, kanał, identyfikator ze źródła, obie kwoty, różnicę liczoną jako źródło minus raport i przyczynę z katalogu błędów z etapu 5. Gdy przyczyna jest nieznana, kod to `BRAK`. Przez `run_id`, `load_file_id` i `row_no` finanse przechodzą do przebiegu ładowania i wiersza pliku. Fakt buduje transformacja z `staging.reject_log` i z uzgodnienia sumy pozycji z wartością zamówienia.
 
 Przykład z testu TC-FR-30-01: w kopii źródła zamówienie na 120 zł występuje dwa razy. Do core trafia jedno, a w fakcie pojawia się wiersz z kwotą źródła 240 zł, kwotą raportu 120 zł, różnicą +120 zł i przyczyną „zdublowany wiersz”. Sprzedaż raportowana się nie zmienia.
 
@@ -230,15 +230,15 @@ Przykład z testu TC-FR-30-01: w kopii źródła zamówienie na 120 zł występu
 
 ![Mart: logistyka i plan](diagramy/M3-mart-logistyka-plan.png)
 
-- W `fact_shipment` brak wysyłki albo doręczenia oznaczamy kluczem daty `-1`. `shipped_by_cutoff` sprawdza, czy paczka wyszła w wymaganym dniu. Zamówienie opłacone w dniu roboczym do 14:00 włącznie powinno wyjść tego samego dnia, a opłacone później albo w dzień wolny w następnym dniu roboczym. `is_on_time` porównuje doręczenie z obiecanym terminem. Zamówienie uznajemy za dostarczone na czas, gdy na czas dotarła każda jego paczka (FR-21).
-- W `fact_sales_plan` plan całej firmy ma kanał specjalny `0` „Cała firma”, więc nie trzeba go dzielić na kanały (K-17). Raport porównuje wykonanie z jedną wybraną wersją i jednym zakresem. Planu firmy nie dzielimy na SKU i nie sumujemy z planami kanałów.
+- W `fact_shipment` brak wysyłki albo doręczenia oznaczam kluczem daty `-1`. `shipped_by_cutoff` sprawdza, czy paczka wyszła w wymaganym dniu. Zamówienie opłacone w dniu roboczym do 14:00 włącznie powinno wyjść tego samego dnia, a opłacone później albo w dzień wolny w następnym dniu roboczym. `is_on_time` porównuje doręczenie z obiecanym terminem. Zamówienie uznaję za dostarczone na czas, gdy na czas dotarła każda jego paczka (FR-21).
+- W `fact_sales_plan` plan całej firmy ma kanał specjalny `0` „Cała firma”, więc nie trzeba go dzielić na kanały (K-17). Raport porównuje wykonanie z jedną wybraną wersją i jednym zakresem. Planu firmy nie dzielę na SKU i nie sumuję z planami kanałów.
 
 ### Ruch na stronie i marketing
 
 ![Mart: ruch na stronie i marketing](diagramy/M4-mart-ruch.png)
 
 - `fact_web_session` ma flagi kolejnych etapów lejka w obrębie jednej sesji (FR-11). Sesje bez zgody też są w fakcie, z `has_consent = false`, ale lejek, konwersja i atrybucja je pomijają (NFR-05). Ruch łączny raport pokaże dopiero wtedy, gdy zespół potwierdzi, że takie sesje to dozwolone źródło. Do tego czasu ma status „niedostępny”.
-- `fact_product_funnel_daily` to agregat dzień × SKU, liczony tylko ze zdarzeń ze zgodą (FR-18). Raport nie musi wtedy czytać miliona zdarzeń (NFR-01). `purchased_lines` to liczba pozycji zamówień, a nie sztuk, więc pozycja z trzema sztukami liczy się raz. Zakup przypisujemy do dnia złożenia zamówienia. Dla kategorii raport dzieli sumę zakupów przez sumę wyświetleń, a przy zerowej liczbie wyświetleń pokazuje „brak podstawy”.
+- `fact_product_funnel_daily` to agregat dzień × SKU, liczony tylko ze zdarzeń ze zgodą (FR-18). Raport nie musi wtedy czytać miliona zdarzeń (NFR-01). `purchased_lines` to liczba pozycji zamówień, a nie sztuk, więc pozycja z trzema sztukami liczy się raz. Zakup przypisuję do dnia złożenia zamówienia. Dla kategorii raport dzieli sumę zakupów przez sumę wyświetleń, a przy zerowej liczbie wyświetleń pokazuje „brak podstawy”.
 - W `fact_cart` porzucony koszyk to koszyk z co najmniej jednym produktem, z którego w ciągu 24 h nie powstało zamówienie (R-09).
 - CAC i ROAS raport liczy z `fact_campaign_cost` i `fact_sales_line`, łącząc je przez wymiary daty i kampanii (FR-17).
 
@@ -246,7 +246,7 @@ Przykład z testu TC-FR-30-01: w kopii źródła zamówienie na 120 zł występu
 
 ![Mart: zwroty i reklamacje](diagramy/M5-mart-zwroty.png)
 
-- `sale_date_key` to data pierwszej płatności pierwotnej sprzedaży i od niej liczymy okna: zwrot zweryfikowany do 45. dnia włącznie (FR-26), reklamacja zgłoszona do 90. dnia włącznie (FR-27).
+- `sale_date_key` to data pierwszej płatności pierwotnej sprzedaży i od niej liczę okna: zwrot zweryfikowany do 45. dnia włącznie (FR-26), reklamacja zgłoszona do 90. dnia włącznie (FR-27).
 - `counted_quantity` liczy każdą sztukę raz. Przy numerze seryjnym liczy się pierwsza sprawa tej sztuki, a bez numeru najwyżej tyle sztuk, ile sprzedano w pozycji (FR-27). `quantity` zostaje taka, jak w źródle.
 - Zamówienie wymiany nie tworzy sprzedaży. Reklamacja sztuki z wymiany wskazuje pierwotną pozycję przez `original_order_line_id` (K-07).
 
@@ -255,7 +255,7 @@ Przykład z testu TC-FR-30-01: w kopii źródła zamówienie na 120 zł występu
 | Wymiar | Typ | Rekordy specjalne | Uwagi |
 | --- | --- | --- | --- |
 | `dim_date` | stały | `-1` brak daty | budowany z `core.calendar_day` |
-| `dim_product` | SCD2 (koszt) | `-1` nieznane SKU | wersja wymiaru odpowiada wersji kosztu SKU; nazwy i kategorie nadpisujemy we wszystkich wersjach (SCD1), bo raporty pokazują bieżącą hierarchię |
+| `dim_product` | SCD2 (koszt) | `-1` nieznane SKU | wersja wymiaru odpowiada wersji kosztu SKU; nazwy i kategorie nadpisuję we wszystkich wersjach (SCD1), bo raporty pokazują bieżącą hierarchię |
 | `dim_customer` | SCD2 (segment) | `-1` klient nieustalony (gość) | bez danych osobowych |
 | `dim_channel` | SCD1 | `0` cała firma, `-1` nieznany | |
 | `dim_campaign` | SCD1 | `-1` nieprzypisane, `-2` brak kampanii | |
@@ -268,14 +268,14 @@ Poza diagramami są jeszcze dwa obiekty pomocnicze. Tabela `mart.security_user_c
 
 | Nr | Decyzja | Uzasadnienie |
 | --- | --- | --- |
-| L-01 | W core i mart używamy kluczy zastępczych, a klucz naturalny jest UNIQUE | złączenia są stabilne, a ponowne ładowanie nie tworzy duplikatów (NFR-03) |
+| L-01 | W core i mart używam kluczy zastępczych, a klucz naturalny jest UNIQUE | złączenia są stabilne, a ponowne ładowanie nie tworzy duplikatów (NFR-03) |
 | L-02 | Klucz obcy w fakcie nigdy nie jest pusty, braki wskazują rekordy specjalne | raport nie gubi wierszy przy złączeniach, więc sumy zgadzają się ze źródłem (NFR-02) |
-| L-03 | Wersję kosztu i segmentu wybieramy na dzień złożenia zamówienia | jedna reguła dla obu SCD2, zgodna z ADR-004 |
-| L-04 | Koszt jednostkowy kopiujemy na pozycję w core i w fakcie | marża historyczna nie zależy od złączenia z wymiarem (ADR-004, NFR-08) |
-| L-05 | Korekty trzymamy w osobnym fakcie, z kwotami ujemnymi | sprzedaż pierwotna się nie zmienia, a wynik po korektach to zwykła suma (FR-08) |
-| L-06 | Status pliku stanów to osobny fakt w układzie dzień × magazyn | odróżniamy brak danych od zera i od błędu (FR-19) |
-| L-07 | Lejek karty produktu przechowujemy jako dzienny agregat | raport działa szybko przy milionie zdarzeń (NFR-01) |
-| L-08 | Koszt paczek przypisujemy do pozycji już w fakcie sprzedaży | raport nie musi łączyć sprzedaży z paczkami, więc paczki nie mnożą wierszy (FR-20, FR-29) |
+| L-03 | Wersję kosztu i segmentu wybieram na dzień złożenia zamówienia | jedna reguła dla obu SCD2, zgodna z ADR-004 |
+| L-04 | Koszt jednostkowy kopiuję na pozycję w core i w fakcie | marża historyczna nie zależy od złączenia z wymiarem (ADR-004, NFR-08) |
+| L-05 | Korekty trzymam w osobnym fakcie, z kwotami ujemnymi | sprzedaż pierwotna się nie zmienia, a wynik po korektach to zwykła suma (FR-08) |
+| L-06 | Status pliku stanów to osobny fakt w układzie dzień × magazyn | odróżniam brak danych od zera i od błędu (FR-19) |
+| L-07 | Lejek karty produktu przechowuję jako dzienny agregat | raport działa szybko przy milionie zdarzeń (NFR-01) |
+| L-08 | Koszt paczek przypisuję do pozycji już w fakcie sprzedaży | raport nie musi łączyć sprzedaży z paczkami, więc paczki nie mnożą wierszy (FR-20, FR-29) |
 | L-09 | Plan całej firmy ma w mart kanał specjalny „Cała firma” | planu nie trzeba dzielić na kanały, a klucz obcy nie jest pusty (K-17, L-02) |
 | L-10 | Cena SKU jako SCD2 jest tylko w core | żaden raport z listy FR jej nie używa, wymagana jest tylko historia (NFR-08) |
 | L-11 | Złożone zamówienia mają osobny fakt `fact_order` | konwersja liczy także nieopłacone zamówienia, a prowizja nieprzypisana ma swoje miejsce (FR-12, FR-29) |
@@ -284,7 +284,7 @@ Poza diagramami są jeszcze dwa obiekty pomocnicze. Tabela `mart.security_user_c
 
 ## Przykład: zamówienie SKL-000123
 
-Dane w przykładzie są syntetyczne. Sprawdzamy na nim, czy tabele dają ten sam wynik, który policzyliśmy ręcznie w etapie 3, i czy działają reguły z ADR-003, ADR-004, FR-08, FR-19 i FR-29.
+Dane w przykładzie są syntetyczne. Sprawdzam na nim, czy tabele dają ten sam wynik, który policzyłem ręcznie w etapie 3, i czy działają reguły z ADR-003, ADR-004, FR-08, FR-19 i FR-29.
 
 Zamówienie `SKL-000123` złożono w sklepie internetowym. Klient 501 był w segmencie B2C do 31.10.2026, a od 1.11 jest w B2B. Zamówienie przyszło z sesji 7001, w której była kampania `JESIEN-26`.
 
@@ -349,7 +349,7 @@ Zwrot zapisuje się jako sprawa `core.rma_case` 3001 (odstąpienie od umowy, zam
 | Wskaźnik zwrotów | 90 / 180 = 50% | FR-26: weryfikacja 9 dni po płatności, czyli w limicie 45 dni; okres jest „w trakcie obserwacji” do 45 dni po końcu miesiąca |
 | Terminowość | 100% (1 z 1 zamówień) | FR-21: obie paczki na czas |
 
-Do tego samego dnia dodaliśmy przypadek z migawką stanów. 15.10 magazyn W1 przysłał plik bez wiersza dla SKU B, a magazyn W2 nie przysłał pliku wcale. W `fact_stock_file` są wtedy dwa wiersze: (15.10, W1, dostarczony, `missing_rows` = 1) oraz (15.10, W2, brak). W `reject_log` pojawia się błąd „brak wiersza” z kluczem 2026-10-15, W1, B. Dla W2 raport pokazuje „brak danych” zamiast zera (FR-19).
+Do tego samego dnia dodałem przypadek z migawką stanów. 15.10 magazyn W1 przysłał plik bez wiersza dla SKU B, a magazyn W2 nie przysłał pliku wcale. W `fact_stock_file` są wtedy dwa wiersze: (15.10, W1, dostarczony, `missing_rows` = 1) oraz (15.10, W2, brak). W `reject_log` pojawia się błąd „brak wiersza” z kluczem 2026-10-15, W1, B. Dla W2 raport pokazuje „brak danych” zamiast zera (FR-19).
 
 Wszystkie liczby zgadzają się z lineage z etapu 3 (180,00 zł, 1 zamówienie, 60,00 zł marży), więc model logiczny nie zmienia wyniku.
 
@@ -373,9 +373,9 @@ Gość kupił 21.10.2026 trzy sztuki SKU A w zamówieniu `SKL-000125`: dwie w zw
 | 90051 | SKL-000125, `line_no` 1 | A | 2 | 100,00 | 14 × 100/140 = 10,00 | 90,00 | 64,00 |
 | 90052 | SKL-000125, `line_no` 2 | A | 1 | 50,00 − 10,00 = 40,00 | 14 × 40/140 = 4,00 | 36,00 | 32,00 |
 
-Pozycje mają to samo SKU, ale różne klucze. W źródle rozróżnia je `line_no`, a w core i mart `order_line_id`. Samo SKU nie wystarcza do wskazania pozycji, dlatego nie łączymy po nim paczek ani zwrotów.
+Pozycje mają to samo SKU, ale różne klucze. W źródle rozróżnia je `line_no`, a w core i mart `order_line_id`. Samo SKU nie wystarcza do wskazania pozycji, dlatego nie łączę po nim paczek ani zwrotów.
 
-### Jak łączymy statusy, paczki i zwrot
+### Jak łączę statusy, paczki i zwrot
 
 | Co | Klucz połączenia | Wiersze dla tego zamówienia |
 | --- | --- | --- |
@@ -384,7 +384,7 @@ Pozycje mają to samo SKU, ale różne klucze. W źródle rozróżnia je `line_n
 | zwrot | `rma_line.order_line_id` i ilość | 90051, 1 szt. |
 | korekta | `sales_correction.order_line_id` | 90051: -90,00 / 2 = -45,00 zł sprzedaży i -32,00 zł kosztu |
 
-Koszt paczki dzielimy według wartości sztuk, które w niej jadą. P3 w całości obciąża pozycję 1 (12,00 zł). W P4 jedzie 45,00 zł z pozycji 1 i 36,00 zł z pozycji 2, więc 9,00 zł dzieli się na 5,00 i 4,00 zł.
+Koszt paczki dzielę według wartości sztuk, które w niej jadą. P3 w całości obciąża pozycję 1 (12,00 zł). W P4 jedzie 45,00 zł z pozycji 1 i 36,00 zł z pozycji 2, więc 9,00 zł dzieli się na 5,00 i 4,00 zł.
 
 ### Wynik
 
@@ -411,7 +411,7 @@ Korekta łączona po SKU trafiłaby z kolei do obu pozycji i wyniosłaby -90,00 
 Odpowiedzi zespołu z 10.12.2026:
 
 1. Ziarna przyjęte warunkowo. Fakt opłaconych pozycji nie obejmował wszystkich złożonych zamówień potrzebnych do konwersji, dlatego doszedł `fact_order` (L-11). Kod kampanii ma być unikalny we wszystkich platformach (FR-16).
-2. Wersja kosztu i segmentu z dnia złożenia zamówienia (L-03) przyjęta, a sprzedaż liczymy w dniu pierwszej płatności według czasu warszawskiego. W etapie 7 dodamy test zamówienia złożonego dokładnie na granicy zmiany wersji kosztu albo segmentu.
+2. Wersja kosztu i segmentu z dnia złożenia zamówienia (L-03) przyjęta, a sprzedaż liczę w dniu pierwszej płatności według czasu warszawskiego. W etapie 7 dodam test zamówienia złożonego dokładnie na granicy zmiany wersji kosztu albo segmentu.
 3. Klucze naturalne przyjęte jako wymaganie dla GB-10, GB-11 i GB-12. Autorzy generatorów potwierdzą je na próbkach, a test w etapie 7 sprawdzi, że ponowny import tych samych danych nie zmienia liczby rekordów ani kwot.
 
 Kolejny etap to kontrakty 8 źródeł: pola, typy, klucze naturalne i reguły odrzucania, razem z plikiem kosztów kampanii (K-18).
