@@ -1,4 +1,4 @@
--- Etap 7, test 2: każda kontrola jakości z core.quality_check() wykrywa swój błąd (B-16 i J-11–J-13 z migracji 009).
+-- Etap 7, test 2: każda kontrola jakości z core.quality_check() wykrywa swój błąd (B-16 i J-11–J-13 z migracji 009, J-14–J-17 z 010).
 -- Na danych demo wszystkie kontrole dają 0. Potem dla każdej reguły psujemy jeden rekord w punkcie zapisu,
 -- sprawdzamy, że kontrola daje dokładnie 1 naruszenie, i wycofujemy zmianę. Dane są syntetyczne.
 \set ON_ERROR_STOP on
@@ -37,7 +37,7 @@ BEGIN
 END $$;
 
 \echo '--- Stan wyjściowy'
-SELECT pg_temp.expect(count(*) = 18 AND sum(violations) = 0, 'dane demo: 18 kontroli, 0 naruszeń')
+SELECT pg_temp.expect(count(*) = 22 AND sum(violations) = 0, 'dane demo: 22 kontroli, 0 naruszeń')
 FROM core.quality_check();
 
 \echo '--- Reguły z katalogu błędów'
@@ -120,6 +120,23 @@ SELECT pg_temp.detects('J-12',
 SELECT pg_temp.detects('J-13',
     $$UPDATE core.sales_order SET current_status = 'shipped' WHERE order_id = 9001$$,
     'status bieżący „wysłane”, a w historii ostatnie jest „doręczone”');
+SELECT pg_temp.detects('J-14',
+    $$UPDATE core.rma_line SET resolution_code = 'rejected' WHERE rma_line_id = 30011$$,
+    'sprawa odrzucona, a korekta -90 zł została');
+SELECT pg_temp.detects('J-15',
+    $$ALTER TABLE core.sales_correction DISABLE TRIGGER sales_correction_rma_fr08;
+      UPDATE core.sales_correction SET quantity = 5 WHERE correction_id = 4001$$,
+    'dane sprzed wyzwalacza: korekta na 5 szt., a w sprawie 1 szt.');
+SELECT pg_temp.detects('J-16',
+    $$UPDATE mart.fact_sales_correction SET net_amount_pln = -45.00 WHERE correction_id = 4001$$,
+    'korekta -45 zł w mart, a w core -90 zł');
+SELECT pg_temp.detects('J-16',
+    $$DELETE FROM mart.fact_sales_correction WHERE correction_id = 4001$$,
+    'korekta z core zgubiona w mart');
+SELECT pg_temp.detects('J-17',
+    $$DELETE FROM mart.fact_sales_correction WHERE correction_id = 4001;
+      DELETE FROM core.sales_correction WHERE correction_id = 4001$$,
+    'zwrot 90 zł zatwierdzony 24.10, a korekty nie ma w core ani w mart');
 
 \echo '--- Po wycofaniu zmian'
 SELECT pg_temp.expect(sum(violations) = 0, 'dane demo nadal bez naruszeń') FROM core.quality_check();

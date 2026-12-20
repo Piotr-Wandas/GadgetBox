@@ -503,7 +503,9 @@ Klucz naturalny: `channel_code`, `case_number`, `line_no`.
 | `returned_to_sale_on` | data | | przekazanie sprawnej sztuki do zapasu sprzedażnego | `rma_line.returned_to_sale_on`, `sales_correction.returned_to_stock` |
 | `correction_net_pln` | kwota | | tylko dla `payment_correction`: kwota korekty netto, większa od 0. Przy zwrotach kwotę liczy transformacja z wartości netto pozycji | `sales_correction.net_amount_pln` |
 
-Korekta sprzedaży w `core.sales_correction` powstaje z pozycji, która ma `resolution_code = refund` i `decided_on`. Dzień korekty to zawsze `decided_on`, nigdy `verified_on`: pozycja zweryfikowana 28.10 i zatwierdzona 2.11 zmniejsza sprzedaż listopada, a sprzedaż zostaje w październiku. Korekta dotyczy tej samej pozycji zamówienia co pozycja sprawy; baza pilnuje obu warunków wyzwalaczem (B-16, FR-08). Kwota korekty to minus (`line_net_pln` podzielone przez ilość w pozycji, pomnożone przez ilość w sprawie). Koszt odwracamy tylko wtedy, gdy jest `returned_to_sale_on` (FR-08).
+Korekta sprzedaży w `core.sales_correction` powstaje z pozycji, która ma `resolution_code = refund` i `decided_on`. Dzień korekty to zawsze `decided_on`, nigdy `verified_on`: pozycja zweryfikowana 28.10 i zatwierdzona 2.11 zmniejsza sprzedaż listopada, a sprzedaż zostaje w październiku. Korekta dotyczy tej samej pozycji zamówienia i tej samej liczby sztuk co pozycja sprawy. Baza pilnuje wszystkich tych warunków wyzwalaczem (B-16, FR-08), więc do sprawy z `replacement`, `repair` albo `rejected` korekty zapisać się nie da. Kwota korekty to minus (`line_net_pln` podzielone przez ilość w pozycji, pomnożone przez ilość w sprawie). Koszt odwracamy tylko wtedy, gdy jest `returned_to_sale_on` (FR-08).
+
+Gdy źródło przyśle sprawę ze zmienionym rozstrzygnięciem, dniem decyzji albo liczbą sztuk, transformacja zmienia sprawę i jej korektę w jednej transakcji. Jeśli sprawa przestała być zwrotem pieniędzy, korektę usuwa. Sama zmiana sprawy zostanie odrzucona przy `COMMIT`.
 
 ### `rma/case_status_history.csv`: zmiana statusu sprawy
 
