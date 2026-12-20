@@ -20,15 +20,15 @@ Wszystkie dane demo są syntetyczne: kody, kwoty, miasta i skróty klientów są
 | --- | --- |
 | [`db/migrations/008_reguly_i_kontrole_jakosci.sql`](../../db/migrations/008_reguly_i_kontrole_jakosci.sql) | funkcje wspólne dla transformacji i wyzwalacz reguły paczek |
 | [`db/migrations/009_poprawki_po_tescie_gb09.sql`](../../db/migrations/009_poprawki_po_tescie_gb09.sql) | poprawki po teście GB-09: dzień decyzji w sprawie RMA, reguła B-16, cyfra kontrolna EAN, status bieżący przy remisie czasu i funkcja `core.quality_check()` z 18 kontrolami |
-| [`db/migrations/010_poprawki_po_retescie_gb09.sql`](../../db/migrations/010_poprawki_po_retescie_gb09.sql) | poprawki po reteście GB-09: korekta tylko do sprawy z `refund`, zmiany sprawy i pozycji sprawdzane przy `COMMIT`, cztery nowe kontrole jakości, dopuszczona rozbieżność prowizji w J-03, rekordy `-1` dla nieznanej kampanii i przyczyny oraz blokada publikacji `core.assert_quality()` |
+| [`db/migrations/010_poprawki_po_retescie_gb09.sql`](../../db/migrations/010_poprawki_po_retescie_gb09.sql) | poprawki po reteście GB-09: korekta tylko do sprawy z `refund`, wyzwalacze B-16 i FR-08 sprawdzane przy `COMMIT`, siedem nowych kontroli jakości, dopuszczona rozbieżność prowizji w J-03, rekordy `-1` dla nieznanej kampanii i przyczyny oraz blokada publikacji `core.assert_quality()` |
 | [`db/demo/001_dane_demo.sql`](../../db/demo/001_dane_demo.sql) | dane demo w staging, core i mart: SKL-000123, SKL-000124, MP-000777 i stany magazynów z 15.10.2026 |
 | [`db/checks/t_e7_01_raport_skl000123.sql`](../../db/checks/t_e7_01_raport_skl000123.sql) | wynik raportu za październik i listopad oraz to, co widzą odbiorcy raportu (26 sprawdzeń) |
-| [`db/checks/t_e7_02_kontrole_jakosci.sql`](../../db/checks/t_e7_02_kontrole_jakosci.sql) | każda kontrola jakości wykrywa swój błąd (27 sprawdzeń) |
+| [`db/checks/t_e7_02_kontrole_jakosci.sql`](../../db/checks/t_e7_02_kontrole_jakosci.sql) | każda kontrola jakości wykrywa swój błąd (37 sprawdzeń) |
 | [`db/checks/t_e7_03_granice_i_podzialy.sql`](../../db/checks/t_e7_03_granice_i_podzialy.sql) | przypadki z listy zespołu: granice wersji, atrybucja, dwie paczki, podział co do grosza (29 sprawdzeń) |
 | [`db/checks/t_e7_04_powtorny_import.sql`](../../db/checks/t_e7_04_powtorny_import.sql) | ponowne wczytanie tej samej dostawy niczego nie dubluje (4 sprawdzenia) |
 | [`db/checks/t_e7_05_to_samo_sku.sql`](../../db/checks/t_e7_05_to_samo_sku.sql) | zamówienie z dwiema pozycjami tego samego SKU, dwiema paczkami i częściowym zwrotem z etapu 4 (11 sprawdzeń) |
 | [`db/checks/t_e7_06_poprawki_gb09.sql`](../../db/checks/t_e7_06_poprawki_gb09.sql) | poprawki po teście GB-09: pozycja innego zamówienia, decyzja w innym miesiącu niż weryfikacja, EAN, remis statusów (19 sprawdzeń) |
-| [`db/checks/t_e7_07_poprawki_retestu.sql`](../../db/checks/t_e7_07_poprawki_retestu.sql) | poprawki po reteście GB-09: korekta do sprawy bez `refund`, późniejsza zmiana sprawy, pozycja przeniesiona do innego zamówienia, blokada publikacji, dopuszczone rozbieżności (31 sprawdzeń) |
+| [`db/checks/t_e7_07_poprawki_retestu.sql`](../../db/checks/t_e7_07_poprawki_retestu.sql) | poprawki po reteście GB-09: korekta do sprawy bez `refund`, późniejsza zmiana sprawy, pozycja przeniesiona do innego zamówienia, dowolna kolejność zmian, kwota i klucze korekty, prowizja i przyczyny w mart, blokada publikacji, dopuszczone rozbieżności (54 sprawdzenia) |
 | [`db/checks/t_int05_01.sql`](../../db/checks/t_int05_01.sql) | wskaźnik zwrotów przepisany na fakt zwrotów z mart |
 | [`db/checks/t_gb13_schemat.sql`](../../db/checks/t_gb13_schemat.sql) | test schematu z etapu 6; dane testowe mają teraz kody z przedrostkiem T13, więc nie zderzają się z danymi demo |
 | [`db/checks/schematy.sql`](../../db/checks/schematy.sql), [`db/.env.example`](../../db/.env.example) | zapytanie o schematy i role oraz przykładowa konfiguracja połączenia bez hasła |
@@ -49,7 +49,7 @@ Ograniczenia `CHECK` z etapu 6 sprawdzają pojedynczy wiersz. Część reguł wy
 
 **Korekta tylko ze zwrotu pieniędzy (FR-08).** Korektę można zapisać wyłącznie do pozycji sprawy z `resolution_code = refund` i na tyle sztuk, ile jest w sprawie. Wymiana, naprawa i odrzucenie nie zmniejszają sprzedaży. Jeśli korekta już jest, sprawie nie można zmienić rozstrzygnięcia, dnia decyzji, pozycji ani liczby sztuk bez poprawienia albo usunięcia korekty.
 
-**Zmiany sprawdzane przy `COMMIT`.** Wyzwalacze na zmianę sprawy i na przeniesienie pozycji działają dopiero na końcu transakcji (`DEFERRABLE INITIALLY DEFERRED`). Transformacja może więc poprawić sprawę i korektę albo przenieść pozycję razem z paczką i sprawą, w dowolnej kolejności. Zmiana tylko jednej strony zostanie odrzucona, a cała transakcja wycofana.
+**Zmiany sprawdzane przy `COMMIT`.** Wszystkie wyzwalacze B-16 i FR-08 działają dopiero na końcu transakcji (`DEFERRABLE INITIALLY DEFERRED`): w paczce i jej pozycjach, w sprawie RMA i jej pozycjach, w pozycji zamówienia i w korekcie. Każdy sprawdza stan końcowy, a nie pojedynczą zmianę. Transformacja może więc poprawić sprawę i korektę albo przenieść pozycję razem z paczką i sprawą w dowolnej kolejności. Transakcja, która zostawia niespójny stan, zostanie odrzucona i wycofana w całości.
 
 **EAN z cyfrą kontrolną.** `core.ean13_is_valid` sprawdza 13 cyfr i cyfrę kontrolną. Alias typu `ean` z błędną cyfrą odrzuca ograniczenie `sku_alias_ean_check_digit`.
 
@@ -72,7 +72,7 @@ Przykłady:
 
 ## Kontrole jakości
 
-Funkcja `core.quality_check()` zwraca jedną linię na regułę: kod, opis, liczbę naruszeń i przykładowy klucz. Poprawny przebieg ma same zera. Wymaganie mówiło o co najmniej 10 regułach, jest ich 22.
+Funkcja `core.quality_check()` zwraca jedną linię na regułę: kod, opis, liczbę naruszeń i przykładowy klucz. Poprawny przebieg ma same zera. Wymaganie mówiło o co najmniej 10 regułach, jest ich 25.
 
 Pięć pierwszych pochodzi z katalogu błędów z etapu 5. Pozostałe sprawdzają spójność core i mart oraz ziarno migawki zapasu.
 
@@ -85,7 +85,7 @@ Pięć pierwszych pochodzi z katalogu błędów z etapu 5. Pozostałe sprawdzaj�
 | B-16 | paczka, sprawa RMA i korekta wskazują pozycje swojego zamówienia (na wypadek danych sprzed wyzwalacza) |
 | J-01 | dzień sprzedaży to pierwsza potwierdzona płatność |
 | J-02 | rabat koszykowy rozdzielony na pozycje sumuje się do rabatu zamówienia |
-| J-03 | prowizja na pozycjach razem z nieprzypisaną równa się prowizji ze źródła, co do grosza; różnica RZ-10 jest dopuszczona, gdy dokładnie ta kwota jest w uzgodnieniu dla finansów |
+| J-03 | prowizja na pozycjach razem z nieprzypisaną równa się prowizji ze źródła, co do grosza; różnica RZ-10 jest dopuszczona, gdy to zamówienie jest w uzgodnieniu dla finansów z tymi samymi kwotami: źródłową, raportowaną i różnicą |
 | J-04 | koszt pozycji pochodzi z wersji ważnej w dniu złożenia, a status kosztu zgadza się z wersją |
 | J-05 | dni sprzedaży i złożenia w mart zgadzają się z core w czasie warszawskim |
 | J-06 | wersja produktu i klienta w fakcie sprzedaży jest ważna w dniu złożenia |
@@ -98,8 +98,11 @@ Pięć pierwszych pochodzi z katalogu błędów z etapu 5. Pozostałe sprawdzaj�
 | J-13 | status bieżący zamówienia zgadza się z historią statusów, także przy remisie czasu |
 | J-14 | korekta sprzedaży jest tylko do sprawy rozstrzygniętej jako `refund` (na wypadek danych sprzed wyzwalacza) |
 | J-15 | korekta obejmuje tyle sztuk, ile pozycja sprawy (na wypadek danych sprzed wyzwalacza) |
-| J-16 | korekty w mart są takie same jak w core: komplet wierszy, pozycja, dzień, liczba sztuk i kwoty |
+| J-16 | korekty w mart są takie same jak w core: komplet wierszy, pozycja, dzień, liczba sztuk i kwoty; kanał, produkt, klient i dzień sprzedaży są takie jak w pierwotnej pozycji (wersje z dnia złożenia, dzień sprzedaży z pierwszej płatności) |
 | J-17 | każdy zatwierdzony zwrot pieniędzy (`refund` z dniem decyzji) ma korektę sprzedaży |
+| J-18 | prowizja w mart jest taka sama jak w core: na pozycji, ze źródła i nieprzypisana |
+| J-19 | kwota korekty, odwrócenie kosztu i powrót do zapasu wynikają z pozycji i sprawy według reguły z etapu 4 |
+| J-20 | przyczyna zgłoszona i zweryfikowana w mart jest taka sama jak w core, z rekordem `-1` dla nieznanej |
 
 Uprawnienie do funkcji ma rola transformacji. Próbny raport pokazuje wynik kontroli pod tabelą sprzedaży.
 
@@ -163,7 +166,11 @@ W listopadzie raport pokazuje 100 zł sprzedaży z marketplace, marżę 48 zł l
 | pozycja przeniesiona do innego zamówienia | `t_e7_07` | odrzucana, gdy paczka albo sprawa zostaje w poprzednim; przechodzi, gdy przenosimy wszystko razem |
 | zatwierdzony zwrot bez korekty | `t_e7_07` | publikacja zatrzymana; zwrot bez dnia decyzji nie wymaga jeszcze korekty |
 | nieznana kampania (RZ-03) i nieznana przyczyna (RZ-04) | `t_e7_07` | zapisują się w core z rekordem `-1` i nie blokują publikacji |
-| rozbieżność prowizji RZ-10 | `t_e7_07` | różnica wpisana do uzgodnienia nie blokuje publikacji, bez wpisu albo z inną kwotą blokuje |
+| rozbieżność prowizji RZ-10 | `t_e7_07` | różnica wpisana do uzgodnienia z właściwymi kwotami, przy tej samej prowizji w core i w mart, nie blokuje publikacji; bez wpisu, z inną różnicą, z innymi kwotami albo ze starą prowizją w mart blokuje |
+| klucze korekty w mart | `t_e7_07`, `t_e7_02` | korekta przepięta na inny kanał, produkt, wersję klienta albo dzień sprzedaży zatrzymuje publikację |
+| kwota korekty | `t_e7_07`, `t_e7_02` | ta sama zła kwota albo zły koszt w core i w mart zatrzymuje publikację; trzy zwroty po sztuce z pozycji za 100 zł dają -33,33, -33,34 i -33,33 zł |
+| przyczyna zwrotu w mart | `t_e7_07`, `t_e7_02` | przyczyna zmieniona tylko w core albo tylko w mart zatrzymuje publikację |
+| kolejność zmian w jednej transakcji | `t_e7_07` | korekta przed sprawą i paczka albo sprawa przed pozycją przechodzą; stan niespójny przy `COMMIT` jest odrzucany |
 | EAN i remis statusów | `t_e7_06` | 5901234123457 przechodzi, 5901234123458 nie; przy `paid` i `shipped` o tej samej porze bieżący jest `shipped` |
 | powtórny import | `t_e7_04` | po drugim wczytaniu liczba wierszy we wszystkich tabelach i wszystkie sumy bez zmian |
 | prowizja co do grosza | `t_e7_03`, `t_e7_01` | 500 losowych podziałów sumuje się dokładnie; MP-000777 ma 8 + 2 = 10 zł |

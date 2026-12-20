@@ -2,12 +2,13 @@
 --   FR-08  korekta sprzedaży tylko do sprawy rozstrzygniętej jako refund, na tyle sztuk, ile w sprawie (DEF-RT04)
 --   FR-08  zmiana rozstrzygnięcia, dnia decyzji, pozycji albo liczby sztuk nie zostawia starej korekty (DEF-RT02, DEF-RT04)
 --   B-16   przeniesienie pozycji do innego zamówienia nie zostawia jej w paczce ani sprawie starego (DEF-RT01)
---   J-14–J-17 nowe kontrole jakości korekt
+--   J-14–J-20 nowe kontrole jakości: korekty, ich klucze i kwoty, prowizja i przyczyny zwrotu w mart (CR-01–CR-04)
 --   RZ-03, RZ-04 rekordy -1 w core dla nieznanej kampanii i nieznanej przyczyny zwrotu
---   J-03   rozbieżność prowizji RZ-10 wpisana do uzgodnienia nie jest naruszeniem
+--   J-03   rozbieżność prowizji RZ-10 wpisana do uzgodnienia z właściwymi kwotami nie jest naruszeniem
 --   core.assert_quality() zatrzymuje publikację mart, gdy którakolwiek kontrola ma naruszenia (DEF-RT01, DEF-RT02)
--- Wyzwalacze na późniejsze zmiany działają dopiero przy COMMIT (DEFERRABLE INITIALLY DEFERRED). Transformacja może więc
--- w jednej transakcji zmienić sprawę i jej korektę, a sama zmiana sprawy zostanie odrzucona.
+-- Wyzwalacze B-16 i FR-08 działają przy COMMIT (DEFERRABLE INITIALLY DEFERRED) i sprawdzają stan końcowy (CR-05).
+-- Transformacja może więc zmienić sprawę i korektę albo pozycję, paczkę i sprawę w dowolnej kolejności,
+-- a transakcja, która zostawia niespójny stan, zostanie odrzucona.
 -- Migracja jest idempotentna: CREATE OR REPLACE i DROP TRIGGER IF EXISTS.
 BEGIN;
 SET LOCAL client_min_messages TO warning;
@@ -22,6 +23,7 @@ INSERT INTO core.return_reason (reason_id, reason_code, reason_name, is_quality)
 VALUES (-1, 'NIEZNANA', 'Nieznana przyczyna', FALSE) ON CONFLICT DO NOTHING;
 
 -- Korekta sprzedaży zgodna z pozycją sprawy (B-16, FR-08, DEF-RT04) ---------------------------------
+-- Sprawdzamy stan z końca transakcji: korekta mogła się w niej zmienić kilka razy albo zostać usunięta.
 -- FOR SHARE: równoległa zmiana rozstrzygnięcia czeka, aż korekta zostanie zapisana, i odwrotnie.
 
 CREATE OR REPLACE FUNCTION core.check_sales_correction() RETURNS trigger
@@ -30,9 +32,13 @@ AS $$
 DECLARE
     v_rma  core.rma_line%ROWTYPE;
 BEGIN
+    SELECT * INTO NEW FROM core.sales_correction WHERE correction_id = NEW.correction_id;
+    IF NOT FOUND THEN
+        RETURN NULL;
+    END IF;
     SELECT * INTO v_rma FROM core.rma_line WHERE rma_line_id = NEW.rma_line_id FOR SHARE;
     IF NOT FOUND THEN
-        RETURN NEW;
+        RETURN NULL;
     END IF;
 
     IF v_rma.order_line_id <> NEW.order_line_id THEN
@@ -57,12 +63,13 @@ BEGIN
                         NEW.quantity, NEW.rma_line_id, v_rma.quantity
               USING ERRCODE = 'check_violation';
     END IF;
-    RETURN NEW;
+    RETURN NULL;
 END $$;
 
 DROP TRIGGER IF EXISTS sales_correction_rma_fr08 ON core.sales_correction;
-CREATE TRIGGER sales_correction_rma_fr08
-    BEFORE INSERT OR UPDATE OF order_line_id, rma_line_id, approved_on, quantity ON core.sales_correction
+CREATE CONSTRAINT TRIGGER sales_correction_rma_fr08
+    AFTER INSERT OR UPDATE OF order_line_id, rma_line_id, approved_on, quantity ON core.sales_correction
+    DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION core.check_sales_correction();
 
 -- Późniejsza zmiana pozycji sprawy, do której jest już korekta (DEF-RT02, DEF-RT04) ------------------
@@ -96,44 +103,82 @@ CREATE CONSTRAINT TRIGGER rma_line_change_fr08
     DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION core.check_rma_change_keeps_correction();
 
--- Przeniesienie pozycji do innego zamówienia (B-16, DEF-RT01) --------------------------------------
--- Migracja 009 pilnuje zmiany zamówienia w paczce i sprawie. Tu pilnujemy zmiany z trzeciej strony: w samej pozycji.
+-- Pozycja, paczka i sprawa z tego samego zamówienia (B-16, DEF-RT01, CR-05) ---------------------------
+-- Jedna funkcja dla pięciu tabel. Działa przy COMMIT i sprawdza stan końcowy wokół zmienionego wiersza, więc
+-- pozycję, paczkę i sprawę można przenieść do innego zamówienia w dowolnej kolejności. Zastępuje wyzwalacze
+-- BEFORE z migracji 009, które odrzucały pierwszą z tych zmian, zanim transakcja doszła do spójnego stanu.
 
-CREATE OR REPLACE FUNCTION core.check_line_order_change() RETURNS trigger
+CREATE OR REPLACE FUNCTION core.check_same_order_b16() RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 DECLARE
-    v_parent  text;
+    v_row       jsonb := to_jsonb(NEW);
+    v_line      bigint := (v_row ->> 'order_line_id')::bigint;
+    v_shipment  bigint := (v_row ->> 'shipment_id')::bigint;
+    v_case      bigint := (v_row ->> 'rma_case_id')::bigint;
+    v_problem   record;
 BEGIN
-    SELECT x.parent INTO v_parent
-    FROM (SELECT format('paczka %s', s.shipment_id) AS parent
-          FROM core.sales_order_line AS l
-          JOIN core.shipment_line AS sl USING (order_line_id)
+    SELECT x.parent, x.order_line_id, x.parent_order, x.line_order INTO v_problem
+    FROM (SELECT format('paczka %s', s.shipment_id) AS parent, l.order_line_id, s.order_id AS parent_order,
+                 l.order_id AS line_order
+          FROM core.shipment_line AS sl
           JOIN core.shipment AS s USING (shipment_id)
-          WHERE l.order_line_id = NEW.order_line_id AND s.order_id <> l.order_id
+          JOIN core.sales_order_line AS l USING (order_line_id)
+          WHERE s.order_id <> l.order_id
+            AND (sl.shipment_id = v_shipment OR sl.order_line_id = v_line)
           UNION ALL
-          SELECT format('sprawa RMA %s', c.rma_case_id)
-          FROM core.sales_order_line AS l
-          JOIN core.rma_line AS r USING (order_line_id)
+          SELECT format('sprawa RMA %s', c.rma_case_id), l.order_line_id, c.order_id, l.order_id
+          FROM core.rma_line AS r
           JOIN core.rma_case AS c USING (rma_case_id)
-          WHERE l.order_line_id = NEW.order_line_id AND c.order_id <> l.order_id) AS x
+          JOIN core.sales_order_line AS l USING (order_line_id)
+          WHERE c.order_id <> l.order_id
+            AND (r.rma_case_id = v_case OR r.order_line_id = v_line)) AS x
     LIMIT 1;
     IF FOUND THEN
-        RAISE EXCEPTION 'B-16: pozycję % przeniesiono do innego zamówienia, a % nadal wskazuje poprzednie',
-                        NEW.order_line_id, v_parent
+        RAISE EXCEPTION 'B-16: % należy do zamówienia %, a jej pozycja % do zamówienia %',
+                        v_problem.parent, v_problem.parent_order, v_problem.order_line_id, v_problem.line_order
               USING ERRCODE = 'check_violation';
     END IF;
     RETURN NULL;
 END $$;
 
+DROP TRIGGER IF EXISTS shipment_line_same_order_b16 ON core.shipment_line;
+CREATE CONSTRAINT TRIGGER shipment_line_same_order_b16
+    AFTER INSERT OR UPDATE OF shipment_id, order_line_id ON core.shipment_line
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION core.check_same_order_b16();
+
+DROP TRIGGER IF EXISTS rma_line_same_order_b16 ON core.rma_line;
+CREATE CONSTRAINT TRIGGER rma_line_same_order_b16
+    AFTER INSERT OR UPDATE OF rma_case_id, order_line_id ON core.rma_line
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION core.check_same_order_b16();
+
+DROP TRIGGER IF EXISTS shipment_order_change_b16 ON core.shipment;
+CREATE CONSTRAINT TRIGGER shipment_order_change_b16
+    AFTER UPDATE OF order_id ON core.shipment
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION core.check_same_order_b16();
+
+DROP TRIGGER IF EXISTS rma_case_order_change_b16 ON core.rma_case;
+CREATE CONSTRAINT TRIGGER rma_case_order_change_b16
+    AFTER UPDATE OF order_id ON core.rma_case
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION core.check_same_order_b16();
+
 DROP TRIGGER IF EXISTS sales_order_line_order_change_b16 ON core.sales_order_line;
 CREATE CONSTRAINT TRIGGER sales_order_line_order_change_b16
     AFTER UPDATE OF order_id ON core.sales_order_line
     DEFERRABLE INITIALLY DEFERRED
-    FOR EACH ROW EXECUTE FUNCTION core.check_line_order_change();
+    FOR EACH ROW EXECUTE FUNCTION core.check_same_order_b16();
 
--- Kontrole jakości (R-07: co najmniej 10, mamy 22) ------------------------------------------------
--- Pełna definicja z 009 z czterema nowymi kontrolami na końcu (od J-14 do J-17) i dopuszczoną rozbieżnością RZ-10 w J-03.
+-- Funkcje poprzednich wyzwalaczy B-16 nie są już używane.
+DROP FUNCTION IF EXISTS core.check_line_same_order();
+DROP FUNCTION IF EXISTS core.check_order_change_keeps_lines();
+DROP FUNCTION IF EXISTS core.check_line_order_change();
+
+-- Kontrole jakości (R-07: co najmniej 10, mamy 25) ------------------------------------------------
+-- Pełna definicja z 009 z siedmioma nowymi kontrolami na końcu (od J-14 do J-20) i dopuszczoną rozbieżnością RZ-10 w J-03.
 -- Kody B-xx pochodzą z katalogu błędów (etap 5), kody J-xx to kontrole spójności core i mart.
 CREATE OR REPLACE FUNCTION core.quality_check()
 RETURNS TABLE (rule_code varchar, rule_name text, violations bigint, example text)
@@ -205,9 +250,11 @@ AS $$
     UNION ALL
     -- J-03: prowizja pozycji i nieprzypisana równa prowizji zamówienia ze źródła, co do grosza (FR-29).
     -- Gdy źródło podało obie kwoty i się różnią, obowiązują pozycje (RZ-10). Taka różnica nie jest naruszeniem,
-    -- jeśli dokładnie ta kwota jest w uzgodnieniu dla finansów (FR-30). Inaczej jeden rekord blokowałby publikację.
+    -- jeśli to zamówienie jest w uzgodnieniu dla finansów (FR-30) z tymi samymi kwotami: źródłową, raportowaną i różnicą.
+    -- Wpis z inną kwotą, np. stary z poprzedniego ładowania, nie wystarcza (CR-01).
     SELECT 'J-03', 'prowizja pozycji + nieprzypisana różna od prowizji ze źródła (FR-29)', count(*), min(x.order_number)
-    FROM (SELECT c.channel_code, o.order_number,
+    FROM (SELECT c.channel_code, o.order_number, o.source_commission_pln,
+                 coalesce(sum(l.commission_pln), 0) + o.unassigned_commission_pln AS reported_pln,
                  o.source_commission_pln - coalesce(sum(l.commission_pln), 0) - o.unassigned_commission_pln AS difference_pln
           FROM core.sales_order AS o
           JOIN core.channel AS c USING (channel_id)
@@ -216,8 +263,12 @@ AS $$
           GROUP BY c.channel_code, o.order_id, o.order_number, o.source_commission_pln, o.unassigned_commission_pln) AS x
     WHERE x.difference_pln <> 0
       AND NOT EXISTS (SELECT 1 FROM mart.fact_source_reconciliation AS u
+                      JOIN mart.dim_channel AS d USING (channel_key)
                       WHERE u.reason_code = 'RZ-10'
+                        AND d.channel_code = x.channel_code
                         AND u.source_record_id = x.channel_code || '|' || x.order_number
+                        AND u.source_amount_pln = x.source_commission_pln
+                        AND u.reported_amount_pln = x.reported_pln
                         AND u.difference_pln = x.difference_pln)
     UNION ALL
     -- J-04: koszt pozycji z wersji ważnej w dniu złożenia, status zgodny z pełnością kosztu (ADR-004, FR-04)
@@ -336,11 +387,16 @@ AS $$
     JOIN core.rma_line AS r USING (rma_line_id)
     WHERE k.quantity <> r.quantity
     UNION ALL
-    -- J-16: korekty w mart takie same jak w core: komplet wierszy, pozycja, dzień, sztuki i kwoty (NFR-02)
+    -- J-16: korekty w mart takie same jak w core: komplet wierszy, pozycja, dzień, sztuki i kwoty (NFR-02).
+    -- Kanał, produkt, klient i dzień sprzedaży jak w pierwotnej pozycji: wersja produktu i klienta z dnia złożenia,
+    -- dzień sprzedaży z pierwszej płatności (ADR-003, ADR-004, CR-02).
     SELECT 'J-16', 'korekta w mart inna niż w core albo brak jednej z nich (NFR-02)', count(*),
            min(coalesce(k.correction_id, f.correction_id))::text
     FROM core.sales_correction AS k
     FULL JOIN mart.fact_sales_correction AS f USING (correction_id)
+    LEFT JOIN core.sales_order_line AS l ON l.order_line_id = k.order_line_id
+    LEFT JOIN core.sales_order AS o ON o.order_id = l.order_id
+    LEFT JOIN core.channel AS ch ON ch.channel_id = o.channel_id
     WHERE k.correction_id IS NULL
        OR f.correction_id IS NULL
        OR f.order_line_id <> k.order_line_id
@@ -349,6 +405,18 @@ AS $$
        OR f.net_amount_pln <> k.net_amount_pln
        OR f.cogs_reversal_pln IS DISTINCT FROM k.cost_amount_pln
        OR f.returned_to_stock <> k.returned_to_stock
+       OR f.sale_date_key IS DISTINCT FROM core.date_key(core.warsaw_date(o.paid_at))
+       OR NOT EXISTS (SELECT 1 FROM mart.dim_channel AS d
+                      WHERE d.channel_key = f.channel_key AND d.channel_code = ch.channel_code)
+       OR NOT EXISTS (SELECT 1 FROM mart.dim_product AS p
+                      WHERE p.product_key = f.product_key
+                        AND p.sku_id = l.sku_id
+                        AND core.warsaw_date(o.ordered_at) BETWEEN p.valid_from AND coalesce(p.valid_to, 'infinity'))
+       OR NOT EXISTS (SELECT 1 FROM mart.dim_customer AS c
+                      WHERE c.customer_key = f.customer_key
+                        AND c.customer_id = coalesce(o.customer_id, -1)
+                        AND (c.customer_key = -1
+                             OR core.warsaw_date(o.ordered_at) BETWEEN c.valid_from AND coalesce(c.valid_to, 'infinity')))
     UNION ALL
     -- J-17: zatwierdzony zwrot pieniędzy ma korektę; bez niej sprzedaż po korektach jest za wysoka (FR-08).
     -- Pozycja bez decided_on jeszcze nie ma korekty i to nie jest błąd.
@@ -358,6 +426,44 @@ AS $$
     WHERE r.resolution_code = 'refund'
       AND r.decided_on IS NOT NULL
       AND k.correction_id IS NULL
+    UNION ALL
+    -- J-18: prowizja w mart taka sama jak w core: na pozycji, ze źródła i nieprzypisana (FR-29, NFR-02, CR-01)
+    SELECT 'J-18', 'prowizja w mart inna niż w core (FR-29, NFR-02)', count(*), min(x.record_id)
+    FROM (SELECT l.order_line_id::text AS record_id
+          FROM mart.fact_sales_line AS f
+          JOIN core.sales_order_line AS l USING (order_line_id)
+          WHERE f.commission_pln IS DISTINCT FROM l.commission_pln
+          UNION ALL
+          SELECT o.order_number
+          FROM mart.fact_order AS f
+          JOIN core.sales_order AS o USING (order_id)
+          WHERE f.source_commission_pln IS DISTINCT FROM o.source_commission_pln
+             OR f.unassigned_commission_pln <> o.unassigned_commission_pln) AS x
+    UNION ALL
+    -- J-19: kwota i koszt korekty wyliczone z pozycji (FR-08, CR-03). Kwota to wartość netto pozycji razy zwrócone sztuki
+    -- przez sprzedane, w groszach. Przy kilku zwrotach jednej pozycji zaokrąglamy narastająco (kolejno dniem decyzji
+    -- i numerem korekty), więc zwrot wszystkich sztuk daje dokładnie całą wartość pozycji. Koszt odwracamy tylko przy
+    -- powrocie do zapasu sprzedażnego i pełnym koszcie; przy koszcie niepełnym albo jego braku zostaje pusty.
+    SELECT 'J-19', 'kwota, koszt albo powrót do zapasu w korekcie niezgodne z pozycją sprawy (FR-08)', count(*),
+           min(x.correction_id)::text
+    FROM (SELECT k.correction_id, k.quantity, k.net_amount_pln, k.cost_amount_pln, k.returned_to_stock,
+                 l.quantity AS line_quantity, l.line_net_pln, l.unit_cost_pln, l.cost_status, r.returned_to_sale_on,
+                 sum(k.quantity) OVER (PARTITION BY k.order_line_id ORDER BY k.approved_on, k.correction_id) AS returned_quantity
+          FROM core.sales_correction AS k
+          JOIN core.sales_order_line AS l USING (order_line_id)
+          JOIN core.rma_line AS r USING (rma_line_id)) AS x
+    WHERE x.net_amount_pln <> round(x.line_net_pln * (x.returned_quantity - x.quantity) / x.line_quantity, 2)
+                              - round(x.line_net_pln * x.returned_quantity / x.line_quantity, 2)
+       OR x.returned_to_stock <> (x.returned_to_sale_on IS NOT NULL)
+       OR x.cost_amount_pln IS DISTINCT FROM (CASE WHEN x.returned_to_stock AND x.cost_status = 'pełny'
+                                                   THEN -x.unit_cost_pln * x.quantity END)
+    UNION ALL
+    -- J-20: przyczyna zgłoszona i zweryfikowana w mart taka sama jak w core, rekord -1 dla nieznanej (RZ-04, CR-04)
+    SELECT 'J-20', 'przyczyna zwrotu w mart inna niż w core (NFR-02)', count(*), min(f.rma_line_id)::text
+    FROM mart.fact_rma_line AS f
+    JOIN core.rma_line AS r USING (rma_line_id)
+    WHERE f.reported_reason_key <> coalesce(r.reported_reason_id, -1)
+       OR f.verified_reason_key <> coalesce(r.verified_reason_id, -1)
 $$;
 
 -- Blokada publikacji (DEF-RT01, DEF-RT02) ----------------------------------------------------------
@@ -383,22 +489,22 @@ END $$;
 -- Uprawnienia: funkcje core są dla transformacji (ADR-002) ---------------------------------------
 
 REVOKE ALL ON FUNCTION core.check_sales_correction(), core.check_rma_change_keeps_correction(),
-                       core.check_line_order_change(), core.quality_check(), core.assert_quality()
+                       core.check_same_order_b16(), core.quality_check(), core.assert_quality()
     FROM public;
 GRANT EXECUTE ON FUNCTION core.check_sales_correction(), core.check_rma_change_keeps_correction(),
-                          core.check_line_order_change(), core.quality_check(), core.assert_quality()
+                          core.check_same_order_b16(), core.quality_check(), core.assert_quality()
     TO gb_transform;
 
 -- Opisy (NFR-12) ----------------------------------------------------------------------------------
 
 COMMENT ON FUNCTION core.check_sales_correction() IS
-    'Wyzwalacz B-16 i FR-08: korekta tylko do pozycji sprawy z refund, z jej dniem decyzji i liczbą sztuk';
+    'Wyzwalacz B-16 i FR-08 (przy COMMIT): korekta tylko do pozycji sprawy z refund, z jej dniem decyzji i liczbą sztuk';
 COMMENT ON FUNCTION core.check_rma_change_keeps_correction() IS
     'Wyzwalacz FR-08 (przy COMMIT): zmiana pozycji sprawy nie zostawia niezgodnej z nią korekty';
-COMMENT ON FUNCTION core.check_line_order_change() IS
-    'Wyzwalacz B-16 (przy COMMIT): pozycja przeniesiona do innego zamówienia nie zostaje w paczce ani sprawie poprzedniego';
+COMMENT ON FUNCTION core.check_same_order_b16() IS
+    'Wyzwalacz B-16 (przy COMMIT): pozycja, jej paczka i sprawa RMA należą do tego samego zamówienia po każdej zmianie';
 COMMENT ON FUNCTION core.quality_check() IS
-    'Kontrole jakości B-03, B-04, B-07, B-08, B-16 i J-01–J-17; poprawny przebieg ma same zera (R-07, NFR-02)';
+    'Kontrole jakości B-03, B-04, B-07, B-08, B-16 i J-01–J-20; poprawny przebieg ma same zera (R-07, NFR-02)';
 COMMENT ON FUNCTION core.assert_quality() IS
     'Blokada publikacji: wyjątek, gdy którakolwiek kontrola jakości ma naruszenia; wywołanie na końcu ładowania mart (ADR-005)';
 

@@ -193,6 +193,15 @@ Podstawowe miary (słownik GB-04):
 
 W `fact_sales_correction` kwoty są ujemne. `net_amount_pln` to minus wartość netto zwróconych sztuk, a `cogs_reversal_pln` to minus ich koszt, ale tylko wtedy, gdy sztuka wróciła do zapasu sprzedażnego (FR-08). Dzięki temu suma obu faktów daje wynik po korektach, a sprzedaż pierwotna zostaje bez zmian.
 
+Reguła wyliczenia korekty (FR-08):
+
+- kwota to wartość netto pozycji po rabatach razy liczba zwróconych sztuk przez liczbę sprzedanych, zaokrąglona do grosza;
+- przy kilku zwrotach jednej pozycji zaokrągla się narastająco, kolejno według dnia decyzji i numeru korekty: kwota kolejnego zwrotu to różnica zaokrąglonych wartości po nim i przed nim, więc zwrot wszystkich sztuk daje dokładnie całą wartość pozycji (pozycja 3 szt. za 100 zł: -33,33, -33,34 i -33,33 zł);
+- koszt odwraca się tylko przy powrocie sztuki do zapasu sprzedażnego (`returned_to_sale_on` w sprawie) i pełnym koszcie pozycji: koszt jednostkowy razy liczba sztuk; przy koszcie niepełnym albo jego braku `cogs_reversal_pln` zostaje pusty;
+- kanał, produkt, klient i dzień sprzedaży korekty są takie jak w pierwotnej pozycji sprzedaży.
+
+Tę regułę sprawdzają kontrole J-16 i J-19 (etap 7).
+
 ### Zamówienia złożone i uzgodnienie ze źródłem
 
 ![Mart: zamówienia złożone i uzgodnienie ze źródłem](diagramy/M6-mart-zamowienia-uzgodnienie.png)

@@ -68,6 +68,6 @@ Strefy, tabele, role i RLS opisuje [etap 6: projekt fizyczny](../docs/data-model
 | `006`–`007` | gwiazdy w mart, uprawnienia i RLS |
 | `008` | funkcje dla transformacji i reguła paczek |
 | `009` | poprawki po teście GB-09: dzień decyzji RMA, reguła B-16, EAN, status przy remisie, 18 kontroli jakości (`core.quality_check()`) |
-| `010` | poprawki po reteście GB-09: korekta tylko do sprawy z `refund`, zmiany sprawy i pozycji sprawdzane przy `COMMIT`, 22 kontrole jakości, rekordy `-1` dla nieznanej kampanii i przyczyny, blokada publikacji (`core.assert_quality()`) |
+| `010` | poprawki po reteście GB-09: korekta tylko do sprawy z `refund`, wyzwalacze B-16 i FR-08 sprawdzane przy `COMMIT` w dowolnej kolejności zmian, 25 kontroli jakości, rekordy `-1` dla nieznanej kampanii i przyczyny, blokada publikacji (`core.assert_quality()`) |
 
 Dane demo są syntetyczne. Zawierają zamówienie SKL-000123 z przykładu w etapie 4, zamówienie anulowane przed płatnością i zamówienie z marketplace z prowizją. Testy `t_*.sql` działają w transakcjach zakończonych `ROLLBACK` i nie zmieniają danych.
