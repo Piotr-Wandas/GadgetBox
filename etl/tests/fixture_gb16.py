@@ -203,11 +203,15 @@ def big_files(tag, day, events, stock_rows, warehouses):
             for i in range(events)),
     }
     for w in warehouses:
-        files[f"erp/stock_{w}.csv"] = (
-            {"snapshot_date": day, "warehouse_code": w, "sku_code": f"SKU-{i:07d}",
-             "qty_physical": str(i % 50), "qty_reserved": "0", "qty_available": str(i % 50),
-             "qty_damaged": "0"} for i in range(stock_rows))
+        files[f"erp/stock_{w}.csv"] = _stock_rows(day, w, stock_rows)
     return files
+
+
+def _stock_rows(day, warehouse, count):
+    # Osobna funkcja wiąże kod magazynu od razu (generator w pętli widziałby ostatni kod).
+    return ({"snapshot_date": day, "warehouse_code": warehouse, "sku_code": f"SKU-{i:07d}",
+             "qty_physical": str(i % 50), "qty_reserved": "0", "qty_available": str(i % 50),
+             "qty_damaged": "0"} for i in range(count))
 
 
 def write_big_delivery(root, day, tag, events, stock_rows, warehouses):

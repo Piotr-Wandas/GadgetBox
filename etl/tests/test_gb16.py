@@ -12,7 +12,7 @@ from pathlib import Path
 from etl.config.contracts import CONTRACTS, STOCK, TERYT, all_contracts, resolve
 from etl.extract.delivery import DeliveryError, check_file, inspect_delivery, records, sha256
 from etl.extract.formats import WRONG_TYPE, JsonlReader
-from etl.tests.fixture_gb16 import encode, gb11_files, gb12_files, write_delivery
+from etl.tests.fixture_gb16 import big_files, encode, gb11_files, gb12_files, write_delivery
 from etl.validation.technical import typed, valid, validate_records
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -388,6 +388,12 @@ class ManifestTests(unittest.TestCase):
         item.path.write_bytes(b"zmienione")
         self.assertEqual(sha256(raw), item.digest)
         self.assertEqual(len(list(records(item, raw))), 2)
+
+    def test_big_fixture_stock_files_keep_their_warehouse(self):
+        # Regresja: generator w pętli wiązał kod ostatniego magazynu dla wszystkich plików.
+        files = big_files("T", DAY, 0, 2, ("W1", "W2"))
+        for code in ("W1", "W2"):
+            self.assertEqual({r["warehouse_code"] for r in files[f"erp/stock_{code}.csv"]}, {code})
 
 
 @unittest.skipUnless(GB11_SAMPLE.is_dir(), "Brak próbki GB-11 (PR #10 nie jest scalony).")

@@ -81,6 +81,7 @@ def synthetic(args):
         generated = time.perf_counter() - began
         size = sum(p.stat().st_size for p in directory.rglob("*") if p.is_file())
         result = _import(directory.parent, args.day, args.day, args.out.with_name(args.out.stem + "_import.json"))
+        result["root"] = "<katalog tymczasowy>"  # bez ścieżki konta użytkownika w raporcie
     return {"mode": "synthetic", "rows": rows, "bytes": size, "generate_s": round(generated, 2),
             "run": result}
 
