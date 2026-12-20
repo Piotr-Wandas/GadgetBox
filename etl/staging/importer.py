@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 from etl import __version__
 from etl.config.contracts import GENERATORS, all_contracts
-from etl.extract.delivery import DeliveryError, check_file, inspect_delivery, recheck_manifest, records, source_hints
+from etl.extract.delivery import DeliveryError, inspect_delivery, load_bytes, recheck_manifest, records, source_hints
 from etl.validation.technical import validate_records
 
 # Jeden klucz dla wspólnego potoku. Każdy zapis load_run (import, przyszła
@@ -166,8 +166,8 @@ def _load_file(conn, delivery, delivery_id, run, item, raw, info):
         sql.SQL("SELECT count(*) FROM staging.{} WHERE load_file_id=%s").format(
             sql.Identifier(spec.table)), (file_id,)).fetchone()[0]
     logged = conn.execute(
-        "SELECT count(*) FROM staging.reject_log WHERE load_file_id=%s",
-        (file_id,)).fetchone()[0]
+        "SELECT count(*) FROM staging.reject_log WHERE run_id=%s AND load_file_id=%s",
+        (run, file_id)).fetchone()[0]
     if (actual, logged) != figures[1:] or written != figures[1] or figures[0] != item.count:
         raise RuntimeError("Niezgodny zapis staging lub reject_log.")
     codes = defaultdict(int)
@@ -233,8 +233,9 @@ def import_delivery(conn, directory, *, _fail_after_files=None, _after_file=None
                     spec = item.spec
                     run = runs[spec.source]
                     total = counts[(run, spec.table)]
-                    # Kontrola bajtów, liczności i nagłówka także dla pomijanego pliku.
-                    raw = check_file(item)
+                    # Ponowna kontrola SHA-256 w transakcji, także dla pomijanego pliku. Te same
+                    # bajty co w preflight mają tę samą liczność i nagłówek (sprawdzone przed zapisem).
+                    raw = load_bytes(item)
                     existing = _existing(conn, item)
                     info = {"file": item.relative, "hash": item.digest, "scope_code": item.scope,
                             "manifest_rows": item.count, "run_id": run, "table": spec.table,
