@@ -1,14 +1,13 @@
-"""Odczyt i preflight manifestu. Bez zapisu do źródła."""
-import csv
+"""Odczyt i preflight manifestu dostawy GB-10/11/12. Bez zapisu do źródła."""
 import hashlib
-import io
 import json
 import re
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from etl.config.contracts import CONTRACTS, Contract
+from etl.config.contracts import GENERATORS, SOURCES, Contract, resolve
+from etl.extract.formats import FormatError, reader_for
 
 
 def sha256(raw):
@@ -30,6 +29,7 @@ class InputFile:
     digest: str
     count: int
     spec: Contract
+    scope: str = ""
 
 
 @dataclass(frozen=True)
@@ -42,9 +42,13 @@ class Delivery:
     seed: int
     files: tuple[InputFile, ...]
 
+    @property
+    def sources(self):
+        return sorted({f.spec.source for f in self.files})
+
 
 def source_hints(directory):
-    sources = [s for s in ("erp", "marketplace", "shop") if (directory / s).is_dir()]
+    sources = [s for s in SOURCES if (Path(directory) / s).is_dir()]
     return sources or ["manifest"]
 
 
@@ -52,10 +56,9 @@ def _file_error(code, item, message):
     return DeliveryError(code, message, item.spec.source, item.spec.table, item.relative)
 
 
-def read_csv(item):
-    """Czyta dokładnie te bajty, które deklaruje manifest; zwraca rekordy bez nagłówka."""
+def load_bytes(item):
+    """Bajty pliku zgodne z hashem manifestu; ponowna kontrola także w transakcji."""
     try:
-        # Kontrola także przy ponownym odczycie w transakcji.
         if item.path.is_symlink() or item.path.parent.is_symlink():
             raise _file_error("T-06", item, "Dowiązanie w ścieżce pliku.")
         raw = item.path.read_bytes()
@@ -63,28 +66,35 @@ def read_csv(item):
         raise _file_error("T-06", item, "Nie można odczytać deklarowanego pliku.") from exc
     if sha256(raw) != item.digest:
         raise _file_error("T-06", item, "Niezgodny SHA-256.")
+    return raw
+
+
+def check_file(item):
+    """Hash, liczność i nagłówek (T-01/T-06). Zwraca zweryfikowane bajty."""
+    raw = load_bytes(item)
     try:
-        if raw.startswith(b"\xef\xbb\xbf"):
-            raise _file_error(None, item, "CSV ma BOM, kontrakt wymaga UTF-8 bez BOM.")
-        reader = csv.reader(io.StringIO(raw.decode("utf-8"), newline=""), strict=True)
-        header = next(reader, [])
-        rows = list(reader)
-    except (UnicodeError, csv.Error) as exc:
-        raise _file_error(None, item, "Niepoprawna składnia CSV albo kodowanie.") from exc
-    if len(rows) != item.count:
+        count, header_error = reader_for(item.spec).inspect(item.spec, raw)
+    except FormatError as exc:
+        raise _file_error(exc.code, item, str(exc)) from exc
+    if count != item.count:
         raise _file_error("T-06", item, "Liczba rekordów różna od manifestu.")
-    required = {f.name for f in item.spec.fields if f.required}
-    missing = required - set(header)
-    if missing:
-        raise _file_error("T-01", item, "Brak wymaganych kolumn: " + ", ".join(sorted(missing)))
-    if len(header) != len(set(header)) or set(header) - set(item.spec.headers):
-        raise _file_error(None, item, "Powtórzone lub nieznane nagłówki; wymagane uzgodnienie.")
-    return header, rows
+    if header_error is not None:
+        raise _file_error(header_error.code, item, str(header_error))
+    return raw
 
 
-def inspect_delivery(directory):
-    directory = Path(directory)
-    mp = directory / "manifest.json"
+def records(item, raw):
+    """Rekordy pliku z bajtów zwróconych przez check_file()."""
+    return reader_for(item.spec).records(item.spec, raw)
+
+
+def read_csv(item):
+    """Zgodność z API GB-14: nagłówek i rekordy CSV po pełnej kontroli pliku."""
+    raw = check_file(item)
+    return reader_for(item.spec).header_rows(item.spec, raw)
+
+
+def _manifest(directory, mp):
     try:
         if directory.is_symlink() or mp.is_symlink():
             raise DeliveryError("T-06", "Dowiązanie w ścieżce dostawy.")
@@ -94,6 +104,14 @@ def inspect_delivery(directory):
         raise DeliveryError("T-07", "Brak czytelnej deklaracji danych syntetycznych.") from exc
     if not isinstance(manifest, dict) or manifest.get("synthetic") is not True:
         raise DeliveryError("T-07", "Brak synthetic=true.")
+    return raw, manifest
+
+
+def inspect_delivery(directory):
+    """Pełny preflight: manifest, ścieżki, właściciel pliku, hash, liczność, nagłówki."""
+    directory = Path(directory)
+    mp = directory / "manifest.json"
+    raw, manifest = _manifest(directory, mp)
     try:
         day = date.fromisoformat(manifest["data_day"])
         if day.isoformat() != directory.name or day.isoformat() != manifest["data_day"]:
@@ -106,8 +124,10 @@ def inspect_delivery(directory):
             raise ValueError
     except (KeyError, TypeError, ValueError) as exc:
         raise DeliveryError("T-06", "Niezgodne metadane manifestu lub dzień danych.") from exc
-    if manifest.get("generator") != "GB-10":
-        raise DeliveryError(None, "GB-14 obsługuje manifest GB-10; GB-16 rozszerzy adaptery.")
+    generator = manifest.get("generator")
+    if generator not in GENERATORS:
+        # Kod generatora nie należy do T-06/T-07; dostawa nie jest importowana.
+        raise DeliveryError(None, "Nieznany generator manifestu (GB-09: GB-10, GB-11, GB-12).")
     files = []
     seen = set()
     for entry in manifest["files"]:
@@ -115,8 +135,13 @@ def inspect_delivery(directory):
             raise DeliveryError("T-06", "Nieprawidłowy wpis pliku w manifeście.")
         relative = entry.get("path")
         # Ścisła allowlista jednocześnie chroni przed ../ i ścieżkami bezwzględnymi.
-        if not isinstance(relative, str) or relative not in CONTRACTS:
+        resolved = resolve(relative)
+        if resolved is None:
             raise DeliveryError(None, "Nieobsługiwany plik manifestu; nie pomijamy dostawy częściowo.")
+        spec, scope = resolved
+        if generator not in spec.generators:
+            raise DeliveryError(None, "Plik nie należy do generatora manifestu według GB-09.",
+                                spec.source, spec.table, relative)
         if relative in seen:
             raise DeliveryError("T-06", "Powtórzona ścieżka w manifeście.")
         seen.add(relative)
@@ -127,7 +152,7 @@ def inspect_delivery(directory):
         path = directory / relative
         if not path.resolve().is_relative_to(directory.resolve()):
             raise DeliveryError("T-06", "Ścieżka poza katalogiem dostawy.")
-        files.append(InputFile(relative, path, digest, count, CONTRACTS[relative]))
+        files.append(InputFile(relative, path, digest, count, spec, scope))
     actual = {p.relative_to(directory).as_posix() for p in directory.rglob("*")
               if p.is_file() and p != mp}
     if actual != seen:
@@ -136,10 +161,11 @@ def inspect_delivery(directory):
             item = next(f for f in files if f.relative == missing[0])
             raise _file_error("T-06", item, "Brak deklarowanego pliku.")
         raise DeliveryError("T-06", "Dostawa ma pliki nieujęte w manifeście.")
-    delivery = Delivery(directory, sha256(raw), day, "GB-10", version, seed,
+    delivery = Delivery(directory, sha256(raw), day, generator, version, seed,
                         tuple(sorted(files, key=lambda x: x.relative)))
+    # Walidacja krytyczna wszystkich plików przed zapisem danych.
     for item in delivery.files:
-        read_csv(item)
+        check_file(item)
     return delivery
 
 
