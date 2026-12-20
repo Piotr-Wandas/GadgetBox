@@ -1,0 +1,241 @@
+product_id,product_name,category_id,subcategory_id,brand_id,is_bundle,is_seasonal,launch_date,discontinued_date,status
+1,Słuchawki douszne Yonder Edge 189,1,1,30,false,false,2025-10-11,,aktywny
+2,Słuchawki nauszne Voltix Pulse 487,1,2,1,false,false,2026-08-10,,aktywny
+3,Słuchawki gamingowe Tavora Max 454,1,3,25,false,false,2026-09-18,,aktywny
+4,Słuchawki nauszne Yonder Pulse 305,1,2,30,false,false,2025-10-30,,aktywny
+5,Słuchawki przewodowe Technofox Spark 874,1,4,9,false,false,2026-09-23,,aktywny
+6,Słuchawki gamingowe Voltix Prime 808,1,3,1,false,false,2026-05-31,,aktywny
+7,Słuchawki nauszne Linara Edge 379,1,2,6,false,false,2026-09-14,,aktywny
+8,Słuchawki douszne Novabyte Pulse 122,1,1,17,false,false,2025-02-23,,aktywny
+9,Słuchawki douszne Tavora Wave 713,1,1,25,false,false,2026-08-25,,aktywny
+10,Słuchawki gamingowe Voltix Lite 297,1,3,1,false,false,2025-08-05,,aktywny
+11,Słuchawki douszne Voltix Edge 731,1,1,1,false,false,2026-08-21,,aktywny
+12,Słuchawki douszne Voltix Nova 496,1,1,1,false,false,2025-01-07,,aktywny
+13,Słuchawki douszne Linara Zen 372,1,1,6,false,false,2024-11-12,,aktywny
+14,Słuchawki gamingowe Yonder Zen 245,1,3,30,false,false,2026-09-05,,aktywny
+15,Słuchawki nauszne Yonder Pulse 724,1,2,30,false,false,2025-04-20,,aktywny
+16,Słuchawki douszne Tavora Prime 893,1,1,25,false,false,2025-04-04,,aktywny
+17,Słuchawki douszne Yonder Volt 675,1,1,30,false,false,2025-11-22,,aktywny
+18,Słuchawki gamingowe Tavora Edge 141,1,3,25,false,false,2026-09-03,,aktywny
+19,Słuchawki gamingowe Wavetone Spark 201,1,3,14,false,false,2025-09-01,,aktywny
+20,Słuchawki nauszne Linara Zen 362,1,2,6,false,false,2026-09-29,,aktywny
+21,Słuchawki nauszne Linara Flex 742,1,2,6,false,false,2025-05-20,,aktywny
+22,Słuchawki nauszne Wavetone Echo 860,1,2,14,false,false,2026-06-30,,aktywny
+23,Słuchawki nauszne Technofox Nova 440,1,2,9,false,false,2026-06-22,,aktywny
+24,Słuchawki nauszne Fluxor Spark 394,1,2,22,false,false,2026-01-07,,aktywny
+25,Słuchawki gamingowe Yonder Orbit 303,1,3,30,false,false,2025-11-28,,aktywny
+26,Słuchawki gamingowe Yonder Echo 855,1,3,30,false,false,2025-10-10,,aktywny
+27,Słuchawki przewodowe Voltix Pulse 543,1,4,1,false,false,2025-11-15,,aktywny
+28,Słuchawki douszne Wavetone Pulse 540,1,1,14,false,false,2024-12-15,,aktywny
+29,Słuchawki gamingowe Fluxor Echo 170,1,3,22,false,false,2025-03-14,,aktywny
+30,Słuchawki przewodowe Tavora Orbit 108,1,4,25,false,false,2025-12-29,,aktywny
+31,Słuchawki douszne Linara Prime 163,1,1,6,false,false,2026-09-16,,aktywny
+32,Słuchawki nauszne Yonder Echo 239,1,2,30,false,false,2025-01-14,,aktywny
+33,Słuchawki przewodowe Voltix Lite 273,1,4,1,false,false,2026-09-29,,aktywny
+34,Ładowarka samochodowa Orbitek Orbit 351,2,7,10,false,false,2025-01-10,,aktywny
+35,Ładowarka samochodowa Skyvolt Edge 685,2,7,18,false,false,2025-07-27,,aktywny
+36,Ładowarka sieciowa Orbitek Lite 127,2,6,10,false,false,2024-09-16,,aktywny
+37,Ładowarka samochodowa Auralis Core 284,2,7,2,false,false,2024-12-24,,aktywny
+38,Ładowarka samochodowa Brightly Aero 966,2,7,7,false,false,2024-10-24,,aktywny
+39,Powerbank Cobaltio Orbit 267,2,8,23,false,true,2024-12-04,,aktywny
+40,Ładowarka sieciowa Orbitek Spark 549,2,6,10,false,false,2025-07-11,,aktywny
+41,Powerbank Auralis Flex 592,2,8,2,false,true,2025-05-13,,aktywny
+42,Ładowarka sieciowa Orbitek Aero 972,2,6,10,false,false,2026-09-18,,aktywny
+43,Powerbank Cobaltio Core 215,2,8,23,false,true,2025-07-26,,aktywny
+44,Ładowarka sieciowa Quantix Nova 312,2,6,26,false,false,2025-05-10,,aktywny
+45,Powerbank Cobaltio Echo 816,2,8,23,false,false,2025-04-13,,aktywny
+46,Ładowarka bezprzewodowa Quantix Nova 881,2,9,26,false,false,2026-06-24,,aktywny
+47,Ładowarka bezprzewodowa Auralis Nova 936,2,9,2,false,false,2026-04-15,,aktywny
+48,Ładowarka sieciowa Klarix Max 539,2,6,15,false,false,2026-09-30,,aktywny
+49,Ładowarka bezprzewodowa Auralis Orbit 138,2,9,2,false,false,2026-09-08,,aktywny
+50,Ładowarka bezprzewodowa Klarix Aero 211,2,9,15,false,false,2025-07-17,,aktywny
+51,Ładowarka samochodowa Orbitek Wave 720,2,7,10,false,false,2025-02-04,,aktywny
+52,Ładowarka sieciowa Orbitek Max 522,2,6,10,false,false,2026-02-20,,aktywny
+53,Ładowarka bezprzewodowa Klarix Echo 850,2,9,15,false,false,2026-04-21,,aktywny
+54,Ładowarka bezprzewodowa Orbitek Nova 520,2,9,10,false,false,2026-09-19,,aktywny
+55,Ładowarka samochodowa Quantix Max 187,2,7,26,false,false,2026-09-25,,aktywny
+56,Powerbank Auralis Zen 874,2,8,2,false,false,2025-07-17,,aktywny
+57,Ładowarka bezprzewodowa Auralis Orbit 806,2,9,2,false,false,2026-09-12,,aktywny
+58,Ładowarka samochodowa Auralis Nova 303,2,7,2,false,false,2026-06-26,,aktywny
+59,Ładowarka sieciowa Auralis Orbit 193,2,6,2,false,false,2024-12-14,,aktywny
+60,Ładowarka samochodowa Klarix Flex 986,2,7,15,false,false,2025-11-23,,aktywny
+61,Ładowarka bezprzewodowa Brightly Wave 545,2,9,7,false,false,2026-09-06,,aktywny
+62,Ładowarka bezprzewodowa Quantix Prime 616,2,9,26,false,false,2025-01-20,,aktywny
+63,Ładowarka sieciowa Skyvolt Wave 589,2,6,18,false,false,2025-03-23,,aktywny
+64,Kabel Lightning Sonique Flex 370,3,12,8,false,false,2025-01-11,,aktywny
+65,Kabel HDMI Boltrix Wave 740,3,13,19,false,false,2025-09-30,,aktywny
+66,Kabel USB-C Boltrix Edge 112,3,11,19,false,false,2026-09-16,,aktywny
+67,Kabel USB-C Sonique Edge 259,3,11,8,false,false,2026-08-19,,aktywny
+68,Adapter Boltrix Nova 152,3,14,19,false,false,2024-11-21,,aktywny
+69,Kabel USB-C Boltrix Nova 854,3,11,19,false,false,2026-08-19,,aktywny
+70,Kabel USB-C Sonique Lite 192,3,11,8,false,false,2025-01-27,,aktywny
+71,Kabel HDMI Nexora Core 729,3,13,3,false,false,2025-12-09,,aktywny
+72,Adapter Sonique Prime 323,3,14,8,false,false,2026-04-21,,aktywny
+73,Kabel Lightning Mintaro Pulse 550,3,12,11,false,false,2026-09-04,,aktywny
+74,Kabel HDMI Sonique Volt 839,3,13,8,false,false,2025-07-23,,aktywny
+75,Kabel HDMI Sonique Lite 144,3,13,8,false,false,2025-08-12,,aktywny
+76,Kabel USB-C Boltrix Nova 683,3,11,19,false,false,2025-09-18,,aktywny
+77,Kabel USB-C Mintaro Echo 827,3,11,11,false,false,2025-02-13,,aktywny
+78,Kabel HDMI Boltrix Flex 917,3,13,19,false,false,2026-02-02,,aktywny
+79,Kabel HDMI Sonique Orbit 743,3,13,8,false,false,2026-09-13,,aktywny
+80,Kabel Lightning Boltrix Prime 949,3,12,19,false,false,2026-09-05,,aktywny
+81,Adapter Rivetto Echo 267,3,14,27,false,false,2026-02-23,,aktywny
+82,Kabel Lightning Boltrix Echo 170,3,12,19,false,false,2026-01-08,,aktywny
+83,Adapter Pixelon Spark 777,3,14,16,false,false,2025-03-26,,aktywny
+84,Kabel USB-C Nexora Nova 397,3,11,3,false,false,2026-09-27,,aktywny
+85,Adapter Sonique Orbit 898,3,14,8,false,false,2026-08-10,,aktywny
+86,Kabel USB-C Sonique Core 809,3,11,8,false,false,2025-12-13,,aktywny
+87,Kabel HDMI Boltrix Echo 633,3,13,19,false,false,2025-11-10,,aktywny
+88,Kabel USB-C Sonique Nova 371,3,11,8,false,false,2025-04-20,,aktywny
+89,Kabel HDMI Rivetto Flex 137,3,13,27,false,false,2024-11-21,,aktywny
+90,Kabel Lightning Mintaro Edge 406,3,12,11,false,false,2026-01-07,,aktywny
+91,Adapter Boltrix Echo 334,3,14,19,false,false,2026-07-01,,aktywny
+92,Kabel HDMI Rivetto Prime 541,3,13,27,false,false,2026-06-18,,aktywny
+93,Kabel USB-C Boltrix Edge 472,3,11,19,false,false,2026-06-28,,aktywny
+94,Kabel HDMI Rivetto Nova 945,3,13,27,false,false,2026-09-07,,aktywny
+95,Kabel Lightning Mintaro Echo 805,3,12,11,false,false,2026-08-21,,aktywny
+96,Kabel USB-C Mintaro Pulse 192,3,11,11,false,false,2026-04-25,,aktywny
+97,Opaska sportowa Ampero Core 550,4,17,12,false,false,2025-02-01,,aktywny
+98,Zegarek dziecięcy Echolux Flex 540,4,19,20,false,false,2025-04-06,,aktywny
+99,Smartwatch Tavora Volt 598,4,16,25,false,false,2025-02-20,,aktywny
+100,Smartwatch Voltix Pulse 867,4,16,1,false,false,2024-12-22,,aktywny
+101,Smartwatch Tavora Lite 235,4,16,25,false,false,2026-08-10,,aktywny
+102,Smartwatch Technofox Prime 217,4,16,9,false,false,2026-09-10,,aktywny
+103,Zegarek dziecięcy Echolux Spark 633,4,19,20,false,false,2026-09-15,,aktywny
+104,Opaska sportowa Technofox Zen 315,4,17,9,false,false,2025-12-19,,aktywny
+105,Smartwatch Novabyte Echo 411,4,16,17,false,false,2025-12-16,,aktywny
+106,Opaska sportowa Tavora Orbit 887,4,17,25,false,false,2026-09-13,,aktywny
+107,Opaska sportowa Technofox Max 607,4,17,9,false,false,2026-06-06,,aktywny
+108,Smartwatch Zenbit Pulse 662,4,16,4,false,false,2026-04-19,,aktywny
+109,Smartwatch Sparkon Zen 906,4,16,28,false,false,2026-09-12,,aktywny
+110,Zegarek dziecięcy Echolux Lite 290,4,19,20,false,false,2024-11-16,,aktywny
+111,Pasek do smartwatcha Zenbit Zen 672,4,18,4,false,false,2024-10-17,,aktywny
+112,Zegarek dziecięcy Tavora Wave 831,4,19,25,false,false,2025-04-23,,aktywny
+113,Pasek do smartwatcha Zenbit Aero 879,4,18,4,false,false,2026-09-23,,aktywny
+114,Opaska sportowa Voltix Core 943,4,17,1,false,false,2026-07-01,,aktywny
+115,Pasek do smartwatcha Ampero Flex 529,4,18,12,false,false,2025-03-05,,aktywny
+116,Głośnik przenośny Orbitek Aero 737,5,21,10,false,false,2024-12-28,,aktywny
+117,Głośnik smart Auralis Flex 505,5,24,2,false,false,2026-08-13,,aktywny
+118,Soundbar Quantix Orbit 599,5,23,26,false,false,2026-08-07,,aktywny
+119,Głośniki komputerowe Orbitek Lite 202,5,22,10,false,false,2025-02-01,,aktywny
+120,Głośniki komputerowe Kodiq Echo 687,5,22,5,false,false,2026-08-30,,aktywny
+121,Głośnik przenośny Cableon Orbit 975,5,21,13,false,true,2024-12-11,,aktywny
+122,Głośniki komputerowe Orbitek Nova 296,5,22,10,false,false,2026-04-03,,aktywny
+123,Soundbar Skyvolt Zen 169,5,23,18,false,false,2025-04-22,,aktywny
+124,Soundbar Gadgetia Volt 658,5,23,21,false,false,2025-11-18,,aktywny
+125,Głośnik przenośny Trelio Wave 855,5,21,29,false,true,2026-08-29,,aktywny
+126,Głośnik przenośny Cableon Edge 101,5,21,13,false,false,2025-12-27,,aktywny
+127,Głośnik przenośny Quantix Lite 574,5,21,26,false,true,2025-06-01,,aktywny
+128,Głośnik smart Cableon Echo 705,5,24,13,false,false,2026-02-15,,aktywny
+129,Głośniki komputerowe Orbitek Core 431,5,22,10,false,false,2025-07-22,,aktywny
+130,Głośniki komputerowe Cableon Edge 845,5,22,13,false,false,2025-11-06,,aktywny
+131,Głośniki komputerowe Cableon Echo 201,5,22,13,false,false,2026-08-13,,aktywny
+132,Głośnik smart Orbitek Aero 162,5,24,10,false,false,2024-10-15,,aktywny
+133,Głośnik przenośny Cableon Volt 712,5,21,13,false,false,2025-09-26,,aktywny
+134,Głośnik smart Trelio Wave 871,5,24,29,false,false,2026-04-21,,aktywny
+135,Głośnik przenośny Quantix Wave 636,5,21,26,false,true,2024-10-31,,aktywny
+136,Głośnik smart Orbitek Wave 483,5,24,10,false,false,2026-03-08,,aktywny
+137,Głośniki komputerowe Kodiq Lite 281,5,22,5,false,false,2026-06-16,,aktywny
+138,Głośniki komputerowe Orbitek Spark 562,5,22,10,false,false,2026-08-10,,aktywny
+139,Podkładka pod mysz Rivetto Flex 213,6,30,27,false,false,2026-05-27,,aktywny
+140,Hub USB-C Rivetto Nova 198,6,29,27,false,false,2026-08-10,,aktywny
+141,Podkładka pod mysz Boltrix Flex 320,6,30,19,false,false,2026-02-10,,aktywny
+142,Podkładka pod mysz Linara Max 788,6,30,6,false,false,2026-09-04,,aktywny
+143,Mysz komputerowa Mintaro Echo 172,6,26,11,false,false,2025-10-26,,aktywny
+144,Klawiatura Boltrix Prime 964,6,27,19,false,false,2025-03-29,,aktywny
+145,Kamera internetowa Nexora Core 634,6,28,3,false,false,2026-09-20,,aktywny
+146,Mysz komputerowa Rivetto Zen 140,6,26,27,false,false,2025-01-12,,aktywny
+147,Podkładka pod mysz Boltrix Zen 268,6,30,19,false,false,2026-08-25,,aktywny
+148,Mysz komputerowa Yonder Edge 871,6,26,30,false,false,2026-03-08,,aktywny
+149,Klawiatura Yonder Max 581,6,27,30,false,false,2026-08-06,,aktywny
+150,Hub USB-C Rivetto Core 642,6,29,27,false,false,2026-09-13,,aktywny
+151,Kamera internetowa Rivetto Max 931,6,28,27,false,false,2024-09-17,,aktywny
+152,Podkładka pod mysz Boltrix Volt 778,6,30,19,false,false,2025-02-14,,aktywny
+153,Hub USB-C Wavetone Nova 266,6,29,14,false,false,2025-11-08,,aktywny
+154,Kamera internetowa Linara Prime 229,6,28,6,false,false,2026-09-18,,aktywny
+155,Klawiatura Boltrix Echo 611,6,27,19,false,false,2026-04-27,,aktywny
+156,Klawiatura Boltrix Prime 674,6,27,19,false,false,2026-06-25,,aktywny
+157,Klawiatura Boltrix Echo 111,6,27,19,false,false,2025-08-04,,aktywny
+158,Hub USB-C Rivetto Spark 876,6,29,27,false,false,2025-12-21,,aktywny
+159,Klawiatura Wavetone Pulse 510,6,27,14,false,false,2025-07-31,,aktywny
+160,Mysz komputerowa Rivetto Flex 826,6,26,27,false,false,2026-05-10,,aktywny
+161,Mysz komputerowa Rivetto Flex 708,6,26,27,false,false,2026-09-10,,aktywny
+162,Podkładka pod mysz Rivetto Edge 919,6,30,27,false,false,2026-01-23,,aktywny
+163,Podkładka pod mysz Boltrix Echo 322,6,30,19,false,false,2026-08-23,,aktywny
+164,Mysz komputerowa Yonder Aero 907,6,26,30,false,false,2024-11-19,,aktywny
+165,Klawiatura Boltrix Core 769,6,27,19,false,false,2026-09-10,,aktywny
+166,Kamera internetowa Mintaro Flex 134,6,28,11,false,false,2024-12-28,,aktywny
+167,Podkładka pod mysz Rivetto Nova 771,6,30,27,false,false,2026-09-30,,aktywny
+168,Hub USB-C Yonder Core 320,6,29,30,false,false,2026-01-24,,aktywny
+169,Mysz komputerowa Nexora Volt 380,6,26,3,false,false,2024-11-08,,aktywny
+170,Klawiatura Rivetto Wave 650,6,27,27,false,false,2026-04-20,,aktywny
+171,Podkładka pod mysz Boltrix Edge 379,6,30,19,false,false,2024-10-19,,aktywny
+172,Klawiatura Rivetto Flex 272,6,27,27,false,false,2026-01-09,,aktywny
+173,Hub USB-C Nexora Prime 540,6,29,3,false,false,2025-12-25,,aktywny
+174,Uchwyt na telefon Brightly Zen 329,7,34,7,false,false,2026-06-30,,aktywny
+175,Szkło ochronne Zenbit Max 543,7,33,4,false,false,2024-12-16,,aktywny
+176,Etui na smartfon Klarix Max 761,7,32,15,false,false,2026-05-11,,aktywny
+177,Uchwyt na telefon Brightly Edge 566,7,34,7,false,false,2025-01-16,,aktywny
+178,Uchwyt na telefon Zenbit Pulse 440,7,34,4,false,false,2026-09-18,,aktywny
+179,Karta pamięci microSD Cobaltio Volt 800,7,35,23,false,false,2026-09-02,,aktywny
+180,Uchwyt na telefon Zenbit Wave 272,7,34,4,false,false,2025-01-30,,aktywny
+181,Etui na smartfon Brightly Prime 795,7,32,7,false,false,2026-08-07,,aktywny
+182,Karta pamięci microSD Klarix Prime 575,7,35,15,false,false,2025-07-17,,aktywny
+183,Uchwyt na telefon Brightly Echo 457,7,34,7,false,false,2026-08-15,,aktywny
+184,Karta pamięci microSD Echolux Orbit 206,7,35,20,false,false,2026-04-13,,aktywny
+185,Szkło ochronne Zenbit Prime 623,7,33,4,false,false,2025-01-09,,aktywny
+186,Karta pamięci microSD Zenbit Lite 189,7,35,4,false,false,2025-11-18,,aktywny
+187,Karta pamięci microSD Klarix Max 960,7,35,15,false,false,2026-08-08,,aktywny
+188,Etui na smartfon Brightly Core 914,7,32,7,false,false,2025-06-14,,aktywny
+189,Uchwyt na telefon Sparkon Flex 682,7,34,28,false,false,2025-01-02,,aktywny
+190,Szkło ochronne Cobaltio Volt 424,7,33,23,false,false,2026-02-23,,aktywny
+191,Etui na smartfon Ampero Edge 484,7,32,12,false,false,2026-02-05,,aktywny
+192,Uchwyt na telefon Sparkon Pulse 211,7,34,28,false,false,2024-10-20,,aktywny
+193,Uchwyt na telefon Zenbit Aero 347,7,34,4,false,false,2026-08-07,,aktywny
+194,Uchwyt na telefon Brightly Echo 262,7,34,7,false,false,2025-01-12,,aktywny
+195,Etui na smartfon Klarix Max 541,7,32,15,false,false,2026-08-31,,aktywny
+196,Szkło ochronne Cobaltio Lite 177,7,33,23,false,false,2026-08-04,,aktywny
+197,Karta pamięci microSD Ampero Echo 247,7,35,12,false,false,2025-08-08,,aktywny
+198,Karta pamięci microSD Zenbit Aero 193,7,35,4,false,false,2026-01-01,,aktywny
+199,Karta pamięci microSD Sparkon Aero 593,7,35,28,false,false,2026-05-29,,aktywny
+200,Szkło ochronne Brightly Spark 451,7,33,7,false,false,2026-04-04,,aktywny
+201,Uchwyt na telefon Zenbit Lite 473,7,34,4,false,false,2025-11-26,,aktywny
+202,Uchwyt na telefon Zenbit Edge 904,7,34,4,false,false,2026-08-29,,aktywny
+203,Etui na smartfon Klarix Core 709,7,32,15,false,false,2026-01-08,,aktywny
+204,Etui na smartfon Cobaltio Lite 262,7,32,23,false,false,2026-01-30,,aktywny
+205,Uchwyt na telefon Zenbit Orbit 977,7,34,4,false,false,2026-09-12,,aktywny
+206,Karta pamięci microSD Ampero Max 679,7,35,12,false,false,2026-01-24,,aktywny
+207,Karta pamięci microSD Cobaltio Edge 675,7,35,23,false,false,2026-08-14,,aktywny
+208,Uchwyt na telefon Zenbit Lite 301,7,34,4,false,false,2026-04-19,,aktywny
+209,Szkło ochronne Echolux Spark 714,7,33,20,false,false,2025-07-11,,aktywny
+210,Szkło ochronne Cobaltio Core 197,7,33,23,false,false,2024-10-18,,aktywny
+211,Lokalizator Cableon Flex 667,8,40,13,false,false,2026-02-11,,aktywny
+212,Żarówka smart Kodiq Orbit 481,8,37,5,false,false,2025-06-11,,aktywny
+213,Gniazdko smart Cableon Pulse 646,8,38,13,false,false,2026-03-08,,aktywny
+214,Lokalizator Cableon Flex 741,8,40,13,false,false,2025-11-23,,aktywny
+215,Żarówka smart Cableon Echo 700,8,37,13,false,false,2025-02-09,,aktywny
+216,Żarówka smart Cableon Spark 810,8,37,13,false,false,2025-07-13,,aktywny
+217,Lokalizator Trelio Core 823,8,40,29,false,false,2026-09-19,,aktywny
+218,Lokalizator Cableon Lite 262,8,40,13,false,false,2026-09-27,,aktywny
+219,Lokalizator Gadgetia Lite 318,8,40,21,false,false,2026-09-23,,aktywny
+220,Żarówka smart Cableon Prime 236,8,37,13,false,false,2026-09-20,,aktywny
+221,Żarówka smart Sonique Volt 281,8,37,8,false,false,2025-12-03,,aktywny
+222,Żarówka smart Sonique Volt 657,8,37,8,false,false,2026-08-26,,aktywny
+223,Żarówka smart Sonique Max 773,8,37,8,false,false,2026-08-29,,aktywny
+224,Lokalizator Cableon Echo 526,8,40,13,false,false,2026-09-30,,aktywny
+225,Kamera monitorująca Cableon Zen 934,8,39,13,false,false,2025-09-01,,aktywny
+226,Gniazdko smart Sonique Zen 808,8,38,8,false,false,2026-09-06,,aktywny
+227,Żarówka smart Cableon Nova 340,8,37,13,false,false,2026-09-30,,aktywny
+228,Gniazdko smart Sonique Spark 780,8,38,8,false,false,2025-10-13,,aktywny
+229,Żarówka smart Cableon Core 346,8,37,13,false,false,2026-08-16,,aktywny
+230,Żarówka smart Sonique Aero 373,8,37,8,false,false,2026-06-04,,aktywny
+231,Gniazdko smart Sonique Core 388,8,38,8,false,false,2026-09-02,,aktywny
+232,Żarówka smart Sonique Spark 751,8,37,8,false,false,2026-03-09,,aktywny
+233,Kamera monitorująca Sonique Spark 648,8,39,8,false,false,2026-05-04,,aktywny
+234,Zestaw: Klawiatura Boltrix Echo 111 + Kabel USB-C,6,31,19,true,false,2026-09-27,,aktywny
+235,Zestaw: Kabel USB-C Sonique Nova 371 + Ładowarka bezprzewodowa + Karta pamięci microSD,3,15,8,true,false,2026-06-24,,aktywny
+236,Zestaw: Smartwatch Voltix Pulse 867 + Zegarek dziecięcy + Powerbank,4,20,1,true,false,2025-08-12,,aktywny
+237,Zestaw: Opaska sportowa Ampero Core 550 + Smartwatch,4,20,12,true,false,2026-09-10,,aktywny
+238,Zestaw: Słuchawki nauszne Technofox Nova 440 + Karta pamięci microSD,1,5,9,true,false,2026-07-20,,aktywny
+239,Zestaw: Mysz komputerowa Rivetto Flex 708 + Kabel HDMI + Uchwyt na telefon,6,31,27,true,false,2026-10-01,,aktywny
+240,Zestaw: Kabel USB-C Sonique Nova 371 + Ładowarka bezprzewodowa + Uchwyt na telefon,3,15,8,true,false,2026-04-27,,aktywny

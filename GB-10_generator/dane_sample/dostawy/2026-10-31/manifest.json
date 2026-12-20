@@ -1,0 +1,134 @@
+{
+  "data_day": "2026-10-31",
+  "files": [
+    {
+      "path": "erp/brands.csv",
+      "rows": 30,
+      "sha256": "0ec0daff7be9e040de6acef1d6b2d91744156e7e7896b5ce83eb4748b1e1b0d8"
+    },
+    {
+      "path": "erp/bundle_components.csv",
+      "rows": 19,
+      "sha256": "1801277abbe7f1b770684fc098bb789ed98c624f1f0744733bd228c8df394d86"
+    },
+    {
+      "path": "erp/categories.csv",
+      "rows": 54,
+      "sha256": "c181217b79171203bcfa60e16e2ad31e539dfe78337473e9d26cb2039be5bd8a"
+    },
+    {
+      "path": "erp/control_cases.csv",
+      "rows": 12,
+      "sha256": "5458d5630c56a5f7790db66aeb81921d85f043fa4eb1c1c4df3a3d5f159213a4"
+    },
+    {
+      "path": "erp/products.csv",
+      "rows": 245,
+      "sha256": "f9cdf557cc90f5cfd9d6b2bcdffa69a5a157da8e86d2c12382710b245100fb38"
+    },
+    {
+      "path": "erp/sku_ean.csv",
+      "rows": 418,
+      "sha256": "248935660ea20a7ce6535e8c9abcf4409ef32bc93550512b421067575ad15c36"
+    },
+    {
+      "path": "erp/skus.csv",
+      "rows": 423,
+      "sha256": "0457b82d38796d8852a848a95e25f58ca902b9bd0cea5cbe7a784b3839003af9"
+    },
+    {
+      "path": "marketplace/control_cases.csv",
+      "rows": 15,
+      "sha256": "ffc59b50efa26720a2b83359975b577141f4715e71de48defcf13e8638fe3659"
+    },
+    {
+      "path": "marketplace/customers.csv",
+      "rows": 693,
+      "sha256": "b4587fc4065474a2436cf3313570bebfc43149152941afbd6524104590b3f49e"
+    },
+    {
+      "path": "marketplace/offers.csv",
+      "rows": 329,
+      "sha256": "87a5e9be70f793d3ef19573121f45612d9a7c6a6013541595b4ecb8e144beab7"
+    },
+    {
+      "path": "marketplace/order_lines.csv",
+      "rows": 1894,
+      "sha256": "ce1f89cfcb6472f9adbaf69ffb0854945d6901025c6ea8674439e59579784d75"
+    },
+    {
+      "path": "marketplace/order_status_history.csv",
+      "rows": 3451,
+      "sha256": "66b04382255e6a6a90dd2ff38c8eb31481afaebb9d792948e580ca6f6b4d0c86"
+    },
+    {
+      "path": "marketplace/orders.csv",
+      "rows": 901,
+      "sha256": "93866be6364c23a95ea43f3ceb81ca03b9c239f8a7686a462afe06fc0425fef8"
+    },
+    {
+      "path": "marketplace/payments.csv",
+      "rows": 858,
+      "sha256": "6d6e221536a0d09f1a3a49d67e2f4d85c0b7ae3c6afe5a6351a2859c287b6543"
+    },
+    {
+      "path": "marketplace/prices.csv",
+      "rows": 691,
+      "sha256": "d34b3ba78081335c572ee6af5db39a400d7f5c9408124bfc1ed5158cea21aa5b"
+    },
+    {
+      "path": "marketplace/promotions.csv",
+      "rows": 5,
+      "sha256": "5d30274acc75208869b3bb1eac5aeb4c00341863b8055fb08eb4040b8a203368"
+    },
+    {
+      "path": "shop/control_cases.csv",
+      "rows": 14,
+      "sha256": "4922f862a041ba45ee106952f6f3b85fe46cd721e700a152304eb33db9a93bef"
+    },
+    {
+      "path": "shop/customers.csv",
+      "rows": 797,
+      "sha256": "6f823175d7bb9707ace8b2034280e6c7d38ecc844f64bab045008cecd196b1de"
+    },
+    {
+      "path": "shop/offers.csv",
+      "rows": 418,
+      "sha256": "4f4123e491afd2a33b3496c7d76739ac423ba01fedbe9a04f39b542a15299734"
+    },
+    {
+      "path": "shop/order_lines.csv",
+      "rows": 2622,
+      "sha256": "a99adfb195e93b83cfcdd9e833104133513c0ee6fc835175e516fd5801915e2e"
+    },
+    {
+      "path": "shop/order_status_history.csv",
+      "rows": 4642,
+      "sha256": "604aac1bd8da84b161364a64f2a75af387e6d8db0cb3d234391b89fee013f0a7"
+    },
+    {
+      "path": "shop/orders.csv",
+      "rows": 1217,
+      "sha256": "7d2a7b3de9ac4c1e5858026514e0b8f5f4bb795be821e1832eda54042acfd5e7"
+    },
+    {
+      "path": "shop/payments.csv",
+      "rows": 1146,
+      "sha256": "3c13d972d7b361970814cc961b3b00d10e294d52a10e4c616b3891dc2ec1acac"
+    },
+    {
+      "path": "shop/prices.csv",
+      "rows": 890,
+      "sha256": "5ab2d1a427d342886badb101bc9aa1d9af1d2780d17a61aff77c8d66a472eb42"
+    },
+    {
+      "path": "shop/promotions.csv",
+      "rows": 16,
+      "sha256": "a56526c84a43dff2e2bd77a9cf319b064bc6b48206dc563c67c729d04d60d5dd"
+    }
+  ],
+  "generator": "GB-10",
+  "generator_version": "1.3.0",
+  "seed": 20261201,
+  "synthetic": true
+}
