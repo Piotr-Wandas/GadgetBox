@@ -39,7 +39,7 @@ Każdy test działa w jednej transakcji zakończonej `ROLLBACK`, więc nie zmien
 
 ## Reguły w bazie
 
-Ograniczenia `CHECK` z etapu 6 sprawdzają pojedynczy wiersz. Część reguł wymaga spojrzenia na kilka wierszy albo tabel, dlatego zapisałem je jako funkcje i wyzwalacze.
+Ograniczenia `CHECK` z etapu 6 sprawdzają pojedynczy wiersz. Część reguł wymaga spojrzenia na kilka wierszy albo tabel, dlatego zapisaliśmy je jako funkcje i wyzwalacze.
 
 **Paczki a pozycja zamówienia.** Suma sztuk jednej pozycji we wszystkich paczkach nie może przekroczyć ilości w pozycji. Pilnuje tego wyzwalacz na `core.shipment_line`. Przed sprawdzeniem blokuje wiersz pozycji, więc dwa równoległe ładowania nie przekroczą limitu razem. Pozycja z dwiema sztukami może wyjechać w dwóch paczkach po jednej sztuce, ale trzecia paczka zostanie odrzucona z komunikatem, który podaje obie ilości.
 
@@ -160,7 +160,7 @@ W listopadzie raport pokazuje 100 zł sprzedaży z marketplace, marżę 48 zł l
 | decyzja w innym miesiącu niż weryfikacja | `t_e7_06` | weryfikacja 28.10, decyzja 2.11: korekta -100 zł w listopadzie, sprzedaż w październiku; korekta z dniem weryfikacji jest odrzucana |
 | korekta do sprawy bez zwrotu pieniędzy | `t_e7_07` | przy `rejected`, `replacement` i `repair` korekta jest odrzucana; zmiana `refund` na `rejected` przechodzi tylko razem z usunięciem korekty |
 | późniejsza zmiana dnia decyzji | `t_e7_07` | nowy dzień tylko w sprawie jest odrzucany, w sprawie i korekcie razem przechodzi |
-| pozycja przeniesiona do innego zamówienia | `t_e7_07` | odrzucana, gdy paczka albo sprawa zostaje w poprzednim; przechodzi, gdy wszystko jest przenoszone razem |
+| pozycja przeniesiona do innego zamówienia | `t_e7_07` | odrzucana, gdy paczka albo sprawa zostaje w poprzednim; przechodzi, gdy przenosimy wszystko razem |
 | zatwierdzony zwrot bez korekty | `t_e7_07` | publikacja zatrzymana; zwrot bez dnia decyzji nie wymaga jeszcze korekty |
 | nieznana kampania (RZ-03) i nieznana przyczyna (RZ-04) | `t_e7_07` | zapisują się w core z rekordem `-1` i nie blokują publikacji |
 | rozbieżność prowizji RZ-10 | `t_e7_07` | różnica wpisana do uzgodnienia nie blokuje publikacji, bez wpisu albo z inną kwotą blokuje |
@@ -184,9 +184,9 @@ W katalogu `db`:
 
 `Start` uruchamia serwer, jeśli nie działa, tworzy bazę, wykonuje migracje 001–010, wczytuje dane demo i uruchamia wszystkie testy `t_*.sql`. Przełącznik `-Verbose` pokazuje pełny wynik testów, a przy błędzie skrypt wypisuje go zawsze.
 
-Baza `gadgetbox_dev` założona przed etapem 7 ma jeszcze model startowy, a założona przed 14.12.2026 starszą wersję lejka produktu. `Start` wykrywa oba przypadki i zatrzymuje się z poleceniem, żeby użyć `Reset`. `Reset` usuwa wskazaną bazę i tworzy ją od nowa z danymi demo. Bazę testową usuwam tak samo albo poleceniem `DROP DATABASE`.
+Baza `gadgetbox_dev` założona przed etapem 7 ma jeszcze model startowy, a założona przed 14.12.2026 starszą wersję lejka produktu. `Start` wykrywa oba przypadki i zatrzymuje się z poleceniem, żeby użyć `Reset`. `Reset` usuwa wskazaną bazę i tworzy ją od nowa z danymi demo. Bazę testową usuwamy tak samo albo poleceniem `DROP DATABASE`.
 
-Wynik z 12.12.2026 na PostgreSQL 17.11: `Start` i drugi `Start` na tej samej bazie bez błędów, potem `Reset` od zera, za każdym razem `Testy OK (7)`. Na bazie `gadgetbox_dev` skrypt zatrzymał się przed migracjami z komunikatem o `Reset`. Po poprawce lejka z 14.12.2026 powtórzyłem to samo na bazie tymczasowej, także z wynikiem `Testy OK (7)`. Na bazie ze starszą wersją lejka `Start` zatrzymał się z poleceniem `Reset`.
+Wynik z 12.12.2026 na PostgreSQL 17.11: `Start` i drugi `Start` na tej samej bazie bez błędów, potem `Reset` od zera, za każdym razem `Testy OK (7)`. Na bazie `gadgetbox_dev` skrypt zatrzymał się przed migracjami z komunikatem o `Reset`. Po poprawce lejka z 14.12.2026 powtórzyliśmy to samo na bazie tymczasowej, także z wynikiem `Testy OK (7)`. Na bazie ze starszą wersją lejka `Start` zatrzymał się z poleceniem `Reset`.
 
 Po poprawkach z testu GB-09 (17.12.2026): `Reset` od zera i dwa kolejne `Start` na tej samej bazie, za każdym razem `Testy OK (8)`.
 
