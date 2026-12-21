@@ -55,26 +55,29 @@ jobs:
       - name: Generate full GB-10 history (24 months)
         working-directory: GB-10_generator/kod
         run: |
-          start=$(date +%s)
+          SECONDS=0
           python generate_sales.py --preset full --out "$GITHUB_WORKSPACE/data/gb10_full"
-          echo "GB10_S=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+          echo "SALES_GENERATION_SECONDS=$SECONDS" >> "$GITHUB_ENV"
       - name: Generate full GB-11 history when the generator is merged
         run: |
           if [ -f GB-11_generator/kod/generate.py ]; then
-            start=$(date +%s)
+            SECONDS=0
             python GB-11_generator/kod/generate.py --gb10 data/gb10_full --out data/gb11_full --events 1000000 --seed 20261201
-            echo "GB11_S=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+            echo "EVENTS_GENERATION_SECONDS=$SECONDS" >> "$GITHUB_ENV"
           else
             # Brak generatora to SKIPPED w werdykcie (progi zdarzeń i magazynów), nigdy PASS.
             echo "::warning::GB-11 generator not on this branch; GB-11 volume checks are SKIPPED."
-            echo "GB11_S=" >> "$GITHUB_ENV"
+            echo "EVENTS_GENERATION_SECONDS=" >> "$GITHUB_ENV"
           fi
       - name: Import full deliveries with verdict (role gb_loader)
         run: |
           python -m etl.tests.dbsetup create gadgetbox_gb16_volume
           roots=(--root data/gb10_full/dostawy --root data/gb11_full/dostawy)
-          timing=(--generate-s "GB-10=$GB10_S")
-          if [ -n "$GB11_S" ]; then timing+=(--generate-s "GB-11=$GB11_S"); fi
+          # Zmienne z $GITHUB_ENV poprzednich kroków (czas generacji w sekundach).
+          timing=(--generate-s "GB-10=${SALES_GENERATION_SECONDS}")
+          if [ -n "${EVENTS_GENERATION_SECONDS}" ]; then
+            timing+=(--generate-s "GB-11=${EVENTS_GENERATION_SECONDS}")
+          fi
           PGDATABASE=gadgetbox_gb16_volume PGOPTIONS='-c role=gb_loader' \
             python -m etl.tests.performance deliveries "${roots[@]}" "${timing[@]}" --repeat \
             --min-orders 100000 --min-events 1000000 --min-months 24 --min-warehouses 2 \
