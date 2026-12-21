@@ -42,43 +42,73 @@ def directories(args):
 
 
 def preview(directory):
+    """Kontrola lokalna bez bazy: te same reguły i to samo rozliczenie co import."""
+    started = time.perf_counter()
     try:
         delivery = inspect_delivery(directory)
     except DeliveryError as exc:
-        return {"day": directory.name, "status": "failed",
-                "error": {"code": exc.code, "message": str(exc), "file": exc.key}}
+        files = [{"file": item.relative, "table": item.spec.table, "scope_code": item.scope,
+                  "manifest_rows": item.count,
+                  "status": "failed" if item.relative == exc.key else "not_processed"}
+                 for item in exc.declared]
+        return {"day": directory.name, "status": "failed", "files": files, "counts": [],
+                "error": {"code": exc.code, "message": str(exc), "file": exc.key},
+                "elapsed_s": round(time.perf_counter() - started, 4)}
     files = []
+    tables = {}
     for item in delivery.files:
         result = validate_records(item.spec, records(item, check_file(item)),
                                   scope=item.scope, day=delivery.day)
         codes = {}
         for reject in result.rejected:
             codes[reject.code] = codes.get(reject.code, 0) + 1
+        figures = (result.count, result.accepted_count, len(result.rejected))
         files.append({"file": item.relative, "table": item.spec.table, "scope_code": item.scope,
-                      "rows_read": result.count, "rows_accepted": result.accepted_count,
-                      "rows_rejected": len(result.rejected), "reject_codes": codes})
+                      "manifest_rows": item.count, "status": "validated",
+                      "rows_read": figures[0], "rows_accepted": figures[1],
+                      "rows_rejected": figures[2], "reject_codes": dict(sorted(codes.items()))})
+        total = tables.setdefault(item.spec.table, [0, 0, 0])
+        for j, value in enumerate(figures):
+            total[j] += value
     return {"day": directory.name, "status": "validated", "generator": delivery.generator,
-            "generator_version": delivery.version, "seed": delivery.seed, "files": files}
+            "generator_version": delivery.version, "seed": delivery.seed,
+            "manifest_hash": delivery.digest, "files": files,
+            "counts": [{"table": t, "rows_read": f[0], "rows_accepted": f[1], "rows_rejected": f[2]}
+                       for t, f in sorted(tables.items())],
+            "elapsed_s": round(time.perf_counter() - started, 4)}
+
+
+FIGURES = ("rows_read", "rows_accepted", "rows_rejected")
 
 
 def summary(reports, elapsed):
-    """Rozliczenie przebiegu CLI: dostawy, pliki i rekordy per tabela."""
-    statuses, files, tables = {}, {}, {}
+    """Rozliczenie przebiegu CLI z raportów dostaw (import i validate).
+
+    Tabele liczymy wyłącznie z `counts`: dla importu to liczności zatwierdzone w
+    staging (dostawa failed ma counts=[]), dla validate liczności sprawdzone lokalnie.
+    """
+    statuses, files, tables, codes = {}, {}, {}, {}
     for report in reports:
         statuses[report["status"]] = statuses.get(report["status"], 0) + 1
         for item in report.get("files", []):
             state = item.get("status", "validated")
             files[state] = files.get(state, 0) + 1
+            if state in ("loaded", "validated"):
+                for code, number in item.get("reject_codes", {}).items():
+                    codes[code] = codes.get(code, 0) + number
         for count in report.get("counts", []):
             figures = tables.setdefault(count["table"], [0, 0, 0])
-            for j, name in enumerate(("rows_read", "rows_accepted", "rows_rejected")):
+            for j, name in enumerate(FIGURES):
                 figures[j] += count[name]
-    read = sum(f[0] for f in tables.values())
-    return {"deliveries": statuses, "files": files,
-            "tables": {t: dict(zip(("rows_read", "rows_accepted", "rows_rejected"), f))
-                       for t, f in sorted(tables.items())},
-            "rows_read": read, "elapsed_s": round(elapsed, 3),
-            "rows_per_s": round(read / elapsed, 1) if elapsed and read else None}
+    totals = [sum(f[j] for f in tables.values()) for j in range(3)]
+    if any(f[0] != f[1] + f[2] for f in tables.values()) or totals[0] != totals[1] + totals[2]:
+        raise RuntimeError("Niezgodne podsumowanie: rows_read != rows_accepted + rows_rejected.")
+    return {"deliveries": dict(sorted(statuses.items())), "deliveries_total": len(reports),
+            "files": dict(sorted(files.items())), "files_total": sum(files.values()),
+            "tables": {t: dict(zip(FIGURES, f)) for t, f in sorted(tables.items())},
+            "reject_codes": dict(sorted(codes.items())),
+            **dict(zip(FIGURES, totals)), "elapsed_s": round(elapsed, 3),
+            "rows_per_s": round(totals[0] / elapsed, 1) if elapsed and totals[0] else None}
 
 
 def main(argv=None):
@@ -96,6 +126,10 @@ def main(argv=None):
                     print(path.name, result["status"], result.get("run_ids", {}))
                     if result["status"] == "failed":
                         print("  błąd:", json.dumps(result.get("error"), ensure_ascii=False))
+                        # Kolejne dni nie są importowane: raport wymienia je jawnie.
+                        reports.extend({"day": rest.name, "status": "not_processed",
+                                        "reason": f"przerwano po błędzie dostawy {path.name}"}
+                                       for rest in paths[paths.index(path) + 1:])
                         break
         else:
             for path in paths:
@@ -114,7 +148,8 @@ def main(argv=None):
                                                         "sqlstate": getattr(exc, "sqlstate", None)}})
     total = summary(reports, time.perf_counter() - started)
     print("Podsumowanie:", json.dumps({k: total[k] for k in ("deliveries", "files", "rows_read",
-                                                             "elapsed_s", "rows_per_s")},
+                                                             "rows_accepted", "rows_rejected",
+                                                             "reject_codes", "elapsed_s", "rows_per_s")},
                                       ensure_ascii=False))
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
