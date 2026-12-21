@@ -1,5 +1,5 @@
 {
-  "database": "gadgetbox_gb16_it_671d248ec5",
+  "database": "gadgetbox_gb16_it_7de1ff4bd1",
   "migrations": [
     "001_strefy_i_role.sql",
     "002_staging_rejestr.sql",
@@ -10,7 +10,8 @@
     "007_uprawnienia_i_rls.sql",
     "008_reguly_i_kontrole_jakosci.sql",
     "009_poprawki_po_tescie_gb09.sql",
-    "010_poprawki_po_retescie_gb09.sql"
+    "010_poprawki_po_retescie_gb09.sql",
+    "011_zgodnosc_mart_i_limity_zwrotow_gb09.sql"
   ],
   "server": "PostgreSQL 17.12 on x86_64-windows, compiled by msvc-19.44.35230, 64-bit",
   "gb10_sample": {
@@ -20,59 +21,28 @@
       26
     ],
     "skipped_identical_files_2026_12_01": 8,
-    "control_cases": {
+    "control_cases_k11": {
       "cases": 41,
-      "t_detected": 15,
-      "t_missing": 0,
-      "b_rz_kept": 22,
-      "b_rz_rejected": 4
+      "ok": 37,
+      "niezgodne_wada_gb10": [
+        [
+          "B-07",
+          "ERR-MP-B07-001"
+        ],
+        [
+          "RZ-07",
+          "ERR-MP-RZ07-001"
+        ],
+        [
+          "RZ-08",
+          "ERR-MP-RZ08-001"
+        ],
+        [
+          "RZ-10",
+          "ERR-MP-RZ10-001"
+        ]
+      ]
     },
-    "b_rz_rejected_by_gb10_defect": [
-      {
-        "source": "marketplace",
-        "file": "orders.csv",
-        "expected": "RZ-08",
-        "found": [
-          "T-03"
-        ],
-        "reason": [
-          "Puste wymagane pole: customer_ref."
-        ]
-      },
-      {
-        "source": "marketplace",
-        "file": "orders.csv",
-        "expected": "RZ-07",
-        "found": [
-          "T-03"
-        ],
-        "reason": [
-          "Puste wymagane pole: customer_ref."
-        ]
-      },
-      {
-        "source": "marketplace",
-        "file": "orders.csv",
-        "expected": "B-07",
-        "found": [
-          "T-03"
-        ],
-        "reason": [
-          "Puste wymagane pole: customer_ref."
-        ]
-      },
-      {
-        "source": "marketplace",
-        "file": "orders.csv",
-        "expected": "RZ-10",
-        "found": [
-          "T-03"
-        ],
-        "reason": [
-          "Puste wymagane pole: customer_ref."
-        ]
-      }
-    ],
     "run_ids": [
       {
         "erp": 1,
@@ -273,45 +243,28 @@
         }
       ]
     ],
-    "control_cases": {
-      "cases": 4,
-      "t_detected": [
-        {
-          "source": "ads",
-          "file": "campaign_costs.csv",
-          "expected": "T-04",
-          "found": [
-            "T-04"
-          ]
-        },
-        {
-          "source": "erp",
-          "file": "goods_receipts.csv",
-          "expected": "T-02",
-          "found": [
-            "T-02"
-          ]
-        },
-        {
-          "source": "web",
-          "file": "events.jsonl",
-          "expected": "T-05",
-          "found": [
-            "T-05"
-          ]
-        }
+    "control_cases_k11": [
+      [
+        "T-04",
+        "campaign_costs.csv",
+        "OK"
       ],
-      "t_missing": [],
-      "b_rz_kept": [
-        {
-          "source": "erp",
-          "file": "stock_W1.csv",
-          "expected": "B-05",
-          "found": []
-        }
+      [
+        "T-02",
+        "goods_receipts.csv",
+        "OK"
       ],
-      "b_rz_rejected": []
-    }
+      [
+        "B-05",
+        "stock_W1.csv",
+        "OK"
+      ],
+      [
+        "T-05",
+        "events.jsonl",
+        "OK"
+      ]
+    ]
   },
   "all_sources_fixture": {
     "gb11": [
@@ -723,6 +676,125 @@
     "UPDATE load_file": "InsufficientPrivilege",
     "DDL staging": "InsufficientPrivilege",
     "gb_reader SELECT staging": "InsufficientPrivilege"
+  },
+  "strict_manifest": {
+    "cases": {
+      "T-07 synthetic false,true": "T-07",
+      "T-07 synthetic true,false": "T-07",
+      "T-07 synthetic NaN": "T-07",
+      "T-06 rows Infinity": "T-06",
+      "T-06 powtórzony seed": "T-06",
+      "T-06 powtórzony sha256": "T-06",
+      "T-06 nieznany klucz": "T-06"
+    },
+    "delivery_load_file_before_after": [
+      [
+        16,
+        215
+      ],
+      [
+        16,
+        215
+      ]
+    ]
+  },
+  "semantic_duplicates": {
+    "accepted_zero_pair": [
+      [
+        "K-SEM",
+        "0.00"
+      ],
+      [
+        "K-SEM",
+        "-0.00"
+      ]
+    ],
+    "rejects": [
+      [
+        "ads_campaign_costs",
+        "2026-10-15|K-SEM-C",
+        "T-04"
+      ],
+      [
+        "ads_campaign_costs",
+        "2026-10-15|K-SEM-C",
+        "T-04"
+      ],
+      [
+        "web_events",
+        "E-SEM-BAD",
+        "T-02"
+      ]
+    ]
+  },
+  "failure_reports": {
+    "preflight": {
+      "failed": 1,
+      "not_processed": 14
+    },
+    "transaction": {
+      "not_processed": 15
+    },
+    "before_copy": {
+      "failed": 1,
+      "not_processed": 12,
+      "rolled_back": 2
+    },
+    "copy": {
+      "failed": 1,
+      "not_processed": 12,
+      "rolled_back": 2
+    },
+    "retry": {
+      "status": "succeeded",
+      "files": 15
+    }
+  },
+  "control_case_matching": {
+    "k11": {
+      "goods_receipts.csv PZ-CCA-X B-12 (dostawa A)": "NIEZGODNY",
+      "goods_receipts.csv PZ-CCA-X T-02 (dostawa A)": "OK",
+      "item_units.csv PZ-CCA-X T-02 (dostawa A)": "NIEZGODNY",
+      "shipments.csv P-CCA-1 B-01 (dostawa A)": "OK",
+      "stock_W1.csv 2026-10-20|W1|SKU-CCA-A B-05 (dostawa A)": "NIEZGODNY",
+      "stock_W1.csv 2026-10-20|W1|SKU-CCA-MISSING B-05 (dostawa A)": "OK",
+      "stock_W1.csv 2026-10-20|W1|SKU-CCA-Z T-05 (dostawa A)": "NIEZGODNY",
+      "stock_W2.csv 2026-10-20|W1|SKU-CCA-Z T-05 (dostawa A)": "OK",
+      "goods_receipts.csv PZ-CCA-X T-02 (dostawa B)": "NIEZGODNY"
+    },
+    "old_logic_false_positives": [
+      "item_units.csv PZ-CCA-X T-02",
+      "stock_W1.csv ...|W1|SKU-CCA-Z T-05"
+    ]
+  },
+  "s1_s2_negative": {
+    "s2_delta_new": {
+      "pozycje_paczek": 2,
+      "bez_paczki": 1
+    },
+    "s2_delta_old": 1
+  },
+  "audit_identical_occurrences": {
+    "different_warehouse_and_file": {
+      "carrier/shipment_status.jsonl": [
+        "carrier/shipment_status.jsonl",
+        "",
+        "2026-08-01"
+      ],
+      "erp/stock_W2.csv": [
+        "erp/stock_W1.csv",
+        "W1",
+        "2026-10-25"
+      ],
+      "web/sessions.jsonl": [
+        "web/carts.jsonl",
+        "",
+        "2026-10-25"
+      ]
+    },
+    "run_without_delivery_link": [
+      170
+    ]
   },
   "core_mart_rows_unchanged": true
 }

@@ -1,5 +1,4 @@
-Baza: gadgetbox_gb16_final (PostgreSQL 17.12), rola gb_transform, po pełnym imporcie i ponownym imporcie całej historii.
-K1-K11 identyczne z niezależnym przebiegiem 1 (baza gadgetbox_gb16_full, usunięta).
+Commit: e03623c. PostgreSQL 17.12, rola gb_transform, baza gadgetbox_gb16_retest po pełnym imporcie GB-10 i GB-11 oraz ponownym imporcie całej historii.
 
 == K1. Dostawy per generator (oczekiwane: GB-10 3 dni, GB-11 731 dni dla pełnych danych)
  generator | generator_version |   seed   | dostawy |     od     |     do     | syntetyczne 
@@ -241,54 +240,55 @@ K1-K11 identyczne z niezależnym przebiegiem 1 (baza gadgetbox_gb16_full, usuni�
  web_sessions                     |         0
 (41 wierszy)
 
-== K11. Przypadki kontrolne a reject_log (T: wykryte; B/RZ: brak odrzucenia technicznego)
- source_system |        file_name         | expected_code | przypadki | wykryte_tym_kodem | odrzucone_technicznie 
----------------+--------------------------+---------------+-----------+-------------------+-----------------------
- ads           | campaign_costs.csv       | T-04          |         1 |                 1 |                     1
- erp           | bundle_components.csv    | B-12          |         1 |                 0 |                     0
- erp           | categories.csv           | B-12          |         1 |                 0 |                     0
- erp           | categories.csv           | T-02          |         1 |                 1 |                     1
- erp           | categories.csv           | T-03          |         1 |                 1 |                     1
- erp           | categories.csv           | T-04          |         1 |                 1 |                     1
- erp           | goods_receipts.csv       | T-02          |         1 |                 1 |                     1
- erp           | products.csv             | B-12          |         2 |                 0 |                     0
- erp           | sku_ean.csv              | T-02          |         1 |                 1 |                     1
- erp           | skus.csv                 | B-12          |         1 |                 0 |                     0
- erp           | skus.csv                 | T-02          |         1 |                 1 |                     1
- erp           | skus.csv                 | T-03          |         1 |                 1 |                     1
- erp           | skus.csv                 | T-04          |         1 |                 1 |                     1
- erp           | stock_W1.csv             | B-05          |         1 |                 0 |                     0
- marketplace   | offers.csv               | RZ-01         |         1 |                 0 |                     0
- marketplace   | order_lines.csv          | B-01          |         1 |                 0 |                     0
- marketplace   | order_lines.csv          | RZ-01         |         1 |                 0 |                     0
- marketplace   | order_lines.csv          | RZ-02         |         1 |                 0 |                     0
- marketplace   | order_status_history.csv | B-01          |         1 |                 0 |                     0
- marketplace   | order_status_history.csv | B-02          |         1 |                 0 |                     0
- marketplace   | orders.csv               | B-07          |         1 |                 0 |                     1
- marketplace   | orders.csv               | RZ-07         |         1 |                 0 |                     1
- marketplace   | orders.csv               | RZ-08         |         1 |                 0 |                     1
- marketplace   | orders.csv               | RZ-10         |         1 |                 0 |                     1
- marketplace   | orders.csv               | T-02          |         1 |                 1 |                     1
- marketplace   | orders.csv               | T-03          |         1 |                 1 |                     1
- marketplace   | orders.csv               | T-04          |         1 |                 1 |                     1
- marketplace   | orders.csv               | T-05          |         1 |                 1 |                     1
- marketplace   | payments.csv             | B-01          |         1 |                 0 |                     0
- shop          | offers.csv               | RZ-01         |         1 |                 0 |                     0
- shop          | order_lines.csv          | B-01          |         1 |                 0 |                     0
- shop          | order_lines.csv          | RZ-01         |         1 |                 0 |                     0
- shop          | order_lines.csv          | RZ-02         |         1 |                 0 |                     0
- shop          | order_status_history.csv | B-01          |         1 |                 0 |                     0
- shop          | order_status_history.csv | B-02          |         1 |                 0 |                     0
- shop          | orders.csv               | B-07          |         1 |                 0 |                     0
- shop          | orders.csv               | RZ-07         |         1 |                 0 |                     0
- shop          | orders.csv               | RZ-08         |         1 |                 0 |                     0
- shop          | orders.csv               | T-02          |         1 |                 1 |                     1
- shop          | orders.csv               | T-03          |         1 |                 1 |                     1
- shop          | orders.csv               | T-04          |         1 |                 1 |                     1
- shop          | orders.csv               | T-05          |         1 |                 1 |                     1
- shop          | payments.csv             | B-01          |         1 |                 0 |                     0
- web           | events.jsonl             | T-05          |         1 |                 1 |                     1
-(44 wiersze)
+== K11. Przypadki kontrolne: ta sama dostawa, plik (z magazynem), przebieg, klucz i kod
+ generator | data_date  | delivery_id | source_system |        file_name         |                     record_key                     | expected_code | odrzucenia_kodem | odrzucenia_razem | wiersze_staging |   wynik   
+-----------+------------+-------------+---------------+--------------------------+----------------------------------------------------+---------------+------------------+------------------+-----------------+-----------
+ GB-10     | 2026-10-31 |           1 | erp           | bundle_components.csv    | SLU-YON-00001-WHT|ERR-SKU-NIE-MA                   | B-12          |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | erp           | categories.csv           | ERR-CAT-B12                                        | B-12          |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | erp           | categories.csv           | ERR-CAT-T02                                        | T-02          |                1 |                1 |               0 | OK
+ GB-10     | 2026-10-31 |           1 | erp           | categories.csv           | ERR-CAT-T03                                        | T-03          |                1 |                1 |               0 | OK
+ GB-10     | 2026-10-31 |           1 | erp           | categories.csv           | ERR-CAT-T04                                        | T-04          |                2 |                2 |               0 | OK
+ GB-10     | 2026-10-31 |           1 | erp           | products.csv             | ERR-PRD-B12A                                       | B-12          |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | erp           | products.csv             | ERR-PRD-B12B                                       | B-12          |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | erp           | sku_ean.csv              | 5901234123450                                      | T-02          |                1 |                1 |               0 | OK
+ GB-10     | 2026-10-31 |           1 | erp           | skus.csv                 | ERR-SKU-B12                                        | B-12          |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | erp           | skus.csv                 | ERR-SKU-T02                                        | T-02          |                1 |                1 |               0 | OK
+ GB-10     | 2026-10-31 |           1 | erp           | skus.csv                 | ERR-SKU-T03                                        | T-03          |                1 |                1 |               0 | OK
+ GB-10     | 2026-10-31 |           1 | erp           | skus.csv                 | ERR-SKU-T04                                        | T-04          |                2 |                2 |               0 | OK
+ GB-10     | 2026-10-31 |           1 | marketplace   | offers.csv               | ERR-OFERTA-RZ01                                    | RZ-01         |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | marketplace   | order_lines.csv          | ERR-MP-B01-ORPHAN|1                                | B-01          |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | marketplace   | order_lines.csv          | ERR-MP-RZ01-001|1                                  | RZ-01         |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | marketplace   | order_lines.csv          | MP-001039|3                                        | RZ-02         |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | marketplace   | order_status_history.csv | ERR-MP-B01-ORPHAN|placed|2026-10-26T10:00:00+01:00 | B-01          |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | marketplace   | order_status_history.csv | ERR-MP-B02-001|returned|2026-10-26T10:00:00+01:00  | B-02          |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | marketplace   | orders.csv               | ERR-MP-B07-001                                     | B-07          |                0 |                1 |               0 | NIEZGODNY
+ GB-10     | 2026-10-31 |           1 | marketplace   | orders.csv               | ERR-MP-RZ07-001                                    | RZ-07         |                0 |                1 |               0 | NIEZGODNY
+ GB-10     | 2026-10-31 |           1 | marketplace   | orders.csv               | ERR-MP-RZ08-001                                    | RZ-08         |                0 |                2 |               0 | NIEZGODNY
+ GB-10     | 2026-10-31 |           1 | marketplace   | orders.csv               | ERR-MP-RZ10-001                                    | RZ-10         |                0 |                1 |               0 | NIEZGODNY
+ GB-10     | 2026-10-31 |           1 | marketplace   | orders.csv               | ERR-MP-T02-001                                     | T-02          |                1 |                1 |               0 | OK
+ GB-10     | 2026-10-31 |           1 | marketplace   | orders.csv               | ERR-MP-T03-001                                     | T-03          |                1 |                1 |               0 | OK
+ GB-10     | 2026-10-31 |           1 | marketplace   | orders.csv               | ERR-MP-T04-001                                     | T-04          |                2 |                2 |               0 | OK
+ GB-10     | 2026-10-31 |           1 | marketplace   | orders.csv               | ERR-MP-T05-001                                     | T-05          |                1 |                1 |               0 | OK
+ GB-10     | 2026-10-31 |           1 | marketplace   | payments.csv             | ERR-MP-PAY-B01                                     | B-01          |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | shop          | offers.csv               | ERR-OFERTA-RZ01                                    | RZ-01         |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | shop          | order_lines.csv          | ERR-B01-ORPHAN|1                                   | B-01          |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | shop          | order_lines.csv          | ERR-RZ01-001|1                                     | RZ-01         |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | shop          | order_lines.csv          | SKL-100055|4                                       | RZ-02         |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | shop          | order_status_history.csv | ERR-B01-ORPHAN|placed|2026-10-26T10:00:00+01:00    | B-01          |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | shop          | order_status_history.csv | ERR-B02-001|returned|2026-10-26T10:00:00+01:00     | B-02          |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | shop          | orders.csv               | ERR-B07-001                                        | B-07          |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | shop          | orders.csv               | ERR-RZ07-001                                       | RZ-07         |                0 |                0 |               1 | OK
+ GB-10     | 2026-10-31 |           1 | shop          | orders.csv               | ERR-RZ08-001                                       | RZ-08         |                0 |                0 |               2 | OK
+ GB-10     | 2026-10-31 |           1 | shop          | orders.csv               | ERR-T02-001                                        | T-02          |                1 |                1 |               0 | OK
+ GB-10     | 2026-10-31 |           1 | shop          | orders.csv               | ERR-T03-001                                        | T-03          |                1 |                1 |               0 | OK
+ GB-10     | 2026-10-31 |           1 | shop          | orders.csv               | ERR-T04-001                                        | T-04          |                2 |                2 |               0 | OK
+ GB-10     | 2026-10-31 |           1 | shop          | orders.csv               | ERR-T05-001                                        | T-05          |                1 |                1 |               0 | OK
+ GB-10     | 2026-10-31 |           1 | shop          | payments.csv             | ERR-PAY-B01                                        | B-01          |                0 |                0 |               1 | OK
+ GB-11     | 2024-12-01 |           4 | ads           | campaign_costs.csv       | 2024-12-01|SOCIAL-01                               | T-04          |                2 |                2 |               0 | OK
+ GB-11     | 2024-12-01 |           4 | erp           | goods_receipts.csv       | ERR-PZ-FLAG                                        | T-02          |                1 |                1 |               0 | OK
+ GB-11     | 2024-12-01 |           4 | erp           | stock_W1.csv             | 2024-12-01|W1|GLO-CAB-01049-GRN                    | B-05          |                0 |                0 |               0 | OK
+ GB-11     | 2024-12-01 |           4 | web           | events.jsonl             | ERR-E-STATUS                                       | T-05          |                1 |                1 |               0 | OK
+(45 wierszy)
 
 == K12. Import nie zasila core ani mart (oczekiwane: tylko wiersze słownikowe z migracji)
  table_schema | tabele | wiersze 
@@ -300,21 +300,21 @@ K1-K11 identyczne z niezależnym przebiegiem 1 (baza gadgetbox_gb16_full, usuni�
 == K13. Ograniczenie modelu: przebiegi succeeded bez load_file i bez delivery (pominięte identyczne pliki)
  source_system | przebiegi_bez_powiazania |     od     |     do     
 ---------------+--------------------------+------------+------------
- carrier       |                      207 | 2026-12-20 | 2026-12-20
+ carrier       |                      207 | 2026-12-21 | 2026-12-22
 (1 wiersz)
 
 
-== S1. Paczki WMS bez zamówienia GB-10 w kanale (B-01/B-16)
- channel_code | paczki | bez_zamowienia 
---------------+--------+----------------
- MARKETPLACE  |  45262 |              0
- SHOP         |  61176 |              0
+== S1. Paczki WMS: bez zamówienia w swoim kanale, zamówienie w innym kanale, niejednoznaczny identyfikator (B-01/B-16)
+ channel_code | paczki | bez_zamowienia_w_kanale | zamowienie_w_innym_kanale | niejednoznaczny_shipment_id 
+--------------+--------+-------------------------+---------------------------+-----------------------------
+ MARKETPLACE  |  45262 |                       0 |                         0 |                           0
+ SHOP         |  61176 |                       0 |                         0 |                           0
 (2 wiersze)
 
-== S2. Pozycje paczek bez pozycji zamówienia tego samego zamówienia (B-16)
- pozycje_paczek | bez_pozycji 
-----------------+-------------
-         233068 |           0
+== S2. Pozycje paczek: osierocone (bez paczki), bez pozycji zamówienia, pozycja w innym kanale (B-16)
+ pozycje_paczek | bez_paczki | bez_pozycji_zamowienia | pozycja_w_innym_kanale 
+----------------+------------+------------------------+------------------------
+         233068 |          0 |                      0 |                      0
 (1 wiersz)
 
 == S3. SKU w stanach, przyjęciach i numerach seryjnych spoza katalogu GB-10 (B-12)

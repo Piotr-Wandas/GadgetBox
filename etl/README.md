@@ -125,8 +125,8 @@ $env:PGOPTIONS = '-c role=gb_loader'
 ## 7. Przygotowanie bazy testowej
 
 Nie używaj bazy deweloperskiej `gadgetbox_dev` (zawiera dane demo). Narzędzie
-tworzy nową bazę, stosuje migracje 001–010 i odmawia pracy, gdy nazwa jest
-zajęta. Połączenie administracyjne pomija `PGOPTIONS`:
+tworzy nową bazę, stosuje wszystkie migracje z `db/migrations` (obecnie
+001–011) i odmawia pracy, gdy nazwa jest zajęta. Połączenie administracyjne pomija `PGOPTIONS`:
 
 ```powershell
 .\.venv\Scripts\python.exe -m etl.tests.dbsetup create gadgetbox_gb16_test
@@ -165,9 +165,13 @@ bez bazy.
 ```
 
 Raport `--report` ma format GB-14 (lista dostaw). Obok powstaje
-`<nazwa>.summary.json`: statusy dostaw i plików, liczności per tabela, czas
-i rekordy na sekundę. Kod wyjścia 1 oznacza nieudaną dostawę; kolejne dni
-nie są wtedy importowane.
+`<nazwa>.summary.json` z tymi samymi liczbami dla `import` i `validate`:
+liczba dostaw i plików według statusu, `rows_read`, `rows_accepted`,
+`rows_rejected` (łącznie i per tabela, zawsze odczytane = przyjęte +
+odrzucone), kody odrzuceń, czas i rekordy na sekundę. Dla `import` tabele
+liczą tylko dane zatwierdzone w staging. Odrzucenie pojedynczych rekordów nie
+jest awarią dostawy. Kod wyjścia 1 oznacza nieudaną dostawę; kolejne dni nie
+są wtedy importowane i raport wymienia je ze statusem `not_processed`.
 
 ## 10. Mapowanie plików na tabele staging
 
@@ -209,9 +213,18 @@ NULL. Zgody (`has_consent`) i dane osobowe pozostają w staging (ADR-006).
 
 Importujemy wyłącznie pliki z poprawnego manifestu `manifest.json`:
 
-- `synthetic` = `true` (inaczej albo przy braku manifestu T-07), generator
-  GB-10/GB-11/GB-12, `generator_version`, całkowity `seed`, `data_day`
-  równy nazwie katalogu, niepusta lista plików (inaczej T-06);
+- dokładnie klucze `synthetic`, `generator`, `generator_version`, `seed`,
+  `data_day`, `files`; każdy wpis pliku dokładnie `path`, `sha256`, `rows`;
+- `synthetic` musi być jednoznacznie logicznym `true`. T-07: brak manifestu,
+  nieczytelny JSON (także BOM), `synthetic` inne niż `true` (np. `"true"`,
+  `1`, `NaN`) i powtórzony klucz `synthetic` w dowolnej kolejności
+  (`json.loads` wziąłby ostatnią wartość);
+- T-06: powtórzony inny klucz (także we wpisie pliku), nieznany lub
+  brakujący klucz, stałe `NaN`/`Infinity`, zły typ (`generator` i `data_day`
+  tekstem, `seed` liczbą całkowitą, nie logiczną, `rows` liczbą całkowitą od
+  0, `sha256` 64 małe znaki szesnastkowe), `data_day` różny od nazwy
+  katalogu, pusta lista plików. Generator spoza GB-10/GB-11/GB-12 to błąd
+  bez kodu (GB-09 go nie przewiduje). Nowych kodów nie wprowadzamy;
 - każda ścieżka z rejestru i należąca do generatora manifestu; ścieżka
   spoza katalogu dostawy, dowiązania, powtórzony wpis, plik nieujęty
   w manifeście, brak deklarowanego pliku, niezgodny SHA-256 lub liczność:
@@ -234,6 +247,20 @@ osobno, wskazując ich katalog `dostawy`.
 | T-05 | wartość spoza słownika; kod magazynu lub dzień niezgodny z plikiem stanów | rekord odrzucony |
 | T-06 | hash, liczność, brak deklarowanego pliku, metadane manifestu | dostawa failed |
 | T-07 | brak `synthetic: true` lub brak manifestu | dostawa failed, brak rekordu delivery |
+
+T-04 porównuje wartości po normalizacji typów: `1` = `01` w polu liczbowym,
+`0.00` = `-0.00` (jak `numeric` w PostgreSQL), ten sam moment UTC przy
+różnych strefach (także ze zmianą dnia), `null` = brak klucza = pusty tekst
+w polu opcjonalnym. Identyczne semantycznie powtórzenie jest przyjmowane do
+staging (RZ-08 zapisze transformacja); rzeczywisty konflikt odrzuca wszystkie
+rekordy klucza niezależnie od kolejności.
+
+Zakres znaczników czasu: ISO 8601, rok 0001–9999 (4 cyfry), sekundy 00–59,
+do 6 cyfr ułamka, przesunięcie do ±15:59. PostgreSQL 17 przyjmuje także
+sekundę 60, więcej cyfr ułamka i rok 5-cyfrowy; import odrzuca je jako T-02
+(ostrzej niż baza). Normalizacja liczy moment UTC na liczbach całkowitych,
+więc wartości graniczne (np. `0001-01-01T00:30:00+01:00`) nie przerywają
+importu wyjątkiem; błędny znacznik odrzuca tylko swój rekord.
 
 Jeden powód na rekord: T-04, potem T-02, T-05, T-03. `reject_log` zawiera
 `run_id`, `load_file_id`, tabelę, surowy klucz źródłowy (jak w
@@ -272,6 +299,13 @@ kończy dostawę jako failed bez wpisu w reject_log; szczegół jest w raporcie.
   (`recovered_orphan_runs` w raporcie). Warunek: każdy proces zapisujący
   `load_run` (także przyszła transformacja) trzyma tę samą blokadę, dopóki
   ma przebieg `running`.
+- Raport nieudanej dostawy rozlicza każdy plik poprawnie odczytanego
+  manifestu: `rolled_back` (był zapisany w transakcji, wycofany; bez
+  `load_file_id`), `skipped_file` (pominięty identyczny plik, nic nie
+  zapisał), `failed` z etapem (`preflight`, `recheck`, `validate`,
+  `load_file`, `before_copy`, `copy`, `verify`) oraz `not_processed`
+  (dostawa przerwana wcześniej). `counts` jest puste, a `committed_rows` = 0.
+  Dla nieczytelnego manifestu listy plików nie ma.
 - Komunikaty CLI i raporty nie zawierają DSN, haseł ani wartości danych.
 
 ## 16. Audyt
@@ -284,8 +318,22 @@ kończy dostawę jako failed bez wpisu w reject_log; szczegół jest w raporcie.
 | odczytane = przyjęte + odrzucone per przebieg i tabela (wszystkie pliki tabeli) | `staging.load_count` |
 | rekord, klucz, kod, przyczyna, wiersz | `staging.reject_log` |
 | pliki pominięte, odrzucone, wycofane, niedostarczone źródła, czasy | raport `--report` |
+| wystąpienia plików bez własnego `load_file`, przebiegi bez powiązania z dostawą | raport `--report`, sekcja `audit` |
 
-Zapytania kontrolne: [tests/verify_gb16.sql](tests/verify_gb16.sql).
+Audyt w bazie nie jest pełny dla pominiętych identycznych plików (sekcja 18):
+raport każdej dostawy ma sekcję `audit` z listą
+`occurrences_without_load_file` (plik, magazyn, poprzednie wystąpienie),
+`runs_without_delivery_link` i flagą `durable_audit_complete`.
+
+Zapytania kontrolne: [tests/verify_gb16.sql](tests/verify_gb16.sql) (K1–K13,
+rola `gb_transform`) i [tests/verify_gb10_gb11.sql](tests/verify_gb10_gb11.sql)
+(S1–S6, spójność GB-10/GB-11, kody B transformacji). K11 ocenia każdy
+przypadek z `control_cases.csv` w pliku tej samej dostawy (dla stanów nazwa
+pliku wyznacza magazyn), jego przebiegu i kluczu: T – odrzucenie tym kodem
+i brak wiersza w staging; B-05 – brak wiersza; RZ-08 – co najmniej dwa
+wiersze; inne B/RZ – wiersz w staging bez odrzucenia. Mapowanie plik →
+tabela → kolumny klucza jest generowane z rejestru kontraktów
+(`python -m etl.tests.sqlcheck`) i sprawdzane testem jednostkowym.
 
 ## 17. Testy
 
@@ -296,8 +344,12 @@ Zapytania kontrolne: [tests/verify_gb16.sql](tests/verify_gb16.sql).
 $env:GB16_INTEGRATION = '1'
 Remove-Item Env:PGOPTIONS, Env:PGDATABASE -ErrorAction SilentlyContinue
 & $py -m unittest etl.tests.test_integration_gb16 -v
-# wydajność dużych plików
-& $py -m etl.tests.performance synthetic --events 1000000 --stock-rows 600000 --warehouses 5 --out data\perf.json
+# test wolumenowy z werdyktem (pusta baza z dbsetup, rola gb_loader)
+$env:PGDATABASE = 'gadgetbox_gb16_volume'; $env:PGOPTIONS = '-c role=gb_loader'
+& $py -m etl.tests.performance deliveries --root data\gb10_full\dostawy --root data\gb11_full\dostawy `
+    --from 2024-12-01 --to 2026-12-01 --repeat --min-orders 100000 --min-events 1000000 `
+    --min-months 24 --min-warehouses 2 --out data\volume.json
+& $py -m etl.tests.performance synthetic --events 1000000 --stock-rows 600000 --warehouses 5 --repeat --out data\perf.json
 ```
 
 Testy integracyjne tworzą i usuwają bazę `gadgetbox_gb16_it_*`
@@ -306,20 +358,35 @@ dopóki PR #10 nie jest scalony. CI: workflow `PR ETL` (lint, testy
 jednostkowe, integracja na `postgres:17`, test odbiorowy GB-14) i
 `ETL Volume` (pełne wolumeny, na żądanie i co tydzień).
 
+Test wolumenowy nie opiera się na kodzie wyjścia importera. Kończy się
+werdyktem PASS/FAIL z kontrolami: liczności manifestów = odczytane (+ pominięte
+identyczne pliki), przyjęte w `load_count` = wiersze w PostgreSQL, odrzucone =
+`reject_log`, brak odrzuceń nieobjaśnionych przypadkami kontrolnymi, metadane
+magazynowe, brak przebiegów `running`/`failed`, ponowny import bez duplikacji
+i progi skali. Źródło bez danych (np. brak generatora) dostaje SKIPPED, nigdy
+PASS. Pełnego NFR-07 (uruchomienie od zera < 2 h) test nie ocenia: mierzy
+generację i import do staging, a transformacji core/mart jeszcze nie ma.
+
 ## 18. Znane ograniczenia
 
 - Pominięty identyczny plik nie ma trwałego wiersza wystąpienia: UNIQUE
   `(source_system, file_hash)` w `load_file` pozwala zapisać tylko pierwsze
   wystąpienie. Przebieg źródła, którego wszystkie pliki pominięto, nie jest
   wtedy powiązany z dostawą (chyba że to pierwsze źródło). Propozycja
-  migracji w raporcie odbiorowym; DDL nie zmieniamy.
-  Dowód: zapytanie K13 w [tests/verify_gb16.sql](tests/verify_gb16.sql).
+  migracji `staging.delivery_file` w raporcie odbiorowym wymaga decyzji
+  właściciela modelu GB-09/GB-13; migracji 001–011 nie zmieniamy. Do tego
+  czasu raport `audit` jawnie wymienia takie wystąpienia, a kryterium pełnego
+  audytu (AC2) jest spełnione warunkowo. Dowód: K13 w
+  [tests/verify_gb16.sql](tests/verify_gb16.sql) i test integracyjny 17.
 - Importer trzyma bajty pliku w pamięci, aby COPY użył dokładnie tych bajtów,
   których SHA-256 sprawdzono. Pamięć rośnie z rozmiarem największego pliku
   (786,5 MB dla 1 mln zdarzeń i 5 × 600 tys. stanów w jednej dostawie).
 - GB-12 nie istnieje: RMA i plan są przetestowane tylko kontraktowo.
 - GB-10 v1.3.0: 7 wierszy (6 zamówień kontrolnych B/RZ) marketplace bez `customer_ref`
-  dostaje T-03 (review PR #9, P1-3); importer nie luzuje walidacji.
+  dostaje T-03 (review PR #9, P1-3); importer nie luzuje walidacji. K11
+  pokazuje 4 przypadki `marketplace/orders.csv` jako NIEZGODNY.
+- Znaczniki czasu: import jest ostrzejszy od PostgreSQL 17 (sekunda 60,
+  ponad 6 cyfr ułamka, rok 5-cyfrowy → T-02); zakres opisany w sekcji 12.
 - Warunkowe wymagania zdarzeń Web (`offer_code` dla `product_view`,
   `order_number` dla `purchase`) nie mają kodu w GB-09; import ich nie
   odrzuca.
