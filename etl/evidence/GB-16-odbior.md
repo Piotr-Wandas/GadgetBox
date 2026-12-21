@@ -3,7 +3,7 @@
 Data: 20.12.2026
 Wersja importera: 0.2.0 (gałąź `feature/GB-16-import-json-csv`, na bazie GB-14 PR #9 `f30f6bb`)
 Środowisko: PostgreSQL 17.12 (osobny klaster testowy), Python 3.13.3, psycopg 3.3.10, Windows 11
-Migracje: 001–010 z `db/migrations`, bez zmian DDL
+Migracje: 001–010 z `db/migrations` (pełny import), retest po aktualizacji z `main` na 001–011; bez zmian DDL w GB-16
 Rola importu: `gb_loader` (konfiguracja libpq jak w `db/.env.example`, hasło w pliku pgpass poza repozytorium)
 
 ## Status kryteriów akceptacji
@@ -15,6 +15,10 @@ Rola importu: `gb_loader` (konfiguracja libpq jak w `db/.env.example`, hasło w 
 | AC3 Walidacja | PASS | Testy pozytywne i negatywne T-01–T-07, wszystkie przypadki kontrolne T wykryte właściwym kodem; odrzucone wiersze nie trafiają do staging |
 | AC4 Idempotencja i odporność | PASS | Ponowny import całej historii bez duplikatów; awaria, zerwanie połączenia, zabicie procesu i import równoległy bez częściowego zatwierdzenia |
 | AC5 Pełny przebieg | częściowo spełnione | GB-10 i GB-11 zaimportowane w pełnej skali; GB-12 (RMA, plan) nie istnieje w repozytorium ani w forkach, więc te źródła są sprawdzone tylko danymi testowymi |
+
+## Retest po aktualizacji z main (21.12.2026)
+
+Gałąź zaktualizowano o `main` z PR #13 (GB-09, migracja 011 zmienia tylko core i mart, kontrakty źródeł bez zmian pól, typów, kluczy i reguł T). Wyniki na migracjach 001–011: ruff bez uwag, testy jednostkowe 54/54 OK, integracyjne 12/12 OK, test odbiorowy GB-14 25/25 OK. Pełny import nie był powtarzany, bo staging i kod importera się nie zmieniły.
 
 ## Generatory i dane wejściowe
 
