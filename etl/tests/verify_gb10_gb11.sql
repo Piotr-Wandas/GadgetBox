@@ -4,35 +4,61 @@
 --   $env:PGOPTIONS = '-c role=gb_transform'
 --   psql -X -w -P pager=off -f etl/tests/verify_gb10_gb11.sql
 
-\echo '== S1. Paczki WMS bez zamówienia GB-10 w kanale (B-01/B-16)'
--- Złączenia równościowe (hash anti join): staging nie ma indeksów na kluczach biznesowych.
+\echo '== S1. Paczki WMS: bez zamówienia w swoim kanale, zamówienie w innym kanale, niejednoznaczny identyfikator (B-01/B-16)'
+-- Złączenia równościowe (hash join): staging nie ma indeksów na kluczach biznesowych.
 WITH orders AS (
-    SELECT 'SHOP' AS channel_code, order_number FROM staging.shop_orders
+    SELECT DISTINCT 'SHOP' AS channel_code, order_number FROM staging.shop_orders
     UNION
-    SELECT 'MARKETPLACE', order_number FROM staging.marketplace_orders
+    SELECT DISTINCT 'MARKETPLACE', order_number FROM staging.marketplace_orders
+),
+shipments AS (
+    SELECT DISTINCT shipment_id, channel_code, order_number FROM staging.erp_shipments
+),
+ambiguous AS (
+    SELECT shipment_id FROM shipments GROUP BY shipment_id HAVING count(*) > 1
 )
 SELECT
     s.channel_code,
     count(*) AS paczki,
-    count(*) FILTER (WHERE o.order_number IS NULL) AS bez_zamowienia
-FROM staging.erp_shipments AS s
-LEFT JOIN orders AS o ON o.channel_code = s.channel_code AND o.order_number = s.order_number
+    count(*) FILTER (WHERE o.order_number IS NULL) AS bez_zamowienia_w_kanale,
+    count(*) FILTER (WHERE o.order_number IS NULL AND x.order_number IS NOT NULL) AS zamowienie_w_innym_kanale,
+    count(*) FILTER (WHERE a.shipment_id IS NOT NULL) AS niejednoznaczny_shipment_id
+FROM shipments AS s
+LEFT JOIN orders AS o ON s.channel_code = o.channel_code AND s.order_number = o.order_number
+LEFT JOIN orders AS x ON s.channel_code <> x.channel_code AND s.order_number = x.order_number
+LEFT JOIN ambiguous AS a ON s.shipment_id = a.shipment_id
 GROUP BY s.channel_code
 ORDER BY s.channel_code;
 
-\echo '== S2. Pozycje paczek bez pozycji zamówienia tego samego zamówienia (B-16)'
+\echo '== S2. Pozycje paczek: osierocone (bez paczki), bez pozycji zamówienia, pozycja w innym kanale (B-16)'
+-- LEFT JOIN do paczek: pozycja bez paczki jest liczona (INNER JOIN by ją ukrył).
 WITH lines AS (
-    SELECT 'SHOP' AS channel_code, order_number, line_no FROM staging.shop_order_lines
+    SELECT DISTINCT 'SHOP' AS channel_code, order_number, line_no FROM staging.shop_order_lines
     UNION
-    SELECT 'MARKETPLACE', order_number, line_no FROM staging.marketplace_order_lines
+    SELECT DISTINCT 'MARKETPLACE', order_number, line_no FROM staging.marketplace_order_lines
+),
+shipments AS (
+    SELECT DISTINCT shipment_id, channel_code, order_number FROM staging.erp_shipments
+),
+checked AS (
+    SELECT
+        sl.shipment_id,
+        s.shipment_id AS found_shipment,
+        l.order_number AS found_line,
+        x.order_number AS other_channel_line
+    FROM staging.erp_shipment_lines AS sl
+    LEFT JOIN shipments AS s ON sl.shipment_id = s.shipment_id
+    LEFT JOIN lines AS l
+        ON s.channel_code = l.channel_code AND s.order_number = l.order_number AND sl.line_no = l.line_no
+    LEFT JOIN lines AS x
+        ON s.channel_code <> x.channel_code AND s.order_number = x.order_number AND sl.line_no = x.line_no
 )
 SELECT
     count(*) AS pozycje_paczek,
-    count(*) FILTER (WHERE l.order_number IS NULL) AS bez_pozycji
-FROM staging.erp_shipment_lines AS sl
-INNER JOIN staging.erp_shipments AS s ON sl.shipment_id = s.shipment_id
-LEFT JOIN lines AS l
-    ON l.channel_code = s.channel_code AND l.order_number = s.order_number AND l.line_no = sl.line_no;
+    count(*) FILTER (WHERE found_shipment IS NULL) AS bez_paczki,
+    count(*) FILTER (WHERE found_shipment IS NOT NULL AND found_line IS NULL) AS bez_pozycji_zamowienia,
+    count(*) FILTER (WHERE found_line IS NULL AND other_channel_line IS NOT NULL) AS pozycja_w_innym_kanale
+FROM checked;
 
 \echo '== S3. SKU w stanach, przyjęciach i numerach seryjnych spoza katalogu GB-10 (B-12)'
 WITH used AS (
