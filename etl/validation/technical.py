@@ -6,7 +6,7 @@ Wspólna dla CSV i JSONL: adapter formatu podaje rekordy z tekstowymi wartościa
 import hashlib
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from etl.extract.formats import Record
@@ -14,6 +14,9 @@ from etl.extract.formats import Record
 _CODE = re.compile(r"[A-Za-z0-9_/\-]{1,40}")
 # ISO 8601 z przesunięciem strefy. PostgreSQL 17 przyjmuje przesunięcie do ±15:59
 # (sprawdzone: +16:00 i +02:60 dają "time zone displacement out of range").
+# Zakres kontraktu: rok 0001–9999 (4 cyfry), sekundy 00–59, do 6 cyfr ułamka.
+# PostgreSQL przyjmuje też sekundę 60, więcej cyfr ułamka i rok 5-cyfrowy; import
+# odrzuca je jako T-02 (ostrzej niż baza, bez niekontrolowanego wyjątku).
 _TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?[+-](?:0\d|1[0-5]):[0-5]\d")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _INT = re.compile(r"-?[0-9]{1,10}")
@@ -55,12 +58,30 @@ def valid(value, kind):
     return False
 
 
+_MICROSECOND = timedelta(microseconds=1)
+
+
+def utc_microseconds(value):
+    """Moment w mikrosekundach UTC liczony na liczbach całkowitych.
+
+    datetime.astimezone() przekracza zakres lat 1–9999 dla wartości poprawnych w
+    kontrakcie (np. 0001-01-01T00:30:00+01:00), a PostgreSQL 17 przyjmuje je jako
+    rok 1 p.n.e. Liczba całkowita nie ma tego ograniczenia i zachowuje zmianę dnia.
+    """
+    moment = datetime.fromisoformat(value)
+    naive = moment.replace(tzinfo=None)
+    seconds = naive.toordinal() * 86400 + naive.hour * 3600 + naive.minute * 60 + naive.second
+    return seconds * 1_000_000 + naive.microsecond - moment.utcoffset() // _MICROSECOND
+
+
 def typed(value, kind):
     """Wartość porównawcza zgodna z semantyką typu (T-04, RZ-08).
 
-    1 i 01 w polu liczbowym to ta sama liczba, a 10:00+02:00 i 08:00+00:00 ten sam
-    moment. Wartość niepoprawna zostaje oznaczonym tekstem. Staging dostaje zawsze
-    oryginalny tekst; normalizacja służy wyłącznie porównaniu.
+    1 i 01 w polu liczbowym to ta sama liczba, 0.00 i -0.00 ta sama kwota (jak
+    numeric w PostgreSQL), a 10:00+02:00 i 08:00+00:00 ten sam moment. Null i brak
+    wartości opcjonalnej są równoważne. Wartość niepoprawna zostaje oznaczonym
+    tekstem. Staging dostaje zawsze oryginalny tekst; normalizacja służy wyłącznie
+    porównaniu. Każda wartość przyjęta przez valid() daje wynik bez wyjątku.
     """
     if value is None or value == "":
         return None
@@ -69,11 +90,12 @@ def typed(value, kind):
     if kind == "int":
         return int(value)
     if kind == "money":
-        return Decimal(value)
+        # Unarny plus zamienia -0.00 na 0.00; skala jest stała (dwa miejsca).
+        return +Decimal(value)
     if kind == "date":
         return date.fromisoformat(value)
     if kind == "time":
-        return datetime.fromisoformat(value).astimezone(timezone.utc)
+        return ("t", utc_microseconds(value))
     return value
 
 
