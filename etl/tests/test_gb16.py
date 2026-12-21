@@ -396,6 +396,261 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual({r["warehouse_code"] for r in files[f"erp/stock_{code}.csv"]}, {code})
 
 
+class StrictManifestTests(ManifestTests):
+    """DEF-GB16-02: ścisła struktura manifestu, powtórzone klucze, stałe i typy."""
+
+    def rewrite(self, directory, transform):
+        path = directory / "manifest.json"
+        path.write_text(transform(path.read_text(encoding="utf-8")), encoding="utf-8")
+        return directory
+
+    def test_duplicate_synthetic_in_any_order_is_t07(self):
+        for sub, text in (("a", '"synthetic": false, "synthetic": true'),
+                          ("b", '"synthetic": true, "synthetic": false'),
+                          ("c", '"synthetic": true, "synthetic": true')):
+            with self.subTest(order=text):
+                d = self.rewrite(self.make(sub=sub), lambda t, x=text: t.replace('"synthetic": true', x, 1))
+                self.assertEqual(self.error(d).code, "T-07")
+
+    def test_synthetic_must_be_boolean_true(self):
+        for sub, value in (("a", "1"), ("b", '"true"'), ("c", "NaN"), ("d", "null")):
+            with self.subTest(value=value):
+                d = self.rewrite(self.make(sub=sub), lambda t, v=value: t.replace('"synthetic": true',
+                                                                                  f'"synthetic": {v}', 1))
+                self.assertEqual(self.error(d).code, "T-07")
+
+    def test_invalid_json_and_bom_are_t07(self):
+        for sub, transform in (("a", lambda t: t[:-5]), ("b", lambda t: "\ufeff" + t)):
+            with self.subTest(sub=sub):
+                self.assertEqual(self.error(self.rewrite(self.make(sub=sub), transform)).code, "T-07")
+
+    def test_duplicate_metadata_keys_are_t06(self):
+        for sub, key in (("a", "generator"), ("b", "seed"), ("c", "data_day"), ("d", "generator_version")):
+            with self.subTest(key=key):
+                d = self.rewrite(self.make(sub=sub), lambda t, k=key: t.replace(
+                    f'"{k}":', f'"{k}": "X", "{k}":', 1))
+                self.assertEqual(self.error(d).code, "T-06")
+
+    def test_duplicate_file_entry_keys_are_t06(self):
+        for sub, key in (("a", "path"), ("b", "sha256"), ("c", "rows")):
+            with self.subTest(key=key):
+                d = self.rewrite(self.make(sub=sub), lambda t, k=key: t.replace(
+                    f'"{k}":', f'"{k}": 1, "{k}":', 1))
+                self.assertEqual(self.error(d).code, "T-06")
+
+    def test_forbidden_constants_in_metadata_are_t06(self):
+        for sub, transform in (("a", lambda t: t.replace('"seed": 16', '"seed": NaN')),
+                               ("b", lambda t: t.replace('"rows": 3', '"rows": Infinity', 1)),
+                               ("c", lambda t: t.replace('"seed": 16', '"seed": -Infinity'))):
+            with self.subTest(sub=sub):
+                self.assertEqual(self.error(self.rewrite(self.make(sub=sub), transform)).code, "T-06")
+
+    def test_unknown_or_missing_keys_and_types_are_t06(self):
+        patches = {
+            "extra": lambda m: m.update(comment="x"),
+            "no_generator": lambda m: m.pop("generator"),
+            "generator_int": lambda m: m.update(generator=11),
+            "day_int": lambda m: m.update(data_day=20261015),
+            "seed_bool": lambda m: m.update(seed=True),
+            "seed_float": lambda m: m.update(seed=16.0),
+            "files_dict": lambda m: m.update(files={"path": "x"}),
+            "entry_extra": lambda m: m["files"][0].update(note="x"),
+            "entry_missing": lambda m: m["files"][0].pop("rows"),
+            "path_int": lambda m: m["files"][0].update(path=7),
+            "sha_upper": lambda m: m["files"][0].update(sha256=m["files"][0]["sha256"].upper()),
+            "rows_text": lambda m: m["files"][0].update(rows="3"),
+            "rows_bool": lambda m: m["files"][0].update(rows=True),
+            "rows_negative": lambda m: m["files"][0].update(rows=-1),
+        }
+        for name, patch in patches.items():
+            with self.subTest(case=name):
+                self.assertEqual(self.error(self.make(sub=name, manifest_patch=patch)).code, "T-06")
+
+    def test_file_error_keeps_declared_files(self):
+        d = self.make(sub="decl", manifest_patch=lambda m: m["files"][2].update(rows=99))
+        e = self.error(d)
+        self.assertEqual(e.code, "T-06")
+        self.assertEqual(len(e.declared), len(gb11_files("M", DAY)))
+
+
+class SemanticDuplicateTests(unittest.TestCase):
+    """DEF-GB16-03: T-04 według równoważności semantycznej znormalizowanych typów."""
+
+    COST = {"cost_date": DAY, "campaign_code": "K-1", "cost_net_pln": "0.00"}
+
+    def test_zero_and_negative_zero_are_identical(self):
+        out = run("ads/campaign_costs.csv", [self.COST, {**self.COST, "cost_net_pln": "-0.00"}])
+        self.assertEqual((out.accepted_count, codes(out)), (2, []))
+
+    def test_conflicting_amount_rejects_all_in_any_order(self):
+        rows = [self.COST, {**self.COST, "cost_net_pln": "0.01"}, self.COST]
+        for ordered in (rows, rows[::-1], [rows[1], rows[0], rows[2]]):
+            out = run("ads/campaign_costs.csv", ordered)
+            self.assertEqual(codes(out), [(1, "T-04"), (2, "T-04"), (3, "T-04")])
+
+    def test_integer_with_leading_zero_is_same_key_and_content(self):
+        line = {"shipment_id": "P-1", "line_no": "1", "quantity": "2"}
+        out = run("erp/shipment_lines.csv", [line, {**line, "line_no": "01", "quantity": "02"}])
+        self.assertEqual((out.accepted_count, codes(out)), (2, []))
+        out = run("erp/shipment_lines.csv", [line, {**line, "line_no": "01", "quantity": "3"}])
+        self.assertEqual(codes(out), [(1, "T-04"), (2, "T-04")])
+
+    def test_equivalent_timestamps_and_null_versus_missing(self):
+        event = {"event_id": "E-1", "session_id": "S-1", "event_type": "session_start",
+                 "event_at": "2026-10-16T01:00:00+02:00", "offer_code": None, "has_consent": True}
+        same = {"event_id": "E-1", "session_id": "S-1", "event_type": "session_start",
+                "event_at": "2026-10-15T23:00:00.000000+00:00", "has_consent": True}
+        out = run("web/events.jsonl", [event, same])
+        self.assertEqual((out.accepted_count, codes(out)), (2, []))
+        other = {**same, "event_at": "2026-10-15T23:00:01+00:00"}
+        self.assertEqual(codes(run("web/events.jsonl", [event, other])), [(1, "T-04"), (2, "T-04")])
+
+    def test_identical_duplicate_is_accepted(self):
+        out = run("ads/campaign_costs.csv", [self.COST, self.COST])
+        self.assertEqual((out.count, out.accepted_count, out.rejected), (2, 2, []))
+
+
+class TimestampRobustnessTests(unittest.TestCase):
+    """DEF-GB16-05: każda wartość przyjęta przez valid() ma typed() bez wyjątku."""
+
+    VALID = ("0001-01-01T00:00:00+00:00", "0001-01-01T00:30:00+01:00", "0001-01-01T15:59:00+15:59",
+             "9999-12-31T23:59:59.999999-15:59", "9999-12-31T23:30:00-01:00",
+             "2024-02-29T23:30:00-02:00", "2026-12-31T23:59:59.5+00:00", "2026-03-29T02:30:00+02:00")
+    INVALID = ("0000-01-01T00:00:00+00:00", "2026-02-29T00:00:00+00:00", "2026-12-31T23:59:60+00:00",
+               "2026-01-01T00:00:00.1234567+00:00", "10000-01-01T00:00:00+00:00",
+               "2026-01-01T00:00:00+16:00", "2026-01-01T00:00:00", "2026-01-01 00:00:00+00:00",
+               "2026-01-01T24:00:00+00:00")
+
+    def test_valid_values_never_raise(self):
+        for value in self.VALID:
+            with self.subTest(value=value):
+                self.assertTrue(valid(value, "time"))
+                self.assertEqual(typed(value, "time")[0], "t")
+
+    def test_utc_normalization_crosses_day_year_and_leap_day(self):
+        self.assertEqual(typed("2024-03-01T00:30:00+01:00", "time"), typed("2024-02-29T23:30:00+00:00", "time"))
+        self.assertEqual(typed("0001-01-01T00:30:00+01:00", "time"),
+                         typed("0001-01-01T00:00:00+00:00", "time")[:1] + (typed(
+                             "0001-01-01T00:00:00+00:00", "time")[1] - 30 * 60 * 10**6,))
+        self.assertNotEqual(typed("2026-01-01T00:00:00.000001+00:00", "time"),
+                            typed("2026-01-01T00:00:00+00:00", "time"))
+
+    def test_invalid_values_are_t02_not_exceptions(self):
+        for value in self.INVALID:
+            with self.subTest(value=value):
+                self.assertFalse(valid(value, "time"))
+                self.assertEqual(typed(value, "time"), ("!", value))
+
+    def test_extreme_timestamp_rejects_only_its_record(self):
+        good = {"session_id": "S-1", "started_at": "0001-01-01T00:30:00+01:00", "device": "mobile",
+                "has_consent": True}
+        bad = {**good, "session_id": "S-2", "started_at": "2026-02-29T00:00:00+00:00"}
+        late = {**good, "session_id": "S-3", "started_at": "9999-12-31T23:30:00-01:00"}
+        out = run("web/sessions.jsonl", [good, bad, late])
+        self.assertEqual((out.count, out.accepted_count, codes(out)), (3, 2, [(2, "T-02")]))
+
+
+class ValidateSummaryTests(unittest.TestCase):
+    """DEF-GB16-04: validate rozlicza dostawy, pliki, tabele i kody; raport = summary."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def check(self, root, start, end):
+        from etl.__main__ import main
+        report = self.root / "out" / "validate.json"
+        code = main(["validate", "--root", str(root), "--from", start, "--to", end, "--report", str(report)])
+        detail = json.loads(report.read_text(encoding="utf-8"))
+        summary = json.loads(report.with_name("validate.summary.json").read_text(encoding="utf-8"))
+        files = [f for d in detail for f in d.get("files", []) if f["status"] == "validated"]
+        self.assertEqual(summary["deliveries_total"], len(detail))
+        self.assertEqual(summary["files_total"], sum(len(d.get("files", [])) for d in detail))
+        for name in ("rows_read", "rows_accepted", "rows_rejected"):
+            self.assertEqual(summary[name], sum(f[name] for f in files))
+            self.assertEqual(summary[name], sum(t[name] for t in summary["tables"].values()))
+        for table, figures in summary["tables"].items():
+            self.assertEqual(figures["rows_read"], figures["rows_accepted"] + figures["rows_rejected"], table)
+        codes_total = {}
+        for f in files:
+            for c, n in f["reject_codes"].items():
+                codes_total[c] = codes_total.get(c, 0) + n
+        self.assertEqual(summary["reject_codes"], codes_total)
+        self.assertEqual(sum(codes_total.values()), summary["rows_rejected"])
+        return code, detail, summary
+
+    def test_fixture_with_rejects_is_not_a_delivery_failure(self):
+        files = gb11_files("V", DAY)
+        files["ads/campaign_costs.csv"].append({"cost_date": DAY, "campaign_code": "K-V", "cost_net_pln": "1.00"})
+        write_delivery(self.root / "d", DAY, "GB-11", files)
+        code, detail, summary = self.check(self.root / "d", DAY, DAY)
+        self.assertEqual(code, 0)
+        self.assertEqual(summary["deliveries"], {"validated": 1})
+        self.assertEqual(summary["reject_codes"], {"T-04": 2})
+        self.assertEqual(summary["tables"]["ads_campaign_costs"],
+                         {"rows_read": 2, "rows_accepted": 0, "rows_rejected": 2})
+
+    def test_failed_delivery_lists_declared_files(self):
+        write_delivery(self.root / "d", DAY, "GB-11", gb11_files("F", DAY),
+                       manifest_patch=lambda m: m["files"][0].update(rows=99))
+        code, detail, summary = self.check(self.root / "d", DAY, DAY)
+        self.assertEqual(code, 1)
+        statuses = sorted({f["status"] for f in detail[0]["files"]})
+        self.assertEqual(statuses, ["failed", "not_processed"])
+        self.assertEqual(summary["files"]["failed"], 1)
+        self.assertEqual(summary["rows_read"], 0)
+
+    @unittest.skipUnless(GB11_SAMPLE.is_dir(), "Brak próbki GB-11 (PR #10 nie jest scalony).")
+    def test_real_gb11_sample(self):
+        code, detail, summary = self.check(GB11_SAMPLE, "2024-01-01", "2027-01-01")
+        self.assertEqual(code, 0)
+        self.assertEqual(summary["deliveries"], {"validated": 2})
+        self.assertGreater(summary["rows_read"], 3000)
+        # Przypadki kontrolne T próbki: T-04 (2 rekordy konfliktu), T-02, T-05.
+        self.assertEqual(summary["reject_codes"], {"T-02": 1, "T-04": 2, "T-05": 1})
+        self.assertIn("erp_stock", summary["tables"])
+
+
+class ControlSqlTests(unittest.TestCase):
+    """DEF-GB16-07: mapowanie K11 wygenerowane z rejestru, sekcje SQL do testów."""
+
+    def test_contract_block_matches_registry(self):
+        from etl.tests.sqlcheck import contract_values, embedded_values
+        self.assertEqual(embedded_values(), contract_values())
+
+    def test_sections_are_single_statements(self):
+        from etl.tests.sqlcheck import VERIFY_GB10_GB11, VERIFY_GB16, section
+        for path, label in ((VERIFY_GB16, "K11"), (VERIFY_GB16, "K13"), (VERIFY_GB10_GB11, "S1"),
+                            (VERIFY_GB10_GB11, "S2")):
+            with self.subTest(label=label):
+                text = section(path, label)
+                self.assertTrue(text.startswith(("SELECT", "WITH", "--")))
+                self.assertNotIn("\\echo", text)
+
+
+class VolumeVerdictTests(unittest.TestCase):
+    """DEF-GB16-08: brak danych źródła to SKIPPED, nie PASS; FAIL rozstrzyga werdykt."""
+
+    def test_missing_source_is_skipped(self):
+        from argparse import Namespace
+
+        from etl.tests.performance import Verdict, _thresholds
+        verdict = Verdict()
+        scale = {"orders": 110000, "web_events": 0, "history_months": 24}
+        _thresholds(verdict, scale, Namespace(min_orders=100000, min_events=1000000, min_months=24,
+                                              min_warehouses=2), 0)
+        statuses = {c["check"]: c["status"] for c in verdict.checks}
+        self.assertEqual(statuses["skala: zamówienia ≥ 100000"], "PASS")
+        self.assertEqual(statuses["skala: zdarzenia WWW ≥ 1000000"], "SKIPPED")
+        self.assertEqual(statuses["skala: magazyny ≥ 2"], "SKIPPED")
+        self.assertEqual(verdict.result()["verdict"], "PASS")
+        verdict.expect("x", False)
+        self.assertEqual(verdict.result(), {**verdict.result(), "verdict": "FAIL", "failed": ["x"]})
+
+
 @unittest.skipUnless(GB11_SAMPLE.is_dir(), "Brak próbki GB-11 (PR #10 nie jest scalony).")
 class Gb11SampleTests(unittest.TestCase):
     """Rzeczywiste dostawy przykładowe GB-11 (PR #10, raporty/przyklad)."""

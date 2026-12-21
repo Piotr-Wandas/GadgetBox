@@ -1,4 +1,4 @@
-"""Testy integracyjne GB-14/16 na wydzielonej bazie PostgreSQL 17 (migracje 001–010).
+"""Testy integracyjne GB-14/16 na wydzielonej bazie PostgreSQL 17 (wszystkie migracje z db/migrations).
 
 Uruchomienie (konfiguracja libpq konta administracyjnego testowej instancji):
 
@@ -20,10 +20,10 @@ import unittest
 import uuid
 from pathlib import Path
 
-from etl.config.contracts import resolve
 from etl.extract.delivery import inspect_delivery
 from etl.tests import dbsetup
 from etl.tests.fixture_gb16 import gb11_files, gb12_files, write_big_delivery, write_delivery
+from etl.tests.sqlcheck import VERIFY_GB10_GB11, VERIFY_GB16, section
 
 ROOT = Path(__file__).resolve().parents[2]
 ENABLED = os.environ.get("GB16_INTEGRATION") == "1"
@@ -45,6 +45,9 @@ class IntegrationGb16(unittest.TestCase):
         from etl.staging.importer import connect
         cls.connect = staticmethod(connect)
         cls.admin = dbsetup.admin(cls.db)
+        # Zapytania kontrolne z repozytorium wykonujemy rolą gb_transform (jak w README).
+        cls.reader = dbsetup.admin(cls.db)
+        cls.reader.execute("SET ROLE gb_transform")
         cls.conn = connect()
         cls.temp = tempfile.TemporaryDirectory(prefix="gb16_it_")
         cls.root = Path(cls.temp.name)
@@ -60,6 +63,7 @@ class IntegrationGb16(unittest.TestCase):
             Path(target).write_text(json.dumps(cls.evidence, ensure_ascii=False, indent=2,
                                                default=str) + "\n", encoding="utf-8")
         cls.conn.close()
+        cls.reader.close()
         cls.admin.close()
         cls.temp.cleanup()
         if os.environ.get("GB16_KEEP_DB") != "1":
@@ -110,29 +114,30 @@ class IntegrationGb16(unittest.TestCase):
                 (item["load_file_id"],))
             self.assertEqual(bad, 0)
 
-    def control_cases(self, run_ids):
-        """control_cases.csv kontra reject_log: T wykryte, B/RZ nie odrzucone technicznie."""
-        cases = self.q("""SELECT source_system, file_name, record_key, expected_code
-                       FROM staging.control_case WHERE run_id = ANY(%s)""", (list(run_ids),))
-        result = {"cases": len(cases), "t_detected": [], "t_missing": [], "b_rz_kept": [],
-                  "b_rz_rejected": []}
-        for source, file_name, key, expected in cases:
-            spec = (resolve(f"{source}/{file_name}") or (None,))[0]
-            table = spec.table if spec else None
-            found = self.q("""SELECT reason_code, reason_text FROM staging.reject_log
-                           WHERE run_id = ANY(%s) AND source_system=%s AND table_name=%s
-                           AND record_key=%s AND step='import'""",
-                           (list(run_ids), source, table, key))
-            entry = {"source": source, "file": file_name, "expected": expected,
-                     "found": sorted({c for c, _ in found})}
-            if expected.startswith("T-"):
-                bucket = "t_detected" if any(c == expected for c, _ in found) else "t_missing"
-            else:
-                bucket = "b_rz_rejected" if found else "b_rz_kept"
-                if found:
-                    entry["reason"] = sorted({t.split(": ", 1)[-1] for _, t in found})
-            result[bucket].append(entry)
-        return result
+    def assert_failure_report(self, report, delivery, expected):
+        """Raport awarii: wszystkie pliki rozliczone, w bazie nic z tej dostawy."""
+        self.assertEqual(report["status"], "failed")
+        self.assertEqual(sorted(f["file"] for f in report["files"]), sorted(f.relative for f in delivery.files))
+        self.assertEqual(report["file_statuses"], dict(sorted(expected.items())))
+        self.assertEqual((report["counts"], report["committed_rows"]), ([], 0))
+        self.assertTrue(all("load_file_id" not in f for f in report["files"]))
+        self.assertEqual(self.one("SELECT count(*) FROM staging.delivery WHERE manifest_hash=%s",
+                                  (delivery.digest,)), 0)
+        self.assertEqual(self.one("SELECT count(*) FROM staging.load_file WHERE file_hash = ANY(%s)",
+                                  ([f.digest for f in delivery.files],)), 0)
+        runs = list(report["run_ids"].values())
+        self.assertEqual(self.one("SELECT count(*) FROM staging.load_count WHERE run_id = ANY(%s)", (runs,)), 0)
+
+    def sql(self, path, label):
+        """Sekcja zapytań kontrolnych z repozytorium jako lista słowników."""
+        cursor = self.reader.execute(section(path, label))
+        names = [c.name for c in cursor.description]
+        return [dict(zip(names, row)) for row in cursor.fetchall()]
+
+    def k11(self, delivery_ids):
+        """K11 z verify_gb16.sql dla wskazanych dostaw (dopasowanie: dostawa, plik, przebieg, klucz)."""
+        wanted = set(delivery_ids)
+        return [r for r in self.sql(VERIFY_GB16, "K11") if r["delivery_id"] in wanted]
 
     # ------------------------------------------------------------ testy
     def test_01_gb10_sample_regression(self):
@@ -147,19 +152,24 @@ class IntegrationGb16(unittest.TestCase):
         self.assertEqual(totals[0], totals[1] + totals[2])
         skipped = [f for f in reports[2]["files"] if f["status"] == "skipped_file"]
         self.assertTrue(skipped and all(f["different_occurrence"] for f in skipped))
-        runs = {run for r in reports for run in r["run_ids"].values()}
-        controls = self.control_cases(runs)
-        self.assertEqual(controls["t_missing"], [])
-        # Znana wada danych GB-10 (review PR #9, P1-3): B/RZ marketplace bez customer_ref.
-        for item in controls["b_rz_rejected"]:
-            self.assertEqual((item["source"], item["file"], item["found"]),
-                             ("marketplace", "orders.csv", ["T-03"]), item)
-            self.assertEqual(item["reason"], ["Puste wymagane pole: customer_ref."])
+        cases = self.k11(r["delivery_id"] for r in reports)
+        wrong = [c for c in cases if c["wynik"] != "OK"]
+        self.assertTrue(cases)
+        self.assertTrue(all(c["wynik"] == "OK" for c in cases if c["expected_code"].startswith("T-")))
+        # Znana wada danych GB-10 (review PR #9, P1-3): rekordy B/RZ marketplace bez customer_ref
+        # dostają T-03. K11 pokazuje je jako NIEZGODNY; import nie luzuje walidacji.
+        for item in wrong:
+            self.assertEqual((item["source_system"], item["file_name"]), ("marketplace", "orders.csv"), item)
+            reasons = self.q("""SELECT DISTINCT l.reason_code, substr(l.reason_text, strpos(l.reason_text, ': ') + 2)
+                             FROM staging.reject_log l JOIN staging.load_file f USING (load_file_id)
+                             WHERE f.delivery_id=%s AND f.file_name='marketplace/orders.csv'
+                             AND l.record_key=%s""", (item["delivery_id"], item["record_key"]))
+            self.assertEqual(reasons, [("T-03", "Puste wymagane pole: customer_ref.")], item)
         self.evidence["gb10_sample"] = {
             "rows_read_accepted_rejected": totals,
             "skipped_identical_files_2026_12_01": len(skipped),
-            "control_cases": {k: (len(v) if isinstance(v, list) else v) for k, v in controls.items()},
-            "b_rz_rejected_by_gb10_defect": controls["b_rz_rejected"],
+            "control_cases_k11": {"cases": len(cases), "ok": len(cases) - len(wrong),
+                                  "niezgodne_wada_gb10": [(c["expected_code"], c["record_key"]) for c in wrong]},
             "run_ids": [r["run_ids"] for r in reports]}
 
     @unittest.skipUnless(GB11_SAMPLE.is_dir(), "Brak próbki GB-11 (PR #10).")
@@ -183,11 +193,10 @@ class IntegrationGb16(unittest.TestCase):
         self.assertEqual(self.one(
             """SELECT count(*) FROM staging.erp_stock s JOIN staging.load_file f USING (load_file_id)
             WHERE f.delivery_id=%s AND s.warehouse_code<>f.scope_code""", (first["delivery_id"],)), 0)
-        runs = {run for r in reports for run in r["run_ids"].values()}
-        controls = self.control_cases(runs)
-        self.assertEqual(controls["t_missing"], [])
-        self.assertEqual(len(controls["t_detected"]), 3)
-        self.assertEqual(controls["b_rz_rejected"], [])
+        cases = self.k11(r["delivery_id"] for r in reports)
+        # 3 przypadki T i B-05 (oczekiwany brak wiersza stanu) - wszystkie zgodne z kontraktem.
+        self.assertEqual(sorted(c["expected_code"] for c in cases), ["B-05", "T-02", "T-04", "T-05"])
+        self.assertEqual({c["wynik"] for c in cases}, {"OK"})
         # Pusty plik JSONL z manifestu: zarejestrowany plik z 0 wierszy, nie brak dostawy.
         empty = next(f for f in first["files"] if f["file"] == "carrier/shipment_status.jsonl")
         self.assertEqual((empty["status"], empty["rows_read"]), ("loaded", 0))
@@ -202,7 +211,8 @@ class IntegrationGb16(unittest.TestCase):
         self.assertEqual(cost, "8.30")
         self.evidence["gb11_sample"] = {
             "run_ids": [r["run_ids"] for r in reports],
-            "counts": [r["counts"] for r in reports], "control_cases": controls}
+            "counts": [r["counts"] for r in reports],
+            "control_cases_k11": [(c["expected_code"], c["file_name"], c["wynik"]) for c in cases]}
 
     def test_03_all_gb16_sources_fixture(self):
         """B: wszystkie 18 tabel GB-16, metadane pochodzenia, NULL kontra zero."""
@@ -360,7 +370,8 @@ class IntegrationGb16(unittest.TestCase):
         delivery = inspect_delivery(directory)
         failed = self.run_import(directory, _fail_after_files=8)
         self.assertEqual(failed["status"], "failed")
-        self.assertTrue(any(f["status"] == "rolled_back" for f in failed["files"]))
+        # DEF-GB16-06: raport rozlicza każdy zadeklarowany plik; nic nie jest zatwierdzone.
+        self.assert_failure_report(failed, delivery, {"rolled_back": 8, "not_processed": len(delivery.files) - 8})
         self.assertEqual(self.one("SELECT count(*) FROM staging.delivery WHERE manifest_hash=%s",
                                   (delivery.digest,)), 0)
         hashes = [f.digest for f in delivery.files]
@@ -435,6 +446,10 @@ class IntegrationGb16(unittest.TestCase):
         conn.close()
         self.assertEqual(report["status"], "failed")
         self.assertFalse(report["diagnostics_saved"])
+        delivery = inspect_delivery(directory)
+        # Pliki 1–6 wycofane, plik 7 przerwany (połączenie zerwane), reszta nieprzetworzona.
+        self.assert_failure_report(report, delivery, {"rolled_back": 6, "failed": 1,
+                                                      "not_processed": len(delivery.files) - 7})
         runs = list(report["run_ids"].values())
         self.assertEqual(self.q("SELECT DISTINCT status FROM staging.load_run WHERE run_id = ANY(%s)", (runs,)),
                          [("running",)])
@@ -540,6 +555,259 @@ class IntegrationGb16(unittest.TestCase):
                 reader.execute("SELECT count(*) FROM staging.web_events")
         denied["gb_reader SELECT staging"] = "InsufficientPrivilege"
         self.evidence["permissions"] = denied
+
+    def test_12_strict_manifest(self):
+        """DEF-GB16-02: niejednoznaczny lub uszkodzony manifest nie tworzy delivery, load_file ani danych."""
+        def rewrite(directory, transform):
+            path = directory / "manifest.json"
+            path.write_text(transform(path.read_text(encoding="utf-8")), encoding="utf-8")
+            return directory
+
+        flag = '"synthetic": true'
+        cases = {
+            "T-07 synthetic false,true": lambda t: t.replace(flag, '"synthetic": false, ' + flag, 1),
+            "T-07 synthetic true,false": lambda t: t.replace(flag, flag + ', "synthetic": false', 1),
+            "T-07 synthetic NaN": lambda t: t.replace('"synthetic": true', '"synthetic": NaN', 1),
+            "T-06 rows Infinity": lambda t: t.replace('"rows": 2', '"rows": Infinity', 1),
+            "T-06 powtórzony seed": lambda t: t.replace('"seed": 16', '"seed": 17, "seed": 16', 1),
+            "T-06 powtórzony sha256": lambda t: t.replace('"sha256":', '"sha256": "x", "sha256":', 1),
+            "T-06 nieznany klucz": lambda t: t.replace('"synthetic": true', '"synthetic": true, "note": 1', 1),
+        }
+        before = (self.one("SELECT count(*) FROM staging.delivery"), self.one("SELECT count(*) FROM staging.load_file"))
+        results = {}
+        for index, (name, transform) in enumerate(cases.items()):
+            directory = rewrite(self.deliver(f"sm{index}", "GB-11", gb11_files(f"SM{index}", DAY)), transform)
+            report = self.run_import(directory)
+            self.assertEqual((report["status"], report["error"]["code"]), ("failed", name.split()[0]), name)
+            self.assertEqual(self.one("SELECT count(*) FROM staging.web_events WHERE event_id LIKE %s",
+                                      (f"E-SM{index}-%",)), 0, name)
+            results[name] = report["error"]["code"]
+        after = (self.one("SELECT count(*) FROM staging.delivery"), self.one("SELECT count(*) FROM staging.load_file"))
+        self.assertEqual(before, after)
+        self.evidence["strict_manifest"] = {"cases": results, "delivery_load_file_before_after": [before, after]}
+
+    def test_13_semantic_duplicates_and_extreme_timestamps(self):
+        """DEF-GB16-03 i 05: 0.00/-0.00 przyjęte, konflikt T-04 w każdej kolejności, skrajne czasy bez awarii."""
+        t = "SEM"
+        files = gb11_files(t, DAY)
+        files["ads/campaign_costs.csv"] = [
+            {"cost_date": DAY, "campaign_code": f"K-{t}", "cost_net_pln": "0.00"},
+            {"cost_date": DAY, "campaign_code": f"K-{t}", "cost_net_pln": "-0.00"},
+            {"cost_date": DAY, "campaign_code": f"K-{t}-C", "cost_net_pln": "5.00"},
+            {"cost_date": DAY, "campaign_code": f"K-{t}-C", "cost_net_pln": "5.01"},
+        ]
+        files["ads/campaigns.csv"].append({**files["ads/campaigns.csv"][0], "campaign_code": f"K-{t}-C"})
+        base = files["web/events.jsonl"][0]
+        files["web/events.jsonl"] += [
+            {**base, "event_id": f"E-{t}-MIN", "event_at": "0001-01-01T00:30:00+01:00"},
+            {**base, "event_id": f"E-{t}-MAX", "event_at": "9999-12-31T23:30:00-01:00"},
+            {**base, "event_id": f"E-{t}-BAD", "event_at": "2026-02-29T10:00:00+01:00"},
+        ]
+        report = self.run_import(self.deliver("sem", "GB-11", files))
+        self.assertEqual(report["status"], "succeeded")
+        self.assert_balanced(report)
+        costs = self.q("""SELECT campaign_code, cost_net_pln FROM staging.ads_campaign_costs
+                       WHERE run_id=%s ORDER BY row_no""", (report["run_ids"]["ads"],))
+        self.assertEqual(costs, [(f"K-{t}", "0.00"), (f"K-{t}", "-0.00")])
+        rejects = self.q("""SELECT table_name, record_key, reason_code FROM staging.reject_log
+                         WHERE run_id = ANY(%s) ORDER BY 1, 2, reason_text""", (list(report["run_ids"].values()),))
+        self.assertEqual(rejects, [("ads_campaign_costs", f"{DAY}|K-{t}-C", "T-04")] * 2
+                         + [("web_events", f"E-{t}-BAD", "T-02")])
+        self.assertEqual(self.one("SELECT count(*) FROM staging.web_events WHERE event_id IN (%s, %s)",
+                                  (f"E-{t}-MIN", f"E-{t}-MAX")), 2)
+        self.evidence["semantic_duplicates"] = {"accepted_zero_pair": costs, "rejects": rejects}
+
+    def test_14_failure_reports_every_stage(self):
+        """DEF-GB16-06: preflight, przed plikami, przed COPY, w trakcie COPY i ponowienie."""
+        results = {}
+        # preflight: uszkodzony plik po zapisaniu manifestu (SHA-256 niezgodny).
+        directory = self.deliver("fpre", "GB-11", gb11_files("FPRE", DAY))
+        (directory / "web/carts.jsonl").write_bytes(b"{}\n{}\n")
+        report = self.run_import(directory)
+        self.assertEqual((report["status"], report["error"]["code"], report["error"]["file"]),
+                         ("failed", "T-06", "web/carts.jsonl"))
+        failed = [f for f in report["files"] if f["status"] == "failed"]
+        self.assertEqual([(f["file"], f["stage"]) for f in failed], [("web/carts.jsonl", "preflight")])
+        declared = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))["files"]
+        self.assertEqual(len(report["files"]), len(declared))
+        self.assertEqual(report["file_statuses"], {"failed": 1, "not_processed": len(declared) - 1})
+        results["preflight"] = report["file_statuses"]
+
+        def raise_at(stage_name, file_index):
+            def fault(stage, index, _conn):
+                if stage == stage_name and index == file_index:
+                    raise RuntimeError(f"Kontrolowana awaria: {stage}.")
+            return fault
+
+        for name, stage, index, expected in (
+                ("transaction", "transaction", 0, None),
+                ("before_copy", "before_copy", 3, "before_copy"),
+                ("copy", "copy", 3, "copy")):
+            directory = self.deliver(f"f{name}", "GB-11", gb11_files(f"F{name.upper()}", DAY))
+            delivery = inspect_delivery(directory)
+            report = self.run_import(directory, _fault=raise_at(stage, index))
+            if expected is None:
+                self.assert_failure_report(report, delivery, {"not_processed": len(delivery.files)})
+            else:
+                self.assert_failure_report(report, delivery, {"rolled_back": index - 1, "failed": 1,
+                                                              "not_processed": len(delivery.files) - index})
+                self.assertEqual([f["stage"] for f in report["files"] if f["status"] == "failed"], [expected])
+            self.assertTrue(report["diagnostics_saved"])
+            results[name] = report["file_statuses"]
+        # Ponowienie ostatniej dostawy: pełny import, raport bez wycofanych plików.
+        retry = self.run_import(directory)
+        self.assertEqual(retry["status"], "succeeded")
+        self.assertEqual({f["status"] for f in retry["files"]}, {"loaded"})
+        self.assertEqual(len(retry["files"]), len(delivery.files))
+        self.assert_balanced(retry)
+        results["retry"] = {"status": retry["status"], "files": len(retry["files"])}
+        self.evidence["failure_reports"] = results
+
+    # Logika K11 sprzed poprawki DEF-GB16-07 (klucz w całej dostawie, bez pliku i przebiegu).
+    OLD_K11_MATCH = """SELECT cc.file_name, cc.record_key, cc.expected_code, EXISTS (
+            SELECT 1 FROM staging.reject_log l JOIN staging.load_file f ON l.load_file_id = f.load_file_id
+            WHERE l.source_system = cc.source_system AND l.record_key = cc.record_key
+                AND f.delivery_id = cf.delivery_id AND l.reason_code = cc.expected_code) AS detected
+        FROM staging.control_case cc JOIN staging.load_file cf ON cc.load_file_id = cf.load_file_id
+        WHERE cf.delivery_id = %s"""
+
+    def test_15_control_case_matching(self):
+        """DEF-GB16-07: przypadek kontrolny pasuje tylko do pliku, magazynu, przebiegu i dostawy."""
+        day_a, day_b, t = "2026-10-20", "2026-10-21", "CCA"
+        files = gb11_files(t, day_a)
+        files["erp/goods_receipts.csv"].append({**files["erp/goods_receipts.csv"][0], "receipt_id": f"PZ-{t}-X",
+                                                "is_cost_complete": "maybe"})
+        files["erp/stock_W2.csv"].append({**files["erp/stock_W2.csv"][0], "warehouse_code": "W1",
+                                          "sku_code": f"SKU-{t}-Z"})
+
+        def case(file, key, code):
+            return {"source_system": "erp", "file": file, "record_key": key, "expected_code": code,
+                    "description": "test"}
+
+        files["erp/control_cases.csv"] = [
+            case("item_units.csv", f"PZ-{t}-X", "T-02"),                 # inny plik niż odrzucenie
+            case("goods_receipts.csv", f"PZ-{t}-X", "T-02"),             # właściwy plik
+            case("stock_W1.csv", f"{day_a}|W1|SKU-{t}-Z", "T-05"),       # odrzucenie jest w stock_W2
+            case("stock_W2.csv", f"{day_a}|W1|SKU-{t}-Z", "T-05"),       # właściwy magazyn
+            case("stock_W1.csv", f"{day_a}|W1|SKU-{t}-A", "B-05"),       # wiersz jest, a miało go nie być
+            case("stock_W1.csv", f"{day_a}|W1|SKU-{t}-MISSING", "B-05"),  # oczekiwana nieobecność
+            case("shipments.csv", f"P-{t}-1", "B-01"),                   # B: wiersz w staging
+            case("goods_receipts.csv", f"PZ-{t}-X", "B-12"),             # B, ale rekord odrzucony T-02
+        ]
+        first = self.run_import(self.deliver("cca", "GB-11", files, day=day_a))
+        self.assertEqual(first["status"], "succeeded")
+        files_b = gb11_files("CCB", day_b)
+        files_b["erp/control_cases.csv"] = [case("goods_receipts.csv", f"PZ-{t}-X", "T-02")]  # błąd z dnia A
+        second = self.run_import(self.deliver("ccb", "GB-11", files_b, day=day_b))
+        self.assertEqual(second["status"], "succeeded")
+        got = {(c["delivery_id"], c["file_name"], c["record_key"], c["expected_code"]): c["wynik"]
+               for c in self.k11([first["delivery_id"], second["delivery_id"]])}
+        a, b = first["delivery_id"], second["delivery_id"]
+        expected = {
+            (a, "item_units.csv", f"PZ-{t}-X", "T-02"): "NIEZGODNY",
+            (a, "goods_receipts.csv", f"PZ-{t}-X", "T-02"): "OK",
+            (a, "stock_W1.csv", f"{day_a}|W1|SKU-{t}-Z", "T-05"): "NIEZGODNY",
+            (a, "stock_W2.csv", f"{day_a}|W1|SKU-{t}-Z", "T-05"): "OK",
+            (a, "stock_W1.csv", f"{day_a}|W1|SKU-{t}-A", "B-05"): "NIEZGODNY",
+            (a, "stock_W1.csv", f"{day_a}|W1|SKU-{t}-MISSING", "B-05"): "OK",
+            (a, "shipments.csv", f"P-{t}-1", "B-01"): "OK",
+            (a, "goods_receipts.csv", f"PZ-{t}-X", "B-12"): "NIEZGODNY",
+            (b, "goods_receipts.csv", f"PZ-{t}-X", "T-02"): "NIEZGODNY",
+        }
+        self.assertEqual(got, expected)
+        # Ta sama sytuacja w starej logice: fałszywie pozytywne "wykryte" dla innego pliku i magazynu.
+        old = {(f, k, c): d for f, k, c, d in self.q(self.OLD_K11_MATCH, (a,))}
+        self.assertTrue(old[("item_units.csv", f"PZ-{t}-X", "T-02")])
+        self.assertTrue(old[("stock_W1.csv", f"{day_a}|W1|SKU-{t}-Z", "T-05")])
+        self.evidence["control_case_matching"] = {
+            "k11": {f"{k[1]} {k[2]} {k[3]} (dostawa {'A' if k[0] == a else 'B'})": v for k, v in got.items()},
+            "old_logic_false_positives": ["item_units.csv PZ-CCA-X T-02", "stock_W1.csv ...|W1|SKU-CCA-Z T-05"]}
+
+    # S2 sprzed poprawki DEF-GB16-07: INNER JOIN ukrywał pozycje bez paczki.
+    OLD_S2 = """WITH lines AS (
+            SELECT 'SHOP' AS channel_code, order_number, line_no FROM staging.shop_order_lines
+            UNION SELECT 'MARKETPLACE', order_number, line_no FROM staging.marketplace_order_lines)
+        SELECT count(*), count(*) FILTER (WHERE l.order_number IS NULL)
+        FROM staging.erp_shipment_lines AS sl
+        INNER JOIN staging.erp_shipments AS s ON sl.shipment_id = s.shipment_id
+        LEFT JOIN lines AS l ON l.channel_code = s.channel_code AND l.order_number = s.order_number
+            AND l.line_no = sl.line_no"""
+
+    def test_16_s1_s2_detect_orphans_and_wrong_channel(self):
+        """DEF-GB16-07: S1/S2 wykrywają osierocone pozycje, brak paczki i zły kanał zamówienia."""
+        self.run_import(sorted((GB10_SAMPLE / "dostawy").iterdir())[0])  # zamówienia SHOP (albo skipped_manifest)
+        order, line = self.q("""SELECT o.order_number, min(l.line_no) FROM staging.shop_orders o
+                             JOIN staging.shop_order_lines l USING (order_number)
+                             WHERE NOT EXISTS (SELECT 1 FROM staging.marketplace_orders m
+                                               WHERE m.order_number = o.order_number)
+                             GROUP BY 1 ORDER BY 1 LIMIT 1""")[0]
+
+        def s1():
+            return {r["channel_code"]: r for r in self.sql(VERIFY_GB10_GB11, "S1")}
+
+        before1, before2, old_before = s1(), self.sql(VERIFY_GB10_GB11, "S2")[0], self.q(self.OLD_S2)[0]
+        t = "S2N"
+        files = gb11_files(t, DAY)
+        files["erp/shipments.csv"] = [{**files["erp/shipments.csv"][1], "shipment_id": f"P-{t}-X",
+                                       "channel_code": "MARKETPLACE", "order_number": order}]
+        files["erp/shipment_lines.csv"] = [{"shipment_id": f"P-{t}-X", "line_no": line, "quantity": "1"},
+                                           {"shipment_id": f"P-{t}-ORPHAN", "line_no": "1", "quantity": "1"}]
+        self.assertEqual(self.run_import(self.deliver("s2n", "GB-11", files))["status"], "succeeded")
+        after1, after2, old_after = s1(), self.sql(VERIFY_GB10_GB11, "S2")[0], self.q(self.OLD_S2)[0]
+
+        def delta(new, old, keys):
+            return {k: new[k] - old.get(k, 0) for k in keys}
+
+        mp_before = before1.get("MARKETPLACE", {"paczki": 0, "bez_zamowienia_w_kanale": 0,
+                                                "zamowienie_w_innym_kanale": 0, "niejednoznaczny_shipment_id": 0})
+        self.assertEqual(delta(after1["MARKETPLACE"], mp_before,
+                               ("paczki", "bez_zamowienia_w_kanale", "zamowienie_w_innym_kanale")),
+                         {"paczki": 1, "bez_zamowienia_w_kanale": 1, "zamowienie_w_innym_kanale": 1})
+        self.assertEqual(delta(after2, before2, ("pozycje_paczek", "bez_paczki", "bez_pozycji_zamowienia",
+                                                 "pozycja_w_innym_kanale")),
+                         {"pozycje_paczek": 2, "bez_paczki": 1, "bez_pozycji_zamowienia": 1,
+                          "pozycja_w_innym_kanale": 1})
+        # Stara S2 widzi tylko 1 z 2 nowych pozycji: osierocona pozycja była niewidoczna.
+        self.assertEqual((old_after[0] - old_before[0], old_after[1] - old_before[1]), (1, 1))
+        self.evidence["s1_s2_negative"] = {"s2_delta_new": delta(after2, before2, ("pozycje_paczek", "bez_paczki")),
+                                           "s2_delta_old": old_after[0] - old_before[0]}
+
+    def test_17_audit_identical_file_occurrences(self):
+        """Pkt 10: identyczne pliki w innym dniu, innym magazynie i innym pliku tego samego źródła."""
+        t = "AUD"
+        day_x, day_y = "2026-10-25", "2026-10-26"
+        files = gb11_files(t, day_x)
+        files["erp/stock_W1.csv"] = []          # sam nagłówek
+        files["erp/stock_W2.csv"] = []          # te same bajty co W1 (inny magazyn)
+        files["web/carts.jsonl"] = []           # pusty plik
+        files["web/sessions.jsonl"] = []        # te same bajty co carts (inny plik źródła)
+        files["carrier/shipment_status.jsonl"] = []
+        x = self.run_import(self.deliver("audx", "GB-11", files, day=day_x))
+        self.assertEqual(x["status"], "succeeded")
+        skipped = {f["file"]: (f["previous_file"], f["previous_scope_code"], f["previous_day"])
+                   for f in x["audit"]["occurrences_without_load_file"]}
+        # Pusty plik i plik z samym nagłówkiem mają te same bajty niezależnie od dnia, magazynu i
+        # nazwy, więc mogły zostać wczytane już wcześniej (inny test tej bazy). Wystąpienie W2 i
+        # sessions.jsonl na pewno nie ma własnego load_file i jest jawnie wymienione w raporcie.
+        self.assertIn("erp/stock_W2.csv", skipped)
+        self.assertIn("web/sessions.jsonl", skipped)
+        self.assertNotEqual(skipped["erp/stock_W2.csv"], ("erp/stock_W2.csv", "W2", day_x))
+        self.assertNotEqual(skipped["web/sessions.jsonl"], ("web/sessions.jsonl", "", day_x))
+        self.assertFalse(x["audit"]["durable_audit_complete"])
+        self.assertTrue(x["completeness_requires_review"])
+        self.assertEqual(self.one("""SELECT count(*) FROM staging.load_file WHERE delivery_id=%s
+                                  AND file_name IN ('erp/stock_W2.csv', 'web/sessions.jsonl')""",
+                                  (x["delivery_id"],)), 0)
+        files_y = gb11_files(t, day_y)
+        files_y["carrier/shipment_status.jsonl"] = []   # carriers.csv i pusty status: całe źródło pominięte
+        y = self.run_import(self.deliver("audy", "GB-11", files_y, day=day_y))
+        self.assertEqual(y["status"], "succeeded")
+        self.assertEqual(y["audit"]["runs_without_delivery_link"], [y["run_ids"]["carrier"]])
+        k13 = {r["source_system"]: r["przebiegi_bez_powiazania"] for r in self.sql(VERIFY_GB16, "K13")}
+        self.assertGreaterEqual(k13.get("carrier", 0), 1)
+        self.evidence["audit_identical_occurrences"] = {
+            "different_warehouse_and_file": skipped,
+            "run_without_delivery_link": y["audit"]["runs_without_delivery_link"]}
 
     def test_99_core_and_mart_untouched(self):
         """AC1: import nie zasila core ani mart."""
