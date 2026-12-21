@@ -491,7 +491,7 @@ Klucz naturalny: `channel_code`, `case_number`, `line_no`.
 | `channel_code`, `case_number` | kod | tak | | `rma_line.rma_case_id` |
 | `line_no` | liczba | tak | | `rma_line.line_no` |
 | `order_line_no` | liczba | tak | pozycja zamówienia ze sprawy (`order_number` w `cases.csv`). Nieznana pozycja to błąd B-10, a pozycja innego zamówienia to błąd B-16 | `rma_line.order_line_id` |
-| `quantity` | liczba | tak | większa od 0. Suma ze wszystkich spraw jednej pozycji zamówienia nie może przekroczyć ilości sprzedanej, inaczej błąd B-03. Każdą sztukę liczę raz, więc reklamacja, a potem zwrot tej samej sztuki to nie błąd (NFR-OBS-02). Zwrot odrzucony (`rejected`) nie zabiera sztuki, więc nie wlicza się do limitu, a sprawa w toku się wlicza | `rma_line.quantity` |
+| `quantity` | liczba | tak | większa od 0. Suma odstąpień od umowy (zwrotów) jednej pozycji zamówienia nie może przekroczyć ilości sprzedanej, inaczej błąd B-03. Reklamacje sprawdzam inaczej: ta sama sztuka może mieć reklamację, a potem zwrot, i to nie błąd, bo we wskaźnikach każdą sztukę liczę raz (NFR-OBS-02). Zwrot odrzucony (`rejected`) nie zabiera sztuki, więc nie wlicza się do limitu, a sprawa w toku się wlicza. Niezależnie od rodzaju sprawy pieniądze wracają najwyżej za tyle sztuk, ile sprzedano, i najwyżej do wartości pozycji; sztuka z numerem seryjnym dostaje zwrot najwyżej raz (reguła z etapu 4) | `rma_line.quantity` |
 | `serial_number` | kod | | numer seryjny sztuki (K-12) | `rma_line.unit_id` |
 | `reported_reason_code` | kod | | przyczyna zgłoszona, kod źródłowy | `rma_line.source_reason_code`, `reported_reason_id` |
 | `verified_reason_code` | kod | | przyczyna zweryfikowana, kod źródłowy | `rma_line.verified_reason_id` |
@@ -501,7 +501,7 @@ Klucz naturalny: `channel_code`, `case_number`, `line_no`.
 | `verified_on` | data | | weryfikacja przez dział reklamacji (FR-26) | `rma_line.verified_on` |
 | `decided_on` | data | | zatwierdzenie rozstrzygnięcia, czyli dzień korekty sprzedaży (FR-08). Wypełnione tylko razem z `resolution_code`, nie wcześniej niż `reported_on`. Może być późniejsze niż `verified_on`, także w innym miesiącu | `rma_line.decided_on`, `sales_correction.approved_on` |
 | `returned_to_sale_on` | data | | przekazanie sprawnej sztuki do zapasu sprzedażnego | `rma_line.returned_to_sale_on`, `sales_correction.returned_to_stock` |
-| `correction_net_pln` | kwota | | tylko dla `payment_correction`: kwota korekty netto, większa od 0. Przy zwrotach kwotę liczy transformacja z wartości netto pozycji według reguły z etapu 4 (zaokrąglenie narastające do grosza) | `sales_correction.net_amount_pln` |
+| `correction_net_pln` | kwota | | tylko dla `payment_correction`: kwota korekty netto, większa od 0, obowiązkowa przy `refund` z `decided_on`. W innej sprawie pole musi być puste. Korekta płatności nie ma `returned_to_sale_on` ani rozstrzygnięcia `replacement` albo `repair`. Przy zwrotach sztuk kwotę liczy transformacja z wartości netto pozycji według reguły z etapu 4 (zaokrąglenie narastające do grosza, najwyżej wartość pozostała po wcześniejszych korektach) | `rma_line.correction_net_pln`, `sales_correction.net_amount_pln` (ze znakiem minus) |
 
 Korekta sprzedaży w `core.sales_correction` powstaje z pozycji, która ma `resolution_code = refund` i `decided_on`. Dzień korekty to zawsze `decided_on`, nigdy `verified_on`: pozycja zweryfikowana 28.10 i zatwierdzona 2.11 zmniejsza sprzedaż listopada, a sprzedaż zostaje w październiku. Korekta dotyczy tej samej pozycji zamówienia i tej samej liczby sztuk co pozycja sprawy. Baza pilnuje wszystkich tych warunków wyzwalaczem (B-16, FR-08), więc do sprawy z `replacement`, `repair` albo `rejected` korekty zapisać się nie da. Kwota korekty to minus (`line_net_pln` podzielone przez ilość w pozycji, pomnożone przez ilość w sprawie). Koszt odwracam tylko wtedy, gdy jest `returned_to_sale_on` (FR-08).
 
@@ -568,7 +568,7 @@ Wykrywa je transformacja przy przenoszeniu danych ze staging do core. Rekord zos
 | --- | --- | --- |
 | B-01 | pozycja, płatność albo status bez zamówienia | shop, marketplace |
 | B-02 | nieznany status zamówienia albo sprawy | shop, marketplace, rma |
-| B-03 | zwrot większy niż sprzedaż (np. 4 zwrócone sztuki przy 3 sprzedanych); zwroty odrzucone się nie liczą | rma |
+| B-03 | zwrot (odstąpienie) większy niż sprzedaż (np. 4 zwrócone sztuki przy 3 sprzedanych); zwroty odrzucone się nie liczą | rma |
 | B-04 | suma ilości w paczkach większa niż ilość w pozycji | erp |
 | B-05 | w dostarczonym pliku stanów brakuje wiersza aktywnego SKU | erp |
 | B-06 | nieznany kod rozstrzygnięcia | rma |

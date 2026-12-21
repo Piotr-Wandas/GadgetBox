@@ -27,7 +27,7 @@ Projekt logiczny zapisałem od razu jako migracje SQL dla PostgreSQL 17: schemat
 
 Stary plik `001_model_startowy.sql` z GB-06 usunąłem, bo nowe migracje go zastępują. Jest dostępny w historii Git.
 
-Po wykonaniu migracji baza ma 46 tabel w staging (402 kolumny), 38 w core, 24 tabele i 1 widok w mart, 16 polityk RLS i 154 indeksy w core i mart.
+Po wykonaniu migracji baza ma 46 tabel w staging (402 kolumny), 38 w core, 24 tabele i 1 widok w mart, 16 polityk RLS i 155 indeksów w core i mart (154 do migracji 010, w migracji 011 doszedł indeks pozycji sprzedaży po zamówieniu).
 
 ## Decyzje projektu fizycznego
 

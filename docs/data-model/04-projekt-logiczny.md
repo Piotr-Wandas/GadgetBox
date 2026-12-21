@@ -81,7 +81,7 @@ W core trzymam dane oczyszczone i powiązane ze sobą, w postaci znormalizowanej
 | `core.sales_order_status` | przejście zamówienia do statusu | `order_id`, `status_code`, `changed_at` | historię tylko dopisuję; status bieżący to ostatnia zmiana (K-06). Gdy dwie zmiany mają ten sam `changed_at`, wygrywa status dalszy w cyklu życia: `placed`, `paid`, `shipped`, `delivered`, a `cancelled` jest zawsze końcem (`core.current_order_status`, kontrola J-13) |
 | `core.sales_order_line` | pozycja zamówienia (jeden SKU z ilością) | `order_id`, `line_no` | rabaty, przydział rabatu koszykowego, `line_net_pln`, skopiowany `unit_cost_pln` (ADR-004) ze statusem kosztu (pełny, niepełny, brak), prowizja (pusta, gdy brak danych; FR-29), a przy wymianie `original_order_line_id` |
 | `core.promotion` | promocja albo kod rabatowy | `promotion_code` | R-12 |
-| `core.sales_correction` | korekta z jednej zatwierdzonej pozycji sprawy | `rma_line_id` | kwota ujemna, okres zatwierdzenia (FR-08, K-10). Tylko do pozycji sprawy z `resolution_code = refund`. `approved_on` to `decided_on` tej pozycji, a `order_line_id` i `quantity` są takie same jak w sprawie; pilnują tego wyzwalacze, także przy późniejszej zmianie sprawy (B-16, FR-08) |
+| `core.sales_correction` | korekta z jednej zatwierdzonej pozycji sprawy | `rma_line_id` | kwota ujemna, okres zatwierdzenia (FR-08, K-10). Tylko do pozycji sprawy z `resolution_code = refund`. `approved_on` to `decided_on` tej pozycji, a `order_line_id` i `quantity` są takie same jak w sprawie; pilnują tego wyzwalacze, także przy późniejszej zmianie sprawy (B-16, FR-08). Zwroty pieniędzy jednej pozycji nie przekraczają sprzedanych sztuk ani jej wartości netto, a sztuka z numerem seryjnym dostaje zwrot najwyżej raz; pilnuje tego wyzwalacz przy `COMMIT` |
 | `core.sales_plan` | plan netto | `plan_month`, `channel_id`, `plan_version` | pusty kanał oznacza plan całej firmy (K-17), dlatego klucz unikalny ma opcję `NULLS NOT DISTINCT` (etap 6) |
 
 ### C: klienci, ruch na stronie i marketing
@@ -119,7 +119,7 @@ W core trzymam dane oczyszczone i powiązane ze sobą, w postaci znormalizowanej
 | Tabela | Jeden wiersz to | Klucz naturalny | Uwagi |
 | --- | --- | --- | --- |
 | `core.rma_case` | sprawa klienta | `channel_id`, `source_case_id` | dotyczy jednego zamówienia (K-11); rodzaje: odstąpienie, reklamacja, korekta płatności |
-| `core.rma_line` | pozycja zamówienia objęta sprawą | `rma_case_id`, `line_no` | przyczyna zgłoszona i zweryfikowana oraz kod źródłowy; daty zgłoszenia, weryfikacji, decyzji (`decided_on`, dzień korekty) i przekazania do sprzedaży. Pozycja pochodzi z zamówienia sprawy (B-16). Zmiana rozstrzygnięcia, dnia decyzji albo liczby sztuk wymaga poprawienia korekty w tej samej transakcji |
+| `core.rma_line` | pozycja zamówienia objęta sprawą | `rma_case_id`, `line_no` | przyczyna zgłoszona i zweryfikowana oraz kod źródłowy; daty zgłoszenia, weryfikacji, decyzji (`decided_on`, dzień korekty) i przekazania do sprzedaży. Pozycja pochodzi z zamówienia sprawy (B-16). Zmiana rozstrzygnięcia, dnia decyzji albo liczby sztuk wymaga poprawienia korekty w tej samej transakcji. Przy korekcie płatności `correction_net_pln` to kwota ze źródła; ta sprawa nie oddaje sztuki do sprzedaży i nie kończy się wymianą ani naprawą |
 | `core.rma_status` | przejście sprawy do etapu | `rma_case_id`, `status_code`, `changed_at` | historię tylko dopisuję (FR-OBS-07) |
 | `core.return_reason` | pozycja wspólnego słownika przyczyn | `reason_code` | przyczyna „nieznana” dla kodu bez mapowania ma `reason_id = -1` (RZ-04) |
 | `core.item_unit` | sztuka z numerem seryjnym | `sku_id`, `serial_number` | opcjonalna dla pozycji sprawy (K-12) |
@@ -147,7 +147,7 @@ Mart to zestaw schematów gwiazdy. Każdy fakt ma opisane ziarno, a raport łąc
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `fact_sales_line` | pozycja opłaconego zamówienia sprzedaży | sprzedaż, złożenie | tak | tak | tak | tak | tak | | | |
 | `fact_order` | złożone zamówienie, także nieopłacone | złożenie, sprzedaż | | tak | tak | tak | | | | |
-| `fact_sales_correction` | korekta z zatwierdzonej pozycji sprawy | zatwierdzenie, sprzedaż | tak | tak | tak | | | | | |
+| `fact_sales_correction` | korekta z zatwierdzonej pozycji sprawy; `is_payment_correction` odróżnia korektę płatności od zwrotu sztuk | zatwierdzenie, sprzedaż | tak | tak | tak | | | | | |
 | `fact_stock_daily` (migawka) | stan SKU w magazynie na koniec dnia | dzień | tak | | | | | tak | | |
 | `fact_stock_file` | plik stanów magazynu za dzień, dostarczony albo nie | dzień | | | | | | tak | | |
 | `fact_goods_receipt` | przyjęcie SKU | przyjęcie | tak | | | | | tak | | |
@@ -175,7 +175,7 @@ Do `fact_sales_line` trafia pozycja zamówienia typu `sale`, które ma `paid_at`
 | `product_key` | wersja `dim_product` ważna w dniu złożenia zamówienia (ADR-004) |
 | `customer_key` | wersja `dim_customer` ważna w dniu złożenia; gość bez identyfikatora dostaje `-1` |
 | `campaign_key` | kampania sesji, z którą zamówienie jest jednoznacznie powiązane (FR-14). Brak powiązania, konflikt identyfikatorów (to samo zamówienie w kilku sesjach) albo sesja bez zgody daje `-1` „nieprzypisane”, a sesja bez kampanii `-2` „brak kampanii”, bo nieokreślone źródło to nie wejście bezpośrednie (FR-13) |
-| `is_first_order` | czy to pierwsze opłacone zamówienie klienta (FR-15) |
+| `is_first_order` | czy to pierwsze opłacone zamówienie sprzedaży klienta: wcześniej (według czasu płatności, przy remisie według numeru zamówienia) klient nie opłacił żadnego; zamówienie gościa ma „nie” (FR-15) |
 | `basket_discount_pln` | przydział rabatu koszykowego proporcjonalny do wartości po rabatach produktowych; grosze metodą największych reszt, przy remisie według rosnącego `line_no` (FR-01, NFR-09) |
 | `cogs_pln` | `quantity × unit_cost_pln`; puste, gdy koszt jest nieznany (FR-04) |
 | `cost_status` | `pełny`, `niepełny` (przyjęcie bez transportu albo cła) albo `brak`; marżę pozycji liczę tylko przy koszcie pełnym (FR-04) |
@@ -191,16 +191,19 @@ Podstawowe miary (słownik GB-04):
 - wynik po prowizji to marża minus `SUM(commission_pln)`; prowizję nieprzypisaną raport pokazuje osobno, z `fact_order`;
 - sprzedaż po korektach to sprzedaż netto plus `SUM(fact_sales_correction.net_amount_pln)`.
 
-W `fact_sales_correction` kwoty są ujemne. `net_amount_pln` to minus wartość netto zwróconych sztuk, a `cogs_reversal_pln` to minus ich koszt, ale tylko wtedy, gdy sztuka wróciła do zapasu sprzedażnego (FR-08). Dzięki temu suma obu faktów daje wynik po korektach, a sprzedaż pierwotna zostaje bez zmian.
+W `fact_sales_correction` kwoty są ujemne. `net_amount_pln` to minus wartość netto zwróconych sztuk albo minus kwota korekty płatności, a `cogs_reversal_pln` to minus koszt zwróconych sztuk, ale tylko wtedy, gdy sztuka wróciła do zapasu sprzedażnego (FR-08). Dzięki temu suma obu faktów daje wynik po korektach, a sprzedaż pierwotna zostaje bez zmian.
 
 Reguła wyliczenia korekty (FR-08):
 
-- kwota to wartość netto pozycji po rabatach razy liczba zwróconych sztuk przez liczbę sprzedanych, zaokrąglona do grosza;
+- korekta płatności (sprawa `payment_correction`) to minus kwota netto ze źródła (`correction_net_pln`); nie zwraca sztuk, nie odwraca kosztu i nie oddaje towaru do zapasu;
+- przy zwrocie sztuk kwota to wartość netto pozycji po rabatach razy liczba zwróconych sztuk przez liczbę sprzedanych, zaokrąglona do grosza;
 - przy kilku zwrotach jednej pozycji zaokrągla się narastająco, kolejno według dnia decyzji i numeru korekty: kwota kolejnego zwrotu to różnica zaokrąglonych wartości po nim i przed nim, więc zwrot wszystkich sztuk daje dokładnie całą wartość pozycji (pozycja 3 szt. za 100 zł: -33,33, -33,34 i -33,33 zł);
+- zwrot nie może być większy niż wartość pozycji, która została po wcześniejszych korektach: po korekcie płatności 10 zł zwrot jedynej sztuki za 90 zł wynosi -80 zł;
+- wszystkie zwroty pieniędzy jednej pozycji, bez względu na rodzaj sprawy, obejmują najwyżej tyle sztuk, ile sprzedano, i razem najwyżej jej wartość netto. Sztuka z numerem seryjnym dostaje zwrot pieniędzy najwyżej raz. Kilka spraw tej samej sztuki jest dozwolonych (reklamacja z naprawą, a potem odstąpienie), ale pieniądze wracają tylko raz. Zwrot sztuki z zamówienia wymiany liczy się do pozycji pierwotnej (K-07);
 - koszt odwraca się tylko przy powrocie sztuki do zapasu sprzedażnego (`returned_to_sale_on` w sprawie) i pełnym koszcie pozycji: koszt jednostkowy razy liczba sztuk; przy koszcie niepełnym albo jego braku `cogs_reversal_pln` zostaje pusty;
 - kanał, produkt, klient i dzień sprzedaży korekty są takie jak w pierwotnej pozycji sprzedaży.
 
-Tę regułę sprawdzają kontrole J-16 i J-19 (etap 7).
+Limit zwrotów pilnuje wyzwalacz przy `COMMIT`. Przed sprawdzeniem blokuje on wiersz pozycji (`core.lock_order_line`), więc dwie równoległe transakcje nie przekroczą limitu razem. Blokada działa przy `READ COMMITTED`, dlatego paczki i korekty sprzedaży zapisuje się tylko przy tym poziomie izolacji, domyślnym w PostgreSQL. Kontrole jakości w bramce publikacji widzą dane swojej transakcji, dlatego transformację do core i mart uruchamiam jednym przebiegiem naraz. Regułę sprawdzają też kontrole J-16, J-19, J-21 i J-22 (etap 7).
 
 ### Zamówienia złożone i uzgodnienie ze źródłem
 
@@ -213,7 +216,7 @@ Tę regułę sprawdzają kontrole J-16 i J-19 (etap 7).
 - `campaign_key` i `session_id` wyznaczam według tej samej reguły atrybucji co w `fact_sales_line`.
 - `unassigned_commission_pln` to prowizja zamówienia, której nie dało się rozdzielić na pozycje, bo ich wartość netto wynosi 0 zł (FR-29). Suma prowizji pozycji i tej kwoty równa się prowizji ze źródła.
 
-`fact_source_reconciliation` obsługuje FR-30. Jeden wiersz to rekord źródłowy (zamówienie albo korekta), którego kwota w raporcie różni się od kwoty w źródle. Wiersz ma miesiąc, kanał, identyfikator ze źródła, obie kwoty, różnicę liczoną jako źródło minus raport i przyczynę z katalogu błędów z etapu 5. Gdy przyczyna jest nieznana, kod to `BRAK`. Przez `run_id`, `load_file_id` i `row_no` finanse przechodzą do przebiegu ładowania i wiersza pliku. Fakt buduje transformacja z `staging.reject_log` i z uzgodnienia sumy pozycji z wartością zamówienia.
+`fact_source_reconciliation` obsługuje FR-30. Jeden wiersz to rekord źródłowy (zamówienie albo korekta), którego kwota w raporcie różni się od kwoty w źródle. Wiersz ma miesiąc, kanał, identyfikator ze źródła, obie kwoty, różnicę liczoną jako źródło minus raport i przyczynę z katalogu błędów z etapu 5. Gdy przyczyna jest nieznana, kod to `BRAK`. Przez `run_id`, `load_file_id` i `row_no` finanse przechodzą do przebiegu ładowania i wiersza pliku. Fakt buduje transformacja z `staging.reject_log` i z uzgodnienia kwot zamówienia: sumy pozycji z wartością zamówienia (RZ-07) i prowizji (RZ-10). Wiersz z przyczyną z rejestru ma w nim wpis z tym samym kluczem, przebiegiem i plikiem. Rozbieżność zamówienia ma klucz „KANAŁ|numer”, kanał zamówienia i miesiąc sprzedaży (płatności, a bez niej złożenia). Przy różnicy wartości (RZ-07, RZ-08) kwota raportu to wartość netto pozycji zamówienia w `fact_sales_line`. Jeden rekord źródłowy ma jeden wiersz na przyczynę w przebiegu. Sprawdzają to kontrole J-38 i, dla prowizji, J-03.
 
 Przykład z testu TC-FR-30-01: w kopii źródła zamówienie na 120 zł występuje dwa razy. Do core trafia jedno, a w fakcie pojawia się wiersz z kwotą źródła 240 zł, kwotą raportu 120 zł, różnicą +120 zł i przyczyną „zdublowany wiersz”. Sprzedaż raportowana się nie zmienia.
 
@@ -222,7 +225,7 @@ Przykład z testu TC-FR-30-01: w kopii źródła zamówienie na 120 zł występu
 ![Mart: magazyn](diagramy/M2-mart-magazyn.png)
 
 - `fact_stock_daily` ma wiersze tylko z dostarczonych plików. Ziarno to dzień, magazyn i SKU: jeden SKU ma w danym dniu jeden wiersz, nawet gdy wersje produktu się zmieniają. Klucz tabeli zawiera `product_key`, więc tę regułę sprawdza kontrola J-12. `product_key` wskazuje wersję ważną w dniu migawki, więc `stock_value_pln` to `qty_physical × unit_cost_pln` z tego dnia (FR-22).
-- `fact_stock_file` ma jeden wiersz na każdy magazyn i dzień kalendarza, także wtedy, gdy plik nie przyszedł (`file_status = 'brak'`). Raport pokazuje wtedy „brak danych” zamiast zera (FR-19, FR-23). `missing_rows` to liczba aktywnych SKU, których zabrakło w dostarczonym pliku.
+- `fact_stock_file` ma jeden wiersz na każdy magazyn i dzień kalendarza, także wtedy, gdy plik nie przyszedł (`file_status = 'brak'`). Raport pokazuje wtedy „brak danych” zamiast zera (FR-19, FR-23). `missing_rows` to liczba aktywnych SKU, których zabrakło w dostarczonym pliku. Każdy taki brak transformacja zapisuje w `staging.reject_log` jako błąd B-05 z kluczem „dzień|magazyn|SKU”, więc `missing_rows` to liczba tych wpisów dla dnia i magazynu. Plik, który nie przyszedł, nie ma ani liczby wierszy, ani braków. Sprawdza to kontrola J-30.
 - `fact_goods_receipt` daje datę przyjęcia potrzebną do reguły zalegania (FR-24).
 - Szacunek utraconej sprzedaży (FR-23) raport liczy z `fact_stock_daily` i `fact_sales_line`. Cena to średnia ważona sztukami z 30 dni kalendarzowych przed pierwszym dniem ciągłego braku, tylko z dni z potwierdzoną dostępnością, i obowiązuje przez cały brak. Dzień bez pomiaru nie jest dniem braku. Bez sprzedaży w oknie raport pokazuje „brak podstawy do wyceny”.
 
@@ -230,14 +233,14 @@ Przykład z testu TC-FR-30-01: w kopii źródła zamówienie na 120 zł występu
 
 ![Mart: logistyka i plan](diagramy/M3-mart-logistyka-plan.png)
 
-- W `fact_shipment` brak wysyłki albo doręczenia oznaczam kluczem daty `-1`. `shipped_by_cutoff` sprawdza, czy paczka wyszła w wymaganym dniu. Zamówienie opłacone w dniu roboczym do 14:00 włącznie powinno wyjść tego samego dnia, a opłacone później albo w dzień wolny w następnym dniu roboczym. `is_on_time` porównuje doręczenie z obiecanym terminem. Zamówienie uznaję za dostarczone na czas, gdy na czas dotarła każda jego paczka (FR-21).
+- W `fact_shipment` brak wysyłki albo doręczenia oznaczam kluczem daty `-1`. `shipped_by_cutoff` sprawdza, czy paczka wyszła w wymaganym dniu. Zamówienie opłacone w dniu roboczym do 14:00 włącznie powinno wyjść tego samego dnia, a opłacone później albo w dzień wolny w następnym dniu roboczym. `is_on_time` porównuje dzień doręczenia z obiecanym terminem. `working_days_to_delivery` to liczba dni roboczych od dnia nadania włącznie do dnia doręczenia bez niego, więc nadanie w piątek i doręczenie w poniedziałek daje 1. Paczka bez wysyłki albo doręczenia ma te pola puste. Obie reguły są w bazie jako funkcje `core.required_ship_day` i `core.working_days_between`, z których korzysta transformacja i kontrola J-28. Zamówienie uznaję za dostarczone na czas, gdy na czas dotarła każda jego paczka (FR-21).
 - W `fact_sales_plan` plan całej firmy ma kanał specjalny `0` „Cała firma”, więc nie trzeba go dzielić na kanały (K-17). Raport porównuje wykonanie z jedną wybraną wersją i jednym zakresem. Planu firmy nie dzielę na SKU i nie sumuję z planami kanałów.
 
 ### Ruch na stronie i marketing
 
 ![Mart: ruch na stronie i marketing](diagramy/M4-mart-ruch.png)
 
-- `fact_web_session` ma flagi kolejnych etapów lejka w obrębie jednej sesji (FR-11). Sesje bez zgody też są w fakcie, z `has_consent = false`, ale lejek, konwersja i atrybucja je pomijają (NFR-05). Ruch łączny raport pokaże dopiero wtedy, gdy zespół potwierdzi, że takie sesje to dozwolone źródło. Do tego czasu ma status „niedostępny”.
+- `fact_web_session` ma flagi kolejnych etapów lejka w obrębie jednej sesji (FR-11). Flaga etapu oznacza, że sesja ma zdarzenie tego typu, `placed_order` to zdarzenie `purchase`, a `event_count` to liczba wszystkich zdarzeń sesji. Puste źródło i medium zapisuję jako „(brak)”, bo źródło nieokreślone to nie wejście bezpośrednie (FR-13). Sesje bez zgody też są w fakcie, z `has_consent = false`, ale lejek, konwersja i atrybucja je pomijają (NFR-05). Ruch łączny raport pokaże dopiero wtedy, gdy zespół potwierdzi, że takie sesje to dozwolone źródło. Do tego czasu ma status „niedostępny”.
 - `fact_product_funnel_daily` to agregat dzień × SKU, liczony tylko ze zdarzeń ze zgodą (FR-18). Raport nie musi wtedy czytać miliona zdarzeń (NFR-01). `purchased_lines` to liczba pozycji zamówień, a nie sztuk, więc pozycja z trzema sztukami liczy się raz. Zakup przypisuję do dnia złożenia zamówienia. Dla kategorii raport dzieli sumę zakupów przez sumę wyświetleń, a przy zerowej liczbie wyświetleń pokazuje „brak podstawy”.
 - W `fact_cart` porzucony koszyk to koszyk z co najmniej jednym produktem, z którego w ciągu 24 h nie powstało zamówienie (R-09).
 - CAC i ROAS raport liczy z `fact_campaign_cost` i `fact_sales_line`, łącząc je przez wymiary daty i kampanii (FR-17).
@@ -247,7 +250,8 @@ Przykład z testu TC-FR-30-01: w kopii źródła zamówienie na 120 zł występu
 ![Mart: zwroty i reklamacje](diagramy/M5-mart-zwroty.png)
 
 - `sale_date_key` to data pierwszej płatności pierwotnej sprzedaży i od niej liczę okna: zwrot zweryfikowany do 45. dnia włącznie (FR-26), reklamacja zgłoszona do 90. dnia włącznie (FR-27).
-- `counted_quantity` liczy każdą sztukę raz. Przy numerze seryjnym liczy się pierwsza sprawa tej sztuki, a bez numeru najwyżej tyle sztuk, ile sprzedano w pozycji (FR-27). `quantity` zostaje taka, jak w źródle.
+- `counted_quantity` liczy każdą sztukę raz (FR-27). Sztuka z numerem seryjnym ma 1 w pierwszej sprawie (według dnia zgłoszenia, a przy remisie numeru pozycji sprawy) i 0 w kolejnych. Pozycje bez numeru liczą zgłoszone sztuki, ale razem ze sztukami z numerem najwyżej tyle, ile sprzedano. Korekta płatności nie jest zwrotem ani reklamacją, więc ma `counted_quantity` 0. `quantity` zostaje taka, jak w źródle. Tę regułę sprawdza kontrola J-23.
+- Każda pozycja sprawy z core ma jeden wiersz w `fact_rma_line` z tą samą sprawą, rodzajem, sztukami, rozstrzygnięciem, sposobem realizacji, numerem seryjnym i dniami zgłoszenia i weryfikacji. `order_line_id` wskazuje pozycję pierwotnej sprzedaży, a dzień sprzedaży, dni od sprzedaży, wartość pierwotna (wartość netto pozycji razy udział zgłoszonych sztuk), kanał, produkt i klient pochodzą z tej pozycji. Wszystko to sprawdza kontrola J-24.
 - Zamówienie wymiany nie tworzy sprzedaży. Reklamacja sztuki z wymiany wskazuje pierwotną pozycję przez `original_order_line_id` (K-07).
 
 ### Wymiary
@@ -258,9 +262,11 @@ Przykład z testu TC-FR-30-01: w kopii źródła zamówienie na 120 zł występu
 | `dim_product` | SCD2 (koszt) | `-1` nieznane SKU | wersja wymiaru odpowiada wersji kosztu SKU; nazwy i kategorie nadpisuję we wszystkich wersjach (SCD1), bo raporty pokazują bieżącą hierarchię |
 | `dim_customer` | SCD2 (segment) | `-1` klient nieustalony (gość) | bez danych osobowych |
 | `dim_channel` | SCD1 | `0` cała firma, `-1` nieznany | |
-| `dim_campaign` | SCD1 | `-1` nieprzypisane, `-2` brak kampanii | |
+| `dim_campaign` | SCD1 | `-1` nieprzypisane (brak sesji, brak zgody albo nieznany kod, RZ-03), `-2` brak kampanii | |
 | `dim_promotion` | SCD1 | `-1` bez promocji | |
 | `dim_warehouse`, `dim_carrier`, `dim_return_reason` | SCD1 | `-1` nieznany | |
+
+Wersje `dim_product` i `dim_customer` odpowiadają wersjom kosztu i segmentu w core jeden do jednego: ten sam początek, koniec i wartość. SKU bez wersji kosztu ma jedną otwartą wersję bez kosztu, a klient bez historii segmentu jedną otwartą wersję „nieustalony”. Wersja bieżąca to ta bez daty końca. Sprawdza to kontrola J-36. Pozostałe wymiary mają te same kody i nazwy co słowniki w core, `dim_date` to `core.calendar_day`, a rekordy specjalne mają klucze, kody i nazwy z tabeli powyżej (kontrola J-37).
 
 Poza diagramami są jeszcze dwa obiekty pomocnicze. Tabela `mart.security_user_category` (`report_user`, `category_id`) służy do RLS dla category managera (R-13). Widok `mart.source_completeness`, zbudowany na `core.source_completeness`, pozwala oznaczyć okresy „w trakcie obserwacji” (FR-28).
 
