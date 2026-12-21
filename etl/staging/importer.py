@@ -67,7 +67,7 @@ def _reject(conn, run, file_id, source, table, key, code, reason):
     )
 
 
-def _copy(conn, spec, file_id, run, accepted):
+def _copy(conn, spec, file_id, run, accepted, fault=None):
     from psycopg import sql
     columns = ("load_file_id", "row_no", "run_id") + spec.target_columns
     statement = sql.SQL("COPY staging.{} ({}) FROM STDIN").format(
@@ -77,6 +77,8 @@ def _copy(conn, spec, file_id, run, accepted):
         for number, values in accepted:
             copy.write_row((file_id, number, run, *values))
             written += 1
+            if fault is not None and written == 1:
+                fault("copy")
     return written
 
 
@@ -103,7 +105,44 @@ def _counts(conn, counts):
         )
 
 
-def _failed(conn, runs, error, report):
+def _file_entry(item, status, **extra):
+    return {"file": item.relative, "status": status, "manifest_rows": item.count,
+            "table": item.spec.table, "source": item.spec.source, "scope_code": item.scope,
+            **extra}
+
+
+def _settle_files(report, declared, error, stage):
+    """Status każdego zadeklarowanego pliku po wycofaniu transakcji dostawy.
+
+    loaded -> rolled_back (wiersze wycofane, nic nie zostało w staging),
+    processing -> failed (plik, na którym wystąpił błąd),
+    skipped_file bez zmian (pominięty plik niczego nie zapisał),
+    plik bez wpisu -> not_processed (dostawa przerwana przed jego przetworzeniem).
+    """
+    files = []
+    for item in report.get("files", []):
+        entry = {k: v for k, v in item.items()
+                 if k not in ("rows_read", "rows_accepted", "rows_rejected", "reject_codes",
+                              "load_file_id")}  # identyfikator wycofany razem z transakcją
+        if item["status"] == "loaded":
+            entry.update(status="rolled_back", rows_rolled_back=item.get("rows_accepted", 0),
+                         rejects_rolled_back=item.get("rows_rejected", 0))
+        elif item["status"] == "processing":
+            entry.update(status="failed", stage=item.get("stage", stage))
+        files.append(entry)
+    seen = {f["file"] for f in files}
+    failed_key = getattr(error, "key", None)
+    for item in declared:
+        if item.relative in seen:
+            continue
+        if failed_key == item.relative and not any(f["status"] == "failed" for f in files):
+            files.append(_file_entry(item, "failed", stage=stage))
+        else:
+            files.append(_file_entry(item, "not_processed", stage=stage))
+    return files
+
+
+def _failed(conn, runs, error, report, declared=(), stage="transaction"):
     # Dopiero po rollback: nie przypisujemy odrzuceń do nieistniejącego load_file.
     try:
         with conn.transaction():
@@ -118,10 +157,13 @@ def _failed(conn, runs, error, report):
         report["diagnostics_saved"] = False
         report["diagnostics_error"] = {"type": type(exc).__name__,
                                        "sqlstate": getattr(exc, "sqlstate", None)}
-    rolled_back = [{"file": item["file"], "status": "rolled_back" if item["status"] == "loaded"
-                    else "skipped_file", "manifest_rows": item["manifest_rows"]}
-                   for item in report.get("files", [])]
-    report.update(status="failed", run_ids=runs, files=rolled_back, counts=[])
+    files = _settle_files(report, declared, error, stage)
+    states = defaultdict(int)
+    for item in files:
+        states[item["status"]] += 1
+    # counts=[]: nic z tej dostawy nie zostało zatwierdzone w staging.
+    report.update(status="failed", run_ids=runs, files=files, counts=[],
+                  file_statuses=dict(sorted(states.items())), committed_rows=0)
     if isinstance(error, DeliveryError):
         report["error"] = {"code": error.code, "message": str(error), "file": error.key,
                            "source": error.source}
@@ -141,25 +183,32 @@ def _existing(conn, item):
         (item.spec.source, item.digest)).fetchone()
 
 
-def _load_file(conn, delivery, delivery_id, run, item, raw, info):
+def _load_file(conn, delivery, delivery_id, run, item, raw, info, fault=None):
     """Walidacja (przejście 1) i zapis przyjętych rekordów (przejście 2) z tych samych bajtów."""
     from psycopg import sql
     spec = item.spec
     started = time.perf_counter()
+    info["stage"] = "validate"
     result = validate_records(spec, records(item, raw), scope=item.scope, day=delivery.day)
     validated = time.perf_counter()
+    info["stage"] = "load_file"
     file_id = conn.execute(
         """INSERT INTO staging.load_file
         (run_id,delivery_id,source_system,file_name,file_hash,scope_code,data_date,row_count)
         VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING load_file_id""",
         (run, delivery_id, spec.source, item.relative, item.digest, item.scope,
          delivery.day, item.count)).fetchone()[0]
+    info["stage"] = "before_copy"
+    if fault is not None:
+        fault("before_copy")
+    info["stage"] = "copy"
     rejected_rows = result.rejected_rows
     written = _copy(conn, spec, file_id, run,
                     ((r.row_no, spec.target_row(r.values)) for r in records(item, raw)
-                     if r.row_no not in rejected_rows))
+                     if r.row_no not in rejected_rows), fault)
     if result.rejected:
         _copy_rejects(conn, run, file_id, spec, result.rejected)
+    info["stage"] = "verify"
     figures = (result.count, result.accepted_count, len(result.rejected))
     # Potwierdzenie zapisu zapytaniem do bazy, nie tylko licznikiem klienta.
     actual = conn.execute(
@@ -173,6 +222,7 @@ def _load_file(conn, delivery, delivery_id, run, item, raw, info):
     codes = defaultdict(int)
     for reject in result.rejected:
         codes[reject.code] += 1
+    info.pop("stage", None)
     info.update(status="loaded", load_file_id=file_id, rows_read=figures[0],
                 rows_accepted=figures[1], rows_rejected=figures[2], reject_codes=dict(codes),
                 validate_s=round(validated - started, 4),
@@ -180,11 +230,35 @@ def _load_file(conn, delivery, delivery_id, run, item, raw, info):
     return figures
 
 
-def import_delivery(conn, directory, *, _fail_after_files=None, _after_file=None):
+def _audit(report, runs, delivery_run):
+    """Jawny raport ograniczenia UNIQUE (source_system, file_hash) w load_file.
+
+    Pominięty identyczny plik nie dostaje własnego wiersza load_file, więc jego
+    wystąpienie w tej dostawie (dzień, plik, magazyn) nie ma trwałego śladu w bazie,
+    a przebieg źródła bez żadnego load_file nie jest powiązany z dostawą. Raport JSON
+    jest wtedy jedynym zapisem; propozycja migracji: etl/evidence/GB-16-odbior.md.
+    """
+    unlinked = [{"file": f["file"], "scope_code": f["scope_code"], "table": f["table"],
+                 "previous_file_id": f["previous_file_id"], "previous_file": f["previous_file"],
+                 "previous_day": f["previous_day"], "previous_scope_code": f["previous_scope_code"],
+                 "different_occurrence": f["different_occurrence"]}
+                for f in report["files"] if f["status"] == "skipped_file"]
+    linked = {f["run_id"] for f in report["files"] if f["status"] == "loaded"} | {delivery_run}
+    without = sorted(run for run in runs.values() if run not in linked)
+    report["audit"] = {"occurrences_without_load_file": unlinked,
+                       "runs_without_delivery_link": without,
+                       "durable_audit_complete": not unlinked and not without}
+    if unlinked or without:
+        report["completeness_requires_review"] = True
+
+
+def import_delivery(conn, directory, *, _fail_after_files=None, _after_file=None, _fault=None):
     """Import jednej dostawy.
 
-    _fail_after_files i _after_file służą wyłącznie testom awarii (wyjątek albo
-    zerwanie połączenia po zapisie części plików w otwartej transakcji).
+    Parametry z podkreśleniem służą wyłącznie testom awarii: _fail_after_files i
+    _after_file (wyjątek albo zerwanie połączenia po zapisie części plików) oraz
+    _fault(stage, index, conn) wywoływane na etapach "transaction" (przed pierwszym
+    plikiem), "before_copy", "copy" (po pierwszym wierszu COPY) i "after_file".
     """
     clock = time.perf_counter()
     report = {"day": directory.name, "etl_version": __version__,
@@ -202,7 +276,7 @@ def import_delivery(conn, directory, *, _fail_after_files=None, _after_file=None
             report["preflight_s"] = round(time.perf_counter() - preflight, 4)
         except DeliveryError as exc:
             runs = _runs(conn, set(source_hints(directory)) | ({exc.source} if exc.source != "manifest" else set()))
-            return _failed(conn, runs, exc, report)
+            return _failed(conn, runs, exc, report, exc.declared, "preflight")
         report.update(manifest_hash=delivery.digest, generator=delivery.generator,
                       generator_version=delivery.version, seed=delivery.seed,
                       sources=delivery.sources,
@@ -223,41 +297,49 @@ def import_delivery(conn, directory, *, _fail_after_files=None, _after_file=None
         try:
             with conn.transaction():
                 recheck_manifest(delivery)
+                delivery_run = runs[sorted(runs)[0]]
                 delivery_id = conn.execute(
                     """INSERT INTO staging.delivery
                     (run_id, generator, generator_version, seed, data_date, manifest_hash, is_synthetic)
                     VALUES (%s,%s,%s,%s,%s,%s,true) RETURNING delivery_id""",
-                    (runs[sorted(runs)[0]], delivery.generator, delivery.version,
+                    (delivery_run, delivery.generator, delivery.version,
                      delivery.seed, delivery.day, delivery.digest)).fetchone()[0]
+                if _fault is not None:
+                    _fault("transaction", 0, conn)
                 for index, item in enumerate(delivery.files, 1):
                     spec = item.spec
                     run = runs[spec.source]
                     total = counts[(run, spec.table)]
+                    info = {"file": item.relative, "hash": item.digest, "scope_code": item.scope,
+                            "manifest_rows": item.count, "run_id": run, "table": spec.table,
+                            "source": spec.source, "status": "processing", "stage": "recheck"}
+                    report["files"].append(info)
                     # Ponowna kontrola SHA-256 w transakcji, także dla pomijanego pliku. Te same
                     # bajty co w preflight mają tę samą liczność i nagłówek (sprawdzone przed zapisem).
                     raw = load_bytes(item)
                     existing = _existing(conn, item)
-                    info = {"file": item.relative, "hash": item.digest, "scope_code": item.scope,
-                            "manifest_rows": item.count, "run_id": run, "table": spec.table,
-                            "source": spec.source}
                     if existing:
                         if existing[4] != "succeeded" and existing[3] != run:
                             raise RuntimeError("Plik z niezatwierdzonego przebiegu.")
+                        info.pop("stage")
                         info.update(status="skipped_file", previous_file_id=existing[0],
                                     previous_file=existing[1], previous_day=str(existing[2]),
                                     previous_run_id=existing[3], previous_scope_code=existing[5],
                                     different_occurrence=(
                                         existing[1] != item.relative or existing[2] != delivery.day
                                         or existing[5] != item.scope))
-                        if info["different_occurrence"]:
-                            report["completeness_requires_review"] = True
                     else:
-                        figures = _load_file(conn, delivery, delivery_id, run, item, raw, info)
+                        fault = None
+                        if _fault is not None:
+                            def fault(stage, _index=index):
+                                _fault(stage, _index, conn)
+                        figures = _load_file(conn, delivery, delivery_id, run, item, raw, info, fault)
                         for j, value in enumerate(figures):
                             total[j] += value
-                    report["files"].append(info)
                     if _after_file is not None:
                         _after_file(index, conn)
+                    if _fault is not None:
+                        _fault("after_file", index, conn)
                     if _fail_after_files == index:
                         raise RuntimeError("Kontrolowana awaria testowa.")
                 recheck_manifest(delivery)
@@ -268,10 +350,11 @@ def import_delivery(conn, directory, *, _fail_after_files=None, _after_file=None
                                    "rows_read": figures[0], "rows_accepted": figures[1],
                                    "rows_rejected": figures[2]}
                                   for (run, table), figures in sorted(counts.items())])
+            _audit(report, runs, delivery_run)
             return report
         except Exception as exc:  # noqa: BLE001 - każdy błąd wycofuje całą dostawę
             report.pop("completeness_requires_review", None)
-            return _failed(conn, runs, exc, report)
+            return _failed(conn, runs, exc, report, delivery.files)
     finally:
         try:
             conn.execute("SELECT pg_advisory_unlock(%s)", (LOCK,))
