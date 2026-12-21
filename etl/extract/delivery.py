@@ -20,6 +20,7 @@ class DeliveryError(Exception):
     def __init__(self, code, message, source="manifest", table="delivery", key="manifest.json"):
         super().__init__(message)
         self.code, self.source, self.table, self.key = code, source, table, key
+        self.declared = ()  # pliki poprawnego manifestu, jeżeli błąd dotyczy pliku
 
 
 @dataclass(frozen=True)
@@ -94,16 +95,56 @@ def read_csv(item):
     return reader_for(item.spec).header_rows(item.spec, raw)
 
 
+MANIFEST_KEYS = frozenset({"synthetic", "generator", "generator_version", "seed", "data_day", "files"})
+FILE_KEYS = frozenset({"path", "sha256", "rows"})
+
+
+class _Object(dict):
+    """Obiekt JSON z listą powtórzonych kluczy (json.loads zostawia ostatnią wartość)."""
+
+    duplicates = ()
+
+
+class _Constant:
+    """NaN, Infinity i -Infinity: niedozwolone w JSON (RFC 8259), nigdy poprawna wartość."""
+
+
+def _pairs(pairs):
+    obj = _Object()
+    duplicates = []
+    for key, value in pairs:
+        if key in obj:
+            duplicates.append(key)
+        obj[key] = value
+    obj.duplicates = tuple(duplicates)
+    return obj
+
+
 def _manifest(directory, mp):
+    """Odczyt manifestu bez niejednoznaczności.
+
+    GB-09: dostawa bez jednoznacznego "synthetic": true to T-07; dotyczy to także
+    manifestu nieczytelnego, z powtórzonym kluczem synthetic (json.loads wziąłby
+    ostatnią wartość, więc false+true przeszłoby zależnie od kolejności) i z
+    niedozwoloną stałą. Pozostałe naruszenia struktury manifestu to T-06
+    (niezgodny manifest), jak w GB-14.
+    """
     try:
         if directory.is_symlink() or mp.is_symlink():
             raise DeliveryError("T-06", "Dowiązanie w ścieżce dostawy.")
         raw = mp.read_bytes()
-        manifest = json.loads(raw.decode("utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        manifest = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
+                              parse_constant=lambda _name: _Constant())
+    except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as exc:
         raise DeliveryError("T-07", "Brak czytelnej deklaracji danych syntetycznych.") from exc
-    if not isinstance(manifest, dict) or manifest.get("synthetic") is not True:
+    if not isinstance(manifest, dict) or "synthetic" in manifest.duplicates:
+        raise DeliveryError("T-07", "Niejednoznaczna deklaracja synthetic.")
+    if manifest.get("synthetic") is not True:
         raise DeliveryError("T-07", "Brak synthetic=true.")
+    if manifest.duplicates:
+        raise DeliveryError("T-06", "Powtórzony klucz w manifeście.")
+    if set(manifest) != MANIFEST_KEYS:
+        raise DeliveryError("T-06", "Brak wymaganego albo nieznany klucz manifestu.")
     return raw, manifest
 
 
@@ -113,6 +154,8 @@ def inspect_delivery(directory):
     mp = directory / "manifest.json"
     raw, manifest = _manifest(directory, mp)
     try:
+        if not isinstance(manifest["data_day"], str):
+            raise TypeError
         day = date.fromisoformat(manifest["data_day"])
         if day.isoformat() != directory.name or day.isoformat() != manifest["data_day"]:
             raise ValueError
@@ -125,15 +168,19 @@ def inspect_delivery(directory):
     except (KeyError, TypeError, ValueError) as exc:
         raise DeliveryError("T-06", "Niezgodne metadane manifestu lub dzień danych.") from exc
     generator = manifest.get("generator")
+    if not isinstance(generator, str):
+        raise DeliveryError("T-06", "Niezgodne metadane manifestu: generator nie jest tekstem.")
     if generator not in GENERATORS:
         # Kod generatora nie należy do T-06/T-07; dostawa nie jest importowana.
         raise DeliveryError(None, "Nieznany generator manifestu (GB-09: GB-10, GB-11, GB-12).")
     files = []
     seen = set()
     for entry in manifest["files"]:
-        if not isinstance(entry, dict):
-            raise DeliveryError("T-06", "Nieprawidłowy wpis pliku w manifeście.")
+        if not isinstance(entry, dict) or entry.duplicates or set(entry) != FILE_KEYS:
+            raise DeliveryError("T-06", "Nieprawidłowy wpis pliku w manifeście (klucze path, sha256, rows).")
         relative = entry.get("path")
+        if not isinstance(relative, str):
+            raise DeliveryError("T-06", "Ścieżka pliku w manifeście nie jest tekstem.")
         # Ścisła allowlista jednocześnie chroni przed ../ i ścieżkami bezwzględnymi.
         resolved = resolve(relative)
         if resolved is None:
@@ -153,19 +200,24 @@ def inspect_delivery(directory):
         if not path.resolve().is_relative_to(directory.resolve()):
             raise DeliveryError("T-06", "Ścieżka poza katalogiem dostawy.")
         files.append(InputFile(relative, path, digest, count, spec, scope))
-    actual = {p.relative_to(directory).as_posix() for p in directory.rglob("*")
-              if p.is_file() and p != mp}
-    if actual != seen:
-        missing = sorted(seen - actual)
-        if missing:
-            item = next(f for f in files if f.relative == missing[0])
-            raise _file_error("T-06", item, "Brak deklarowanego pliku.")
-        raise DeliveryError("T-06", "Dostawa ma pliki nieujęte w manifeście.")
     delivery = Delivery(directory, sha256(raw), day, generator, version, seed,
                         tuple(sorted(files, key=lambda x: x.relative)))
-    # Walidacja krytyczna wszystkich plików przed zapisem danych.
-    for item in delivery.files:
-        check_file(item)
+    try:
+        actual = {p.relative_to(directory).as_posix() for p in directory.rglob("*")
+                  if p.is_file() and p != mp}
+        if actual != seen:
+            missing = sorted(seen - actual)
+            if missing:
+                item = next(f for f in files if f.relative == missing[0])
+                raise _file_error("T-06", item, "Brak deklarowanego pliku.")
+            raise DeliveryError("T-06", "Dostawa ma pliki nieujęte w manifeście.")
+        # Walidacja krytyczna wszystkich plików przed zapisem danych.
+        for item in delivery.files:
+            check_file(item)
+    except DeliveryError as exc:
+        # Manifest jest poprawny: raport awarii rozlicza wszystkie zadeklarowane pliki.
+        exc.declared = delivery.files
+        raise
     return delivery
 
 
