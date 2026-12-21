@@ -76,7 +76,7 @@ Przykłady:
 
 ## Kontrole jakości
 
-Funkcja `core.quality_check()` zwraca jedną linię na regułę: kod, opis, liczbę naruszeń i przykładowy klucz. Poprawny przebieg ma same zera. Wymaganie mówiło o co najmniej 10 regułach, jest ich 25.
+Funkcja `core.quality_check()` zwraca jedną linię na regułę: kod, opis, liczbę naruszeń i przykładowy klucz. Poprawny przebieg ma same zera. Wymaganie mówiło o co najmniej 10 regułach, jest ich 43.
 
 Pięć pierwszych pochodzi z katalogu błędów z etapu 5. Pozostałe sprawdzają spójność core i mart oraz ziarno migawki zapasu.
 
