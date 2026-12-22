@@ -646,7 +646,7 @@ class VolumeVerdictTests(unittest.TestCase):
         self.assertEqual(statuses["skala: zamówienia ≥ 100000"], "PASS")
         self.assertEqual(statuses["skala: zdarzenia WWW ≥ 1000000"], "SKIPPED")
         self.assertEqual(statuses["skala: magazyny ≥ 2"], "SKIPPED")
-        self.assertEqual(verdict.result()["verdict"], "PASS")
+        self.assertEqual(verdict.result()["verdict"], "INCOMPLETE")
         verdict.expect("x", False)
         self.assertEqual(verdict.result(), {**verdict.result(), "verdict": "FAIL", "failed": ["x"]})
 

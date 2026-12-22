@@ -715,6 +715,11 @@ class IntegrationGb16(unittest.TestCase):
             (b, "goods_receipts.csv", f"PZ-{t}-X", "T-02"): "NIEZGODNY",
         }
         self.assertEqual(got, expected)
+        from etl.tests.performance import Verdict, _check_technical_cases
+        verdict = Verdict()
+        _check_technical_cases(verdict, self.k11([a, b]))
+        self.assertEqual(verdict.result()["verdict"], "FAIL")
+        self.assertEqual(verdict.checks[-1]["mismatched_count"], 3)
         # Ta sama sytuacja w starej logice: fałszywie pozytywne "wykryte" dla innego pliku i magazynu.
         old = {(f, k, c): d for f, k, c, d in self.q(self.OLD_K11_MATCH, (a,))}
         self.assertTrue(old[("item_units.csv", f"PZ-{t}-X", "T-02")])
@@ -808,6 +813,56 @@ class IntegrationGb16(unittest.TestCase):
         self.evidence["audit_identical_occurrences"] = {
             "different_warehouse_and_file": skipped,
             "run_without_delivery_link": y["audit"]["runs_without_delivery_link"]}
+
+    def test_18_independent_jsonl_and_manifest_regression(self):
+        """Błędy pojedynczego JSONL nie wycofują dostawy; zły manifest ma audyt."""
+        from etl.tests.performance import Verdict, _check_technical_cases
+
+        cart = {"cart_id": "PR14-C1", "session_id": "PR14-S1",
+                "created_at": DAY + "T10:00:00+02:00", "item_count": 1}
+        bad = json.dumps({**cart, "cart_id": "PR14-C2"}).replace(
+            '"item_count": 1', '"item_count": 1e999999999999999999999999')
+        huge_int = json.dumps({**cart, "cart_id": "PR14-C5"}).replace(
+            '"item_count": 1', '"item_count": ' + "9" * 5000)
+        directory = self.deliver("pr14-jsonl", "GB-11", {
+            "web/carts.jsonl": [cart, bad, huge_int, {**cart, "cart_id": "PR14-C3"}],
+            "web/control_cases.csv": [{"source_system": "web", "file": "carts.jsonl",
+                                       "record_key": "PR14-C2", "expected_code": "T-02"},
+                                      {"source_system": "web", "file": "carts.jsonl",
+                                       "record_key": "PR14-C5", "expected_code": "T-02"}],
+        })
+        result = self.run_import(directory)
+        self.assertEqual(result["status"], "succeeded")
+        self.assert_balanced(result)
+        item = next(f for f in result["files"] if f["file"] == "web/carts.jsonl")
+        self.assertEqual((item["rows_read"], item["rows_accepted"], item["rows_rejected"]), (4, 2, 2))
+        self.assertEqual(self.q("SELECT record_key, reason_code FROM staging.reject_log WHERE load_file_id=%s "
+                                "ORDER BY record_key", (item["load_file_id"],)),
+                         [("PR14-C2", "T-02"), ("PR14-C5", "T-02")])
+        # Testujemy tę samą rolę i zapytanie, których używa bramka wolumenowa.
+        cursor = self.conn.execute(section(VERIFY_GB16, "K11"))
+        names = [c.name for c in cursor.description]
+        cases = [dict(zip(names, row)) for row in cursor.fetchall()]
+        verdict = Verdict()
+        _check_technical_cases(verdict, [c for c in cases if c["delivery_id"] == result["delivery_id"]])
+        self.assertEqual(verdict.result()["verdict"], "PASS")
+        self.assertEqual(verdict.checks[-1]["cases"], 2)
+
+        directory = self.deliver("pr14-manifest", "GB-11", {"web/carts.jsonl": [
+            {**cart, "cart_id": "PR14-C4"}]})
+        manifest = directory / "manifest.json"
+        manifest.write_text(manifest.read_text(encoding="utf-8").replace('"seed": 16', '"seed": ' + "9" * 5000),
+                            encoding="utf-8")
+        failed = self.run_import(directory)
+        self.assertEqual(failed["status"], "failed")
+        self.assertEqual(failed["error"]["code"], "T-06")
+        self.assertTrue(failed["diagnostics_saved"])
+        self.assertTrue(failed["run_ids"])
+        run_ids = list(failed["run_ids"].values())
+        self.assertEqual(self.one("SELECT count(*) FROM staging.reject_log WHERE run_id = ANY(%s) "
+                                  "AND reason_code='T-06' AND load_file_id IS NULL", (run_ids,)), 1)
+        self.assertEqual(self.one("SELECT count(*) FROM staging.load_run WHERE run_id = ANY(%s) "
+                                  "AND status='failed'", (run_ids,)), len(run_ids))
 
     def test_99_core_and_mart_untouched(self):
         """AC1: import nie zasila core ani mart."""

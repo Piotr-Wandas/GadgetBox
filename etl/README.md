@@ -358,14 +358,21 @@ dopóki PR #10 nie jest scalony. CI: workflow `PR ETL` (lint, testy
 jednostkowe, integracja na `postgres:17`, test odbiorowy GB-14) i
 `ETL Volume` (pełne wolumeny, na żądanie i co tydzień).
 
-Test wolumenowy nie opiera się na kodzie wyjścia importera. Kończy się
-werdyktem PASS/FAIL z kontrolami: liczności manifestów = odczytane (+ pominięte
-identyczne pliki), przyjęte w `load_count` = wiersze w PostgreSQL, odrzucone =
-`reject_log`, brak odrzuceń nieobjaśnionych przypadkami kontrolnymi, metadane
+Test wolumenowy nie opiera się wyłącznie na kodzie wyjścia importera. Kończy się
+werdyktem PASS/FAIL/INCOMPLETE z kontrolami: liczności manifestów =
+odczytane (+ pominięte identyczne pliki), przyjęte w `load_count` = wiersze
+w PostgreSQL, odrzucone = `reject_log`, brak odrzuceń nieobjaśnionych przypadkami kontrolnymi, metadane
 magazynowe, brak przebiegów `running`/`failed`, ponowny import bez duplikacji
-i progi skali. Źródło bez danych (np. brak generatora) dostaje SKIPPED, nigdy
-PASS. Pełnego NFR-07 (uruchomienie od zera < 2 h) test nie ocenia: mierzy
-generację i import do staging, a transformacji core/mart jeszcze nie ma.
+i progi skali. Dodatkowo K11 weryfikuje wszystkie przypadki techniczne
+T-02–T-05 w obu kierunkach, łącznie z przypadkami niewykrytymi. Źródło bez
+danych (np. brak generatora) dostaje SKIPPED, a cały test INCOMPLETE (kod 2),
+o ile nie ma FAIL (kod 1). PASS (kod 0) wymaga braku FAIL i SKIPPED.
+Nieudany import lub nieczytelne liczności manifestów oznaczają FAIL
+w raporcie; nie ponawiamy nieudanego lub niewykonanego pierwszego importu.
+Wyłącznie znana wada generatora GB-10 (brak customer_ref w kontrolnym
+zamówieniu marketplace) jest raportowana jako WARN. Pełnego NFR-07
+(uruchomienie od zera < 2 h) test nie ocenia: mierzy generację i import
+do staging, a transformacji core/mart jeszcze nie ma.
 
 ## 18. Znane ograniczenia
 

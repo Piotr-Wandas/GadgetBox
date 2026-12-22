@@ -1,7 +1,8 @@
 """Test wolumenowy importu GB-16: pełne dostawy generatorów i duże pliki syntetyczne.
 
 Kod wyjścia 0 importera nie wystarcza. Każdy tryb kończy się werdyktem z listą
-kontroli wykonanych na bazie (PASS/FAIL/SKIPPED); FAIL daje kod wyjścia 1:
+kontroli wykonanych na bazie (PASS/FAIL/WARN/SKIPPED). FAIL daje kod wyjścia 1,
+INCOMPLETE (pominięte kontrole bez FAIL) daje kod 2:
 
 - liczności z manifestów (wygenerowane) = odczytane przez import,
 - przyjęte w load_count = wiersze zapisane w PostgreSQL, odrzucone = reject_log,
@@ -77,7 +78,9 @@ class Verdict:
 
     def result(self):
         failed = [c["check"] for c in self.checks if c["status"] == "FAIL"]
-        return {"verdict": "FAIL" if failed else "PASS", "failed": failed, "checks": self.checks}
+        skipped = [c["check"] for c in self.checks if c["status"] == "SKIPPED"]
+        status = "FAIL" if failed else "INCOMPLETE" if skipped else "PASS"
+        return {"verdict": status, "failed": failed, "skipped": skipped, "checks": self.checks}
 
 
 def _import(root, start, end, report):
@@ -107,8 +110,14 @@ def _manifest_rows(root, start, end):
             continue
         if start <= day <= end and (path / "manifest.json").is_file():
             manifest = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
-            total += sum(f["rows"] for f in manifest["files"]
-                         if not f["path"].endswith("control_cases.csv"))
+            if not isinstance(manifest, dict) or not isinstance(manifest.get("files"), list):
+                raise ValueError("Niezgodna struktura manifestu.")
+            for entry in manifest["files"]:
+                if (not isinstance(entry, dict) or not isinstance(entry.get("path"), str)
+                        or type(entry.get("rows")) is not int or not 0 <= entry["rows"] < 2**31):
+                    raise ValueError("Niezgodna liczność lub ścieżka pliku manifestu.")
+                if not entry["path"].endswith("control_cases.csv"):
+                    total += entry["rows"]
     return total
 
 
@@ -121,9 +130,38 @@ def _snapshot(conn):
             for t in tables}
 
 
+def _check_technical_cases(verdict, cases):
+    """Sprawdzenie również w kierunku control_case → reject_log/staging.
+
+    K11 już weryfikuje konkretną dostawę, plik, przebieg, klucz, kod i brak
+    rekordu w staging. T-01/06/07 dotyczą dostawy, nie rekordów pełnej historii;
+    ich odbiór odbywa się w odrębnych testach negatywnych.
+    """
+    technical = [c for c in cases if c["expected_code"] in ("T-02", "T-03", "T-04", "T-05")]
+    fields = ("generator", "delivery_id", "source_system", "file_name", "expected_code", "wynik")
+    bad = [{k: c[k] for k in fields} for c in technical if c["wynik"] != "OK"]
+    verdict.expect("wszystkie techniczne przypadki kontrolne zgodne (K11)", not bad,
+                   cases=len(technical), mismatched_count=len(bad), mismatched=bad[:20])
+
+
+def _check_rejections(verdict, rows):
+    """Rozróżnia zgodny kod, znaną wadę generatora i nieoczekiwane odrzucenie."""
+    unexplained = [{"code": r[0], "file": r[1]} for r in rows if not r[2] and not r[3]]
+    defect = [{"code": r[0], "file": r[1]} for r in rows if not r[2] and r[3]]
+    verdict.expect("brak odrzuceń nieobjaśnionych przypadkami kontrolnymi", not unexplained,
+                   rejects=len(rows), expected_t=sum(1 for r in rows if r[2]),
+                   unexplained=unexplained[:20], unexplained_count=len(unexplained))
+    if defect:
+        verdict.add("znana wada GB-10: brak customer_ref w zamówieniu kontrolnym marketplace",
+                    "WARN", count=len(defect), sample=defect[:10])
+
+
 def _database_checks(conn, verdict, imported):
     """Kontrole stanu bazy po imporcie (rola gb_loader ma SELECT w staging)."""
     from psycopg import sql
+
+    from etl.tests.sqlcheck import VERIFY_GB16, section
+
     accepted = dict(conn.execute(
         """SELECT c.table_name, sum(c.rows_accepted) FROM staging.load_count c
         JOIN staging.load_run r USING (run_id) WHERE r.status = 'succeeded' AND c.step = 'import'
@@ -141,37 +179,29 @@ def _database_checks(conn, verdict, imported):
         "SELECT count(*) FROM staging.reject_log WHERE step = 'import' AND load_file_id IS NOT NULL").fetchone()[0]
     verdict.expect("odrzucone (load_count) = reject_log", rejected == logged,
                    load_count=int(rejected), reject_log=logged)
-    # Odrzucenie objaśnione: klucz jest przypadkiem kontrolnym tego samego pliku tej samej dostawy.
+    # Tylko oczekiwany kod w tym samym pliku i dostawie jest zgodnym odrzuceniem.
+    # Znana wada GB-10 jest wyłącznie wyjątkiem dla customer_ref w zamówieniu
+    # kontrolnym marketplace; inne błędy nie dostają automatycznie WARN.
     rows = conn.execute(
         """SELECT l.reason_code, f.file_name,
             EXISTS (SELECT 1 FROM staging.control_case cc JOIN staging.load_file cf
                     ON cf.load_file_id = cc.load_file_id
                     WHERE cf.delivery_id = f.delivery_id AND cc.record_key = l.record_key
-                    AND f.file_name = cc.source_system || '/' || cc.file_name) AS control,
-            EXISTS (SELECT 1 FROM staging.control_case cc JOIN staging.load_file cf
-                    ON cf.load_file_id = cc.load_file_id
-                    WHERE cf.delivery_id = f.delivery_id AND cc.record_key = l.record_key
                     AND f.file_name = cc.source_system || '/' || cc.file_name
                     AND cc.expected_code = l.reason_code) AS expected,
-            -- Rekord przypadku kontrolnego innego pliku tego źródła (np. zamówienie, do
-            -- którego odnosi się przypadek B-02 w historii statusów: klucz zaczyna się
-            -- numerem zamówienia).
-            EXISTS (SELECT 1 FROM staging.control_case cc JOIN staging.load_file cf
+            (f.file_name = 'marketplace/orders.csv' AND l.reason_code = 'T-03'
+                AND l.reason_text LIKE 'wiersz %: Puste wymagane pole: customer_ref.'
+                AND EXISTS (SELECT 1 FROM staging.control_case cc JOIN staging.load_file cf
                     ON cf.load_file_id = cc.load_file_id
                     WHERE cf.delivery_id = f.delivery_id AND cc.source_system = f.source_system
-                    AND split_part(cc.record_key, '|', 1) = l.record_key) AS related
+                    AND cc.expected_code ~ '^(B|RZ)-'
+                    AND split_part(cc.record_key, '|', 1) = l.record_key)) AS known_defect
         FROM staging.reject_log l JOIN staging.load_file f USING (load_file_id)
         WHERE l.step = 'import'""").fetchall()
-    unexplained = [{"code": r[0], "file": r[1]} for r in rows if not r[2] and not r[4]]
-    defect = [{"code": r[0], "file": r[1]} for r in rows if (r[2] or r[4]) and not r[3]]
-    verdict.expect("brak odrzuceń nieobjaśnionych przypadkami kontrolnymi", not unexplained,
-                   rejects=len(rows), expected_t=sum(1 for r in rows if r[3]),
-                   unexplained=unexplained[:20], unexplained_count=len(unexplained))
-    if defect:
-        # Klucz B/RZ odrzucony technicznie: wada generatora (np. GB-10 customer_ref), nie importu.
-        verdict.add("odrzucenia rekordów przypadków kontrolnych innym kodem (wada generatora)", "WARN",
-                    count=len(defect),
-                    sample=defect[:10])
+    _check_rejections(verdict, rows)
+    cursor = conn.execute(section(VERIFY_GB16, "K11"))
+    names = [c.name for c in cursor.description]
+    _check_technical_cases(verdict, [dict(zip(names, row)) for row in cursor.fetchall()])
     stock = conn.execute(
         r"""SELECT count(*),
             count(*) FILTER (WHERE f.scope_code IS NULL
@@ -190,7 +220,7 @@ def _database_checks(conn, verdict, imported):
         verdict.add("metadane magazynowe", "SKIPPED", reason="brak plików stanów w imporcie")
     runs = dict(conn.execute("SELECT status, count(*) FROM staging.load_run GROUP BY 1").fetchall())
     verdict.expect("brak przebiegów running/failed", set(runs) <= {"succeeded"}, runs=runs)
-    failed = [d["day"] for d in imported if d["status"] not in ("succeeded", "skipped_manifest")]
+    failed = [d.get("day", "<nieustalona>") for d in imported if d["status"] not in ("succeeded", "skipped_manifest")]
     verdict.expect("wszystkie dostawy succeeded", not failed, failed=failed[:20])
     return {"warehouses": stock[2]}
 
@@ -255,6 +285,7 @@ def deliveries(args):
     verdict = Verdict()
     results, imported, roots = [], [], []
     declared = 0
+    manifest_counts_valid = True
     for index, root in enumerate(args.root):
         if not Path(root).is_dir():
             verdict.add(f"dostawy {root}", "SKIPPED", reason="katalog nie istnieje (generator niedostępny)")
@@ -264,15 +295,22 @@ def deliveries(args):
         run = _import(Path(root), args.start, args.end, report)
         imported.extend(run.pop("_deliveries"))
         results.append(run)
-        declared += _manifest_rows(root, date.fromisoformat(args.start), date.fromisoformat(args.end))
+        verdict.expect(f"import {root}: kod wyjścia 0", run["exit_code"] == 0,
+                       exit_code=run["exit_code"])
+        try:
+            declared += _manifest_rows(root, date.fromisoformat(args.start), date.fromisoformat(args.end))
+        except (OSError, ValueError, RecursionError) as exc:
+            manifest_counts_valid = False
+            verdict.add(f"odczyt liczności manifestów {root}", "FAIL", error_type=type(exc).__name__)
     files = [f for d in imported for f in d.get("files", []) if f["table"] != "control_case"]
     loaded = sum(f["manifest_rows"] for f in files if f["status"] == "loaded")
     skipped = sum(f["manifest_rows"] for f in files if f["status"] == "skipped_file")
     read = sum(r["summary"]["rows_read"] - r["summary"]["tables"].get("control_case", {}).get("rows_read", 0)
                for r in results)
     verdict.expect("liczności manifestów = odczytane + pominięte identyczne pliki",
-                   declared == loaded + skipped and loaded == read,
-                   manifests=declared, read=read, skipped_identical=skipped)
+                   manifest_counts_valid and declared == loaded + skipped and loaded == read,
+                   manifests=declared if manifest_counts_valid else None,
+                   read=read, skipped_identical=skipped)
     output = {"mode": "deliveries", "runs": results,
               "total_elapsed_s": round(sum(r["elapsed_s"] for r in results), 2),
               "total_rows_read": sum(r["summary"]["rows_read"] for r in results),
@@ -282,7 +320,11 @@ def deliveries(args):
         output["scale"] = _scale(conn)
         _thresholds(verdict, output["scale"], args, meta["warehouses"])
         if args.repeat:
-            output["repeat_elapsed_s"] = _repeat(conn, verdict, roots, args.start, args.end, args.out)
+            if not imported or any(r["exit_code"] != 0 for r in results):
+                verdict.add("ponowny import", "SKIPPED", reason="brak poprawnego pierwszego importu")
+                output["repeat_elapsed_s"] = None
+            else:
+                output["repeat_elapsed_s"] = _repeat(conn, verdict, roots, args.start, args.end, args.out)
     output["nfr07"] = NFR07
     output.update(verdict.result())
     return output
@@ -362,7 +404,7 @@ def main(argv=None):
                      ensure_ascii=False))
     for check in result["checks"]:
         print(f"  {check['status']:7} {check['check']}")
-    return 0 if result["verdict"] == "PASS" else 1
+    return {"PASS": 0, "FAIL": 1, "INCOMPLETE": 2}[result["verdict"]]
 
 
 if __name__ == "__main__":

@@ -12,11 +12,13 @@ import csv
 import io
 import json
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
+from threading import RLock
 
 # Wartość pola o niezgodnym typie JSON. Znak NUL nie przechodzi żadnego typu
 # GB-09, więc walidator odrzuci rekord jako T-02, a wartość nie trafi do staging.
 WRONG_TYPE = "\x00"
+_CSV_LIMIT_LOCK = RLock()
 
 
 class FormatError(Exception):
@@ -49,13 +51,21 @@ class CsvReader:
             raise FormatError(None, "Niepoprawne kodowanie CSV (wymagane UTF-8).") from exc
 
     def _rows(self, raw):
-        reader = csv.reader(io.StringIO(self._text(raw), newline=""), strict=True)
-        try:
-            header = next(reader, [])
-            yield header
-            yield from reader
-        except csv.Error as exc:
-            raise FormatError(None, "Niepoprawna składnia CSV.") from exc
+        # Limit csv jest globalny dla procesu. Pole poprawne składniowo, lecz
+        # za długie dla kontraktu, musi trafić do walidacji rekordu (T-02).
+        # Bajty pliku są już w pamięci, więc jego rozmiar ogranicza parser.
+        with _CSV_LIMIT_LOCK:
+            previous = csv.field_size_limit()
+            csv.field_size_limit(max(previous, len(raw)))
+            try:
+                reader = csv.reader(io.StringIO(self._text(raw), newline=""), strict=True)
+                header = next(reader, [])
+                yield header
+                yield from reader
+            except csv.Error as exc:
+                raise FormatError(None, "Niepoprawna składnia CSV.") from exc
+            finally:
+                csv.field_size_limit(previous)
 
     def inspect(self, spec, raw):
         """Liczba rekordów i ewentualny błąd nagłówka (T-01 albo bez kodu).
@@ -100,6 +110,25 @@ def _pairs(pairs):
 
 def _constant(name):
     raise ValueError(f"Niedozwolona stała JSON {name}.")
+
+
+def _integer(value):
+    """Integer GB-09 ma najwyżej 10 cyfr; zachowaj klucz wadliwego rekordu."""
+    if len(value.lstrip("-")) > 10:
+        return WRONG_TYPE
+    return int(value)
+
+
+def _decimal(value):
+    """Przepełnienie zakresu Decimal nie może przerwać odczytu pliku.
+
+    Liczba zmiennoprzecinkowa JSON nie jest żadnym typem docelowym kontraktu.
+    Zachowujemy pozostałe pola obiektu, w tym naturalny klucz rekordu.
+    """
+    try:
+        return Decimal(value)
+    except InvalidOperation:
+        return WRONG_TYPE
 
 
 def _json_text(value, kind):
@@ -152,9 +181,9 @@ class JsonlReader:
                 yield Record(number, {}, ("T-02", "Niepoprawne kodowanie UTF-8 wiersza."))
                 continue
             try:
-                obj = json.loads(text, parse_float=Decimal, parse_constant=_constant,
-                                 object_pairs_hook=_pairs)
-            except ValueError:
+                obj = json.loads(text, parse_float=_decimal, parse_int=_integer,
+                                 parse_constant=_constant, object_pairs_hook=_pairs)
+            except (ValueError, RecursionError):
                 # Także pusty wiersz, BOM, powtórzony klucz i NaN/Infinity.
                 yield Record(number, {}, ("T-02", "Niepoprawna składnia JSON wiersza."))
                 continue

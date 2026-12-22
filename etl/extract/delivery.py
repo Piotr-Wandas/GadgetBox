@@ -106,7 +106,18 @@ class _Object(dict):
 
 
 class _Constant:
-    """NaN, Infinity i -Infinity: niedozwolone w JSON (RFC 8259), nigdy poprawna wartość."""
+    """Niedozwolona stała JSON lub liczba całkowita poza zakresem manifestu."""
+
+
+def _manifest_int(value):
+    """W manifeście największy dozwolony typ to bigint (19 cyfr plus znak).
+
+    Nie konwertujemy dowolnie długiej liczby, aby zachować jednoznaczne T-06
+    dla metadanych i T-07 dla pola synthetic, także powyżej limitu Pythona.
+    """
+    if len(value.lstrip("-")) > 19:
+        return _Constant()
+    return int(value)
 
 
 def _pairs(pairs):
@@ -134,7 +145,7 @@ def _manifest(directory, mp):
             raise DeliveryError("T-06", "Dowiązanie w ścieżce dostawy.")
         raw = mp.read_bytes()
         manifest = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
-                              parse_constant=lambda _name: _Constant())
+                              parse_int=_manifest_int, parse_constant=lambda _name: _Constant())
     except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as exc:
         raise DeliveryError("T-07", "Brak czytelnej deklaracji danych syntetycznych.") from exc
     if not isinstance(manifest, dict) or "synthetic" in manifest.duplicates:
@@ -197,12 +208,18 @@ def inspect_delivery(directory):
                 or type(count) is not int or not 0 <= count < 2**31):
             raise DeliveryError("T-06", "Niepoprawny hash lub liczność manifestu.")
         path = directory / relative
-        if not path.resolve().is_relative_to(directory.resolve()):
-            raise DeliveryError("T-06", "Ścieżka poza katalogiem dostawy.")
         files.append(InputFile(relative, path, digest, count, spec, scope))
     delivery = Delivery(directory, sha256(raw), day, generator, version, seed,
                         tuple(sorted(files, key=lambda x: x.relative)))
     try:
+        for item in delivery.files:
+            try:
+                if item.path.is_symlink() or item.path.parent.is_symlink():
+                    raise _file_error("T-06", item, "Dowiązanie w ścieżce pliku.")
+                if not item.path.resolve().is_relative_to(directory.resolve()):
+                    raise _file_error("T-06", item, "Ścieżka poza katalogiem dostawy.")
+            except (OSError, RuntimeError) as exc:
+                raise _file_error("T-06", item, "Nie można rozwiązać ścieżki pliku.") from exc
         actual = {p.relative_to(directory).as_posix() for p in directory.rglob("*")
                   if p.is_file() and p != mp}
         if actual != seen:
