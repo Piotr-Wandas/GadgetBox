@@ -405,6 +405,11 @@ Bez zmian względem GB-14: `prepare_test_db.ps1` albo `dbsetup`, potem
 `gadgetbox_gb14_*`. Opis próbki i materiały: [GB-15-handoff.md](GB-15-handoff.md),
 [dowód GB-14](evidence/GB-14-odbior.md).
 
+Niezależnie od próbki kontrolnej 2/180 PLN pełny prototyp GB-15 dla
+rzeczywistych dostaw GB-10, kwalifikacja statusów, instrukcja wykonania
+i dowody QA znajdują się w [instrukcji GB-15](tests/README.md).
+Nie należy traktować próbki kontrolnej jako wdrożonego raportu BI.
+
 ## 20. Przekazanie do GB-17 i GB-18
 
 - Wejście: wiersze staging wybierane po `run_id` z `load_run` o statusie
