@@ -2,8 +2,8 @@
 
 Data retestu: 27.12.2026.
 
-- PR #17: https://github.com/projektWSZIB/GadgetBox/pull/17
-- Zadanie GB-12: https://trello.com/c/0g5o8AW0
+- PR #17: <https://github.com/projektWSZIB/GadgetBox/pull/17>
+- Zadanie GB-12: <https://trello.com/c/0g5o8AW0>
 - Wersja bazowa PR #17: `6c72a534af376bfbe0ded8a2df39c6646fe25c9a`
 - Referencja GB-11 (PR #10): `cb60afdf768847320f6f3f378bf60f012b4f916c`
 - Poprawiona wersja generatora GB-12: 1.0.1.
