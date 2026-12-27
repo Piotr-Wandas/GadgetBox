@@ -22,6 +22,7 @@ Wszystkie dane demo są syntetyczne: kody, kwoty, miasta i skróty klientów są
 | [`db/migrations/009_poprawki_po_tescie_gb09.sql`](../../db/migrations/009_poprawki_po_tescie_gb09.sql) | poprawki po teście GB-09: dzień decyzji w sprawie RMA, reguła B-16, cyfra kontrolna EAN, status bieżący przy remisie czasu i funkcja `core.quality_check()` z 18 kontrolami |
 | [`db/migrations/010_poprawki_po_retescie_gb09.sql`](../../db/migrations/010_poprawki_po_retescie_gb09.sql) | poprawki po reteście GB-09: korekta tylko do sprawy z `refund`, wyzwalacze B-16 i FR-08 sprawdzane przy `COMMIT`, siedem nowych kontroli jakości, dopuszczona rozbieżność prowizji w J-03, rekordy `-1` dla nieznanej kampanii i przyczyny oraz blokada publikacji `core.assert_quality()` |
 | [`db/migrations/011_zgodnosc_mart_i_limity_zwrotow_gb09.sql`](../../db/migrations/011_zgodnosc_mart_i_limity_zwrotow_gb09.sql) | poprawki po teście wykonawczym GB-09: kwota korekty płatności ze źródła, limit zwrotów pieniędzy pozycji sprawdzany przy `COMMIT`, flaga korekty płatności w mart, funkcje terminowości wysyłki, zapis paczek i korekt tylko przy `READ COMMITTED`, szybkie sprawdzanie limitu paczek i zwrotów przy dużym ładowaniu, indeks pozycji sprzedaży po zamówieniu i 18 nowych kontroli jakości: J-21–J-24 dla zwrotów oraz J-25–J-38, które porównują z core każdą tabelę mart wiersz po wierszu |
+| [`db/migrations/012_integralnosc_sztuk_seryjnych_gb09.sql`](../../db/migrations/012_integralnosc_sztuk_seryjnych_gb09.sql) | J-39 i J-40: integralność sztuk seryjnych i powiązania RMA z fizyczną pozycją i SKU (DEF-RT09, DEF-RT10) |
 | [`db/demo/001_dane_demo.sql`](../../db/demo/001_dane_demo.sql) | dane demo w staging, core i mart: SKL-000123, SKL-000124, MP-000777 i stany magazynów z 15.10.2026 |
 | [`db/checks/t_e7_01_raport_skl000123.sql`](../../db/checks/t_e7_01_raport_skl000123.sql) | wynik raportu za październik i listopad oraz to, co widzą odbiorcy raportu (26 sprawdzeń) |
 | [`db/checks/t_e7_02_kontrole_jakosci.sql`](../../db/checks/t_e7_02_kontrole_jakosci.sql) | każda kontrola jakości wykrywa swój błąd (37 sprawdzeń) |
@@ -33,6 +34,7 @@ Wszystkie dane demo są syntetyczne: kody, kwoty, miasta i skróty klientów są
 | [`db/checks/t_e7_08_limity_zwrotow.sql`](../../db/checks/t_e7_08_limity_zwrotow.sql) | poprawki po teście wykonawczym GB-09: korekta płatności, limit zwrotów pieniędzy, sztuka liczona raz we wskaźnikach, komplet faktu RMA i zapis tylko przy `READ COMMITTED` (43 sprawdzenia) |
 | [`db/checks/t_e7_09_zgodnosc_mart.sql`](../../db/checks/t_e7_09_zgodnosc_mart.sql) | zgodność mart z core: dla każdej nowej kontroli przypadki, które ją naruszają, oraz granica 14:00, weekend, święto i strefa czasu w terminowości wysyłki (90 sprawdzeń) |
 | [`db/checks/t_e7_10_mutacje_mart.sql`](../../db/checks/t_e7_10_mutacje_mart.sql) | test mutacyjny: w kilku wierszach każdej tabeli mart zmienia po kolei każdą kolumnę i wymaga, żeby zmianę odrzuciło ograniczenie albo wykryła kontrola jakości; nowa kolumna mart bez kontroli zatrzymuje CI |
+| [`db/checks/t_e7_11_integralnosc_sztuk_seryjnych.sql`](../../db/checks/t_e7_11_integralnosc_sztuk_seryjnych.sql) | regresja DEF-RT09 i DEF-RT10: przypadki pozytywne, negatywne i blokada publikacji |
 | [`db/checks/t_int05_01.sql`](../../db/checks/t_int05_01.sql) | wskaźnik zwrotów przepisany na fakt zwrotów z mart |
 | [`db/checks/t_gb13_schemat.sql`](../../db/checks/t_gb13_schemat.sql) | test schematu z etapu 6; dane testowe mają teraz kody z przedrostkiem T13, więc nie zderzają się z danymi demo |
 | [`db/checks/schematy.sql`](../../db/checks/schematy.sql), [`db/.env.example`](../../db/.env.example) | zapytanie o schematy i role oraz przykładowa konfiguracja połączenia bez hasła |
@@ -76,7 +78,7 @@ Przykłady:
 
 ## Kontrole jakości
 
-Funkcja `core.quality_check()` zwraca jedną linię na regułę: kod, opis, liczbę naruszeń i przykładowy klucz. Poprawny przebieg ma same zera. Wymaganie mówiło o co najmniej 10 regułach, jest ich 43.
+Funkcja `core.quality_check()` zwraca jedną linię na regułę: kod, opis, liczbę naruszeń i przykładowy klucz. Poprawny przebieg ma same zera. Wymaganie mówiło o co najmniej 10 regułach, jest ich 45.
 
 Pięć pierwszych pochodzi z katalogu błędów z etapu 5. Pozostałe sprawdzają spójność core i mart oraz ziarno migawki zapasu.
 
@@ -125,6 +127,8 @@ Pięć pierwszych pochodzi z katalogu błędów z etapu 5. Pozostałe sprawdzaj�
 | J-36 | wersje klienta i produktu odpowiadają wersjom segmentu i kosztu w core jeden do jednego, z tymi samymi atrybutami (miasto, nazwy, marka, kategoria, flagi) |
 | J-37 | pozostałe wymiary i kalendarz są takie jak słowniki i `core.calendar_day`, komplet w obie strony, a rekordy specjalne mają klucze, kody i nazwy z etapu 4 |
 | J-38 | wiersz wyjaśnienia rozbieżności ze źródłem zgadza się z rejestrem odrzuceń, plikiem, przebiegiem, zamówieniem i sprzedażą w raporcie; jeden rekord źródłowy ma jeden wiersz na przyczynę |
+| J-39 | liczba sztuk seryjnych przypisanych do fizycznej pozycji zamówienia nie przekracza jej ilości; wymiana to oddzielne wydanie |
+| J-40 | SKU sztuki przypisanej do pozycji jest zgodne z jej SKU; pozycja sprawy wskazująca sztukę ma tę samą fizyczną pozycję i SKU |
 
 Uprawnienie do funkcji ma rola transformacji. Próbny raport pokazuje wynik kontroli pod tabelą sprzedaży.
 
@@ -220,7 +224,7 @@ W katalogu `db`:
 .\Uruchom-GadgetBox.ps1 -Action Report -Database gadgetbox_etap7_test
 ```
 
-`Start` uruchamia serwer, jeśli nie działa, tworzy bazę, wykonuje migracje 001–011, wczytuje dane demo i uruchamia wszystkie testy `t_*.sql`. Przełącznik `-Verbose` pokazuje pełny wynik testów, a przy błędzie skrypt wypisuje go zawsze.
+`Start` uruchamia serwer, jeśli nie działa, tworzy bazę, wykonuje migracje 001–012, wczytuje dane demo i uruchamia wszystkie testy `t_*.sql`. Przełącznik `-Verbose` pokazuje pełny wynik testów, a przy błędzie skrypt wypisuje go zawsze.
 
 Baza `gadgetbox_dev` założona przed etapem 7 ma jeszcze model startowy, a założona przed 14.12.2026 starszą wersję lejka produktu. `Start` wykrywa oba przypadki i zatrzymuje się z poleceniem, żeby użyć `Reset`. `Reset` usuwa wskazaną bazę i tworzy ją od nowa z danymi demo. Bazę testową usuwam tak samo albo poleceniem `DROP DATABASE`.
 
