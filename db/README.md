@@ -40,7 +40,7 @@ Zapytanie pokazuje trzy schematy, liczbę tabel i role, które mają do nich dos
 ```text
  schemat | tabele |                      role_z_dostepem
 ---------+--------+------------------------------------------------------------
- staging |     46 | gb_loader, gb_transform
+ staging |     47 | gb_loader, gb_transform
  core    |     38 | gb_transform
  mart    |     24 | gb_category_manager, gb_marketing, gb_reader, gb_transform
 ```
@@ -70,6 +70,6 @@ Strefy, tabele, role i RLS opisuje [etap 6: projekt fizyczny](../docs/data-model
 | `009` | poprawki po teście GB-09: dzień decyzji RMA, reguła B-16, EAN, status przy remisie, 18 kontroli jakości (`core.quality_check()`) |
 | `010` | poprawki po reteście GB-09: korekta tylko do sprawy z `refund`, wyzwalacze B-16 i FR-08 sprawdzane przy `COMMIT` w dowolnej kolejności zmian, 25 kontroli jakości, rekordy `-1` dla nieznanej kampanii i przyczyny, blokada publikacji (`core.assert_quality()`) |
 | `011` | poprawki po teście wykonawczym GB-09: kwota korekty płatności ze źródła, limit zwrotów pieniędzy pozycji przy `COMMIT`, sztuka liczona raz we wskaźnikach RMA, komplet faktu RMA, zgodność każdej tabeli mart z core wiersz po wierszu, terminowość wysyłki w funkcjach, indeks pozycji po zamówieniu, zapis paczek i korekt tylko przy `READ COMMITTED`, szybkie sprawdzanie limitów przy dużym ładowaniu, 43 kontrole jakości |
-| `012` | poprawki DEF-RT09 i DEF-RT10: integralność sztuk seryjnych względem fizycznej pozycji i SKU, 45 kontroli jakości, blokada publikacji przy naruszeniu J-39 lub J-40 |
+| `012` | rejestr wystąpień plików GB-14 (`staging.load_file_occurrence`), liczniki pominiętych kopii (`files_skipped`, `rows_skipped`) i właściciel przebiegu (`load_run.importer`) |
 
 Dane demo są syntetyczne. Zawierają zamówienie SKL-000123 z przykładu w etapie 4, zamówienie anulowane przed płatnością i zamówienie z marketplace z prowizją. Testy `t_*.sql` działają w transakcjach zakończonych `ROLLBACK` i nie zmieniają danych.
