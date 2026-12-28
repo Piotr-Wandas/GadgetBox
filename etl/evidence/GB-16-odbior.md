@@ -10,7 +10,23 @@ Rola importu: `gb_loader`; zapytania kontrolne: `gb_transform`
 Wszystkie wyniki w tym dokumencie pochodzą z retestu commita `e03623c`.
 Dowody sprzed review (commit `d81f8c4`) nie są tu używane jako potwierdzenie.
 
-## Status kryteriów akceptacji
+## Aktualizacja stanu repozytorium (28.12.2026)
+
+- Stan przed synchronizacją: main `9074f273`, PR #14 `8fc478b8`.
+- GB-11 i GB-12 są dostępne; wcześniejsze informacje o braku generatorów
+  i kolejności integracji poniżej opisują stan historyczny 22.12.2026.
+- Aktualna próbka GB-11: walidacja 3111 = 3106 + 5 (T-02, T-03, T-04 ×2, T-05).
+  Próbka GB-12: walidacja 1147 = 1137 + 10 (T-02 ×2, T-03 ×2, T-04 ×4, T-05 ×2).
+  Liczności uwzględniają pliki przypadków kontrolnych.
+- Poprawiono audyt częściowego klucza planu bez wersji (T-03):
+  klucz z control_cases jest zachowany w reject_log, bez zmiany kodu odrzucenia.
+- Dodano wymagane testy rzeczywistych próbek GB-11/12 i ścieżkę GB-12
+  w ETL Volume (generacja, walidacja z GB-11, import, bilanse i ponowienie).
+- AC5: nadal oczekuje na świeży wynik PostgreSQL 17 z pełnej historii trzech
+  generatorów. Nie deklarujemy PASS na podstawie samego validate lub starego
+  raportu. AC2: ograniczenie audytu identycznych plików nadal pozostaje.
+
+## Status kryteriów akceptacji (historyczny, 22.12.2026)
 
 | AC | Status | Uzasadnienie |
 | --- | --- | --- |

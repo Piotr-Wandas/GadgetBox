@@ -10,7 +10,7 @@ i korekty z przekazania), numery seryjne wg reguły GB-11, przyrosty, historię 
 w pliku śledzenia oraz plan (wersje, okres, niezależność od sprzedaży).
 
 Użycie:
-    python verify_gb12.py --gb10 <katalog GB-10> --out <katalog GB-12> [--gb11 <katalog dostawy GB-11>] [--raport plik.md]
+    python verify_gb12.py --gb10 <katalog GB-10> --out <katalog GB-12> [--gb11 <katalog dostaw GB-11>] [--raport plik.md]
 Kod wyjścia 0 = wszystkie kontrole zaliczone.
 """
 import argparse

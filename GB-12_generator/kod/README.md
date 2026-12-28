@@ -26,7 +26,7 @@ python generate_rma.py --gb10 ../../GB-10_generator/dane_sample --gb11 <GB11_OUT
 python verify_gb12.py --gb10 ../../GB-10_generator/dane_sample --gb11 <GB11_OUT> --out out/integrated
 ```
 
-Zamiast pełnego katalogu dostaw można wskazać kompletny eksport logistyczny z `erp/shipments.csv` i `erp/item_units.csv`. Jeżeli pliki mają manifest, weryfikowane są ich skróty i liczności. Brak lub niespójność sztuk, duplikat paczki albo numeru seryjnego powodują FAIL. Jeżeli GB-11 nie jest jeszcze dostępny, generator korzysta z reguł zgodności z PR #10 (commit `cb60afd`); nie zastępuje to testu integracji z rzeczywistymi dostawami. Zmiana algorytmu paczek w GB-11 wymaga retestu.
+Zamiast pełnego katalogu dostaw można wskazać kompletny eksport logistyczny z `erp/shipments.csv` i `erp/item_units.csv`. Jeżeli pliki mają manifest, weryfikowane są ich skróty i liczności. Brak lub niespójność sztuk, duplikat paczki albo numeru seryjnego powodują FAIL. Tryb bez `--gb11` korzysta z reguł zgodności z PR #10 (commit `cb60afd`); nie zastępuje to testu integracji z rzeczywistymi dostawami. Zmiana algorytmu paczek w GB-11 wymaga retestu.
 
 Katalog wynikowy musi być pusty. Ten sam seed (domyślnie 20261201) i to samo wejście GB-10 dają bajt w bajt te same pliki.
 
@@ -44,7 +44,7 @@ parametry.json                       seed, wersja, odciski wejścia GB-10, liczn
 
 Tabele z karty to w kontrakcie pliki: `rma_case` → `rma/cases.csv`, `rma_line` → `rma/case_lines.csv`, `rma_status_history` → `rma/case_status_history.csv`. Do core trafiają jako `core.rma_case`, `core.rma_line` i `core.rma_status`.
 
-Dni dostaw są takie same jak w GB-10 (2026-10-31, 2026-11-30, 2026-12-01). GB-12 ma osobny katalog dostaw z własnym manifestem (etl-architecture.md, sekcja 3). Dostawa zawiera sprawy zgłoszone w jej oknie i pozycje, których stan się zmienił. Sprawa zgłoszona w październiku i rozstrzygnięta w listopadzie przychodzi więc najpierw bez rozstrzygnięcia, a w dostawie listopadowej jako aktualizacja (import aktualizuje po kluczu naturalnym). Historia statusów jest tylko dopisywana.
+Dni dostaw są takie same jak w GB-10 (2026-10-31, 2026-11-30, 2026-12-01). GB-12 ma osobny katalog dostaw z własnym manifestem (etl-architecture.md, sekcja 3). Dostawa zawiera sprawy zgłoszone w jej oknie i pozycje, których stan się zmienił. Sprawa zgłoszona w październiku i rozstrzygnięta w listopadzie przychodzi więc najpierw bez rozstrzygnięcia, a w dostawie listopadowej jako aktualizacja (staging zachowuje kolejne wersje, a transformacja rozstrzyga aktualność po kluczu naturalnym). Historia statusów jest tylko dopisywana.
 
 ## Co generuje (pełny zestaw)
 
@@ -106,7 +106,7 @@ Każdą sprawę można prześledzić do pierwotnej pozycji: `rma/cases.csv` (kan
 - kontrolowane odrzucanie niepoprawnej struktury CSV (kod 1 i raport przy opcji `--raport`),
 - plan: zgodność z konfiguracją, dostawą ustaloną dla wersji, kompletność wersji i pokrycie okresu sprzedaży.
 
-`test_gb12.py` sprawdza dane czyste, powtarzalność, niezależność planu przy innych danych GB-10 i krótki okres oraz 16 mutacji. Wśród nich są błędne powiązanie, ilość ponad sprzedaną, nieznane rozstrzygnięcie, cudzy numer seryjny, brak reklamacji dla wymiany, zmieniona kwota planu, ziarno `null` i usunięte dane osobowe. CI uruchamia to przy każdym pull requeście (workflow „GB-12 Generator”).
+`test_gb12.py` sprawdza dane czyste, powtarzalność, niezależność planu przy innych danych GB-10 i krótki okres oraz 16 mutacji. Wśród nich są błędne powiązanie, ilość ponad sprzedaną, nieznane rozstrzygnięcie, cudzy numer seryjny, brak reklamacji dla wymiany, zmieniona kwota planu, ziarno `null` i usunięte dane osobowe. CI uruchamia to przy każdym pull requeście zmieniającym generatory (workflow „GB-12 Generator”). Oddzielny job sprawdza zgodność próbki RMA z rzeczywistymi numerami seryjnymi wygenerowanymi przez GB-11.
 
 `test_qa_gb12.py` odtwarza 13 niezależnych testów regresji (w tym 11 mutacji i integralność GB-10). Jeżeli kod GB-11 jest dostępny, test dodatkowo uruchamia jego rzeczywiste funkcje logistyczne, weryfikuje powiązania i sprawdza tryb `--gb11`. Na oddzielnej gałęzi można podać `--gb11-code <katalog kodu GB-11>`; brak tej gałęzi jest jawnie raportowany jako SKIP dla testu integracji.
 

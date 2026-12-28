@@ -1,5 +1,7 @@
 # GB-12: wynik walidacji dostaw RMA i planu
 
+> Dowód historyczny z wcześniejszego przebiegu PR #14. Wyniki nie są nowym pomiarem po synchronizacji z main; pełną walidację z rzeczywistym GB-11 należy ponowić w ETL Volume.
+
 Dostawy: 2026-10-31, 2026-11-30, 2026-12-01. Kontrole zaliczone: **43/43**.
 
 Sprawy: 7080 (complaint 1766, payment_correction 1194, withdrawal 4120), pozycje: 10924, częściowe: 2299, z numerem seryjnym: 2856; plan: 129 wierszy. Przypadki kontrolne: oczekiwane 18, wykryte 18.

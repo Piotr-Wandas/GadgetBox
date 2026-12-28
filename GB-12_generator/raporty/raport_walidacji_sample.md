@@ -1,6 +1,6 @@
 # GB-12: wynik walidacji dostaw RMA i planu
 
-Dostawy: 2026-10-31, 2026-11-30, 2026-12-01. Kontrole zaliczone: **43/43**.
+Dostawy: 2026-10-31, 2026-11-30, 2026-12-01. Kontrole zaliczone: **44/44**.
 
 Sprawy: 140 (complaint 27, payment_correction 17, withdrawal 96), pozycje: 180, częściowe: 20, z numerem seryjnym: 30; plan: 129 wierszy. Przypadki kontrolne: oczekiwane 18, wykryte 18.
 
@@ -36,6 +36,7 @@ Sprawy: 140 (complaint 27, payment_correction 17, withdrawal 96), pozycje: 180, 
 | Powiązanie ze sprzedażą | zwrot i reklamacja zgłoszone po doręczeniu; odstąpienie najpóźniej 14 dni po doręczeniu | ✔ | przed doręczeniem: [], po 14 dniach: [] |
 | Powiązanie ze sprzedażą | częściowe zwroty i reklamacje (ilość w sprawie mniejsza niż sprzedana) występują | ✔ | pozycji częściowych: 20 |
 | Numery seryjne | numer seryjny tylko dla smartwatchy, słuchawek, głośników i powerbanków (kategorie z GB-11), po 1 szt. na pozycję, zgodny z regułą GB-11 dla tej pozycji zamówienia; kable i akcesoria bez numeru; zwrot pieniędzy za sztukę najwyżej raz | ✔ | pozycji z numerem: 30, błędne: [], podwójny zwrot: [] |
+| Numery seryjne | pełny eksport GB-11: numery seryjne istnieją dla tego samego zamówienia, pozycji i SKU (bez filtrowania po dacie z numeru) | ✔ | pozycji RMA z numerem: 30; sztuk GB-11: 3834 |
 | Przekazanie z GB-10 | sprawy z GB-12_sprawy_do_wygenerowania.csv odtworzone 1:1 (korekty płatności z kwotą, reklamacje z wymianą: pozycja, ilość, rozstrzygnięcie, data) | ✔ | spraw w przekazaniu: 20, niezgodne: [] |
 | Przekazanie z GB-10 | każde zamówienie wymiany z GB-10 ma reklamację o numerze rma_case_number, rozstrzygniętą nie później niż złożenie wymiany (B-07) | ✔ | niezgodne: [] |
 | Statusy (FR-OBS-07) | historia statusów: zaczyna się od reported w chwili zgłoszenia, kolejność reported → received → in_verification → decided → closed, decided tylko gdy wszystkie pozycje mają rozstrzygnięcie i w dniu decyzji | ✔ | spraw: 140, niezgodne: [] |

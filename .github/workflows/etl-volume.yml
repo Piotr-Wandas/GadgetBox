@@ -52,36 +52,42 @@ jobs:
           python-version: "3.13"
       - name: Install generator and ETL dependencies
         id: install_deps
-        run: python -m pip install -r GB-10_generator/kod/requirements.txt -r etl/requirements.txt
+        run: |
+          # GB-10 i GB-11 mają różne przypięte wersje numpy/pandas.
+          python -m pip install -r GB-10_generator/kod/requirements.txt -r etl/requirements.txt
+          python -m venv "$RUNNER_TEMP/gb11-venv"
+          "$RUNNER_TEMP/gb11-venv/bin/python" -m pip install -r GB-11_generator/kod/requirements.txt
+          python -m pip install -r GB-12_generator/kod/requirements.txt
       - name: Generate full GB-10 history (24 months)
         working-directory: GB-10_generator/kod
         run: |
           SECONDS=0
           python generate_sales.py --preset full --out "$GITHUB_WORKSPACE/data/gb10_full"
           echo "SALES_GENERATION_SECONDS=$SECONDS" >> "$GITHUB_ENV"
-      - name: Generate full GB-11 history when the generator is merged
+      - name: Generate full GB-11 history
         run: |
-          if [ -f GB-11_generator/kod/generate.py ]; then
-            SECONDS=0
-            python GB-11_generator/kod/generate.py --gb10 data/gb10_full --out data/gb11_full --events 1000000 --seed 20261201
-            echo "EVENTS_GENERATION_SECONDS=$SECONDS" >> "$GITHUB_ENV"
-          else
-            # Brak generatora to SKIPPED w werdykcie (progi zdarzeń i magazynów), nigdy PASS.
-            echo "::warning::GB-11 generator not on this branch; GB-11 volume checks are SKIPPED."
-            echo "EVENTS_GENERATION_SECONDS=" >> "$GITHUB_ENV"
-          fi
+          SECONDS=0
+          "$RUNNER_TEMP/gb11-venv/bin/python" GB-11_generator/kod/generate.py --gb10 data/gb10_full --out data/gb11_full --events 1000000 --seed 20261201
+          echo "EVENTS_GENERATION_SECONDS=$SECONDS" >> "$GITHUB_ENV"
+      - name: Generate and verify full GB-12 RMA and plan
+        run: |
+          SECONDS=0
+          python GB-12_generator/kod/generate_rma.py --gb10 data/gb10_full --gb11 data/gb11_full --out data/gb12_full
+          echo "RMA_GENERATION_SECONDS=$SECONDS" >> "$GITHUB_ENV"
+          mkdir -p ci-results/volume
+          python GB-12_generator/kod/verify_gb12.py --gb10 data/gb10_full --gb11 data/gb11_full --out data/gb12_full --raport ci-results/volume/gb12_validation.md
       - name: Import full deliveries with verdict (role gb_loader)
         run: |
           python -m etl.tests.dbsetup create gadgetbox_gb16_volume
-          roots=(--root data/gb10_full/dostawy --root data/gb11_full/dostawy)
+          roots=(--root data/gb10_full/dostawy --root data/gb11_full/dostawy --root data/gb12_full/dostawy)
           # Zmienne z $GITHUB_ENV poprzednich kroków (czas generacji w sekundach).
-          timing=(--generate-s "GB-10=${SALES_GENERATION_SECONDS}")
-          if [ -n "${EVENTS_GENERATION_SECONDS}" ]; then
-            timing+=(--generate-s "GB-11=${EVENTS_GENERATION_SECONDS}")
-          fi
+          timing=(--generate-s "GB-10=${SALES_GENERATION_SECONDS}"
+                  --generate-s "GB-11=${EVENTS_GENERATION_SECONDS}"
+                  --generate-s "GB-12=${RMA_GENERATION_SECONDS}")
           PGDATABASE=gadgetbox_gb16_volume PGOPTIONS='-c role=gb_loader' \
             python -m etl.tests.performance deliveries "${roots[@]}" "${timing[@]}" --repeat \
             --min-orders 100000 --min-events 1000000 --min-months 24 --min-warehouses 2 \
+            --min-rma-cases 1 --min-plan-rows 1 \
             --from 2024-12-01 --to 2026-12-01 --out ci-results/volume/full.json
       - name: Import synthetic large JSONL and multi-warehouse stock with verdict
         if: ${{ !cancelled() && steps.install_deps.outcome == 'success' }}
@@ -97,3 +103,4 @@ jobs:
           name: etl-volume
           path: ci-results/
           if-no-files-found: warn
+

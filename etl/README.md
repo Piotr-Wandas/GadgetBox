@@ -141,16 +141,25 @@ pokrywać, więc katalogów nie łączymy.
 
 ```powershell
 $py = (Resolve-Path .\.venv\Scripts\python.exe).Path
+& $py -m venv .venv-gb11
+$py11 = (Resolve-Path .\.venv-gb11\Scripts\python.exe).Path
+& $py11 -m pip install -r GB-11_generator\kod\requirements.txt
+& $py -m pip install -r GB-10_generator\kod\requirements.txt -r GB-12_generator\kod\requirements.txt
 Push-Location GB-10_generator\kod
 & $py generate_sales.py --preset full --out ..\..\data\gb10_full
 Pop-Location
-& $py GB-11_generator\kod\generate.py --gb10 data\gb10_full --out data\gb11_full --events 1000000 --seed 20261201
+& $py11 GB-11_generator\kod\generate.py --gb10 data\gb10_full --out data\gb11_full --events 1000000 --seed 20261201
+& $py GB-12_generator\kod\generate_rma.py --gb10 data\gb10_full --gb11 data\gb11_full --out data\gb12_full
+& $py GB-12_generator\kod\verify_gb12.py --gb10 data\gb10_full --gb11 data\gb11_full --out data\gb12_full
 ```
 
-GB-11 jest w PR #10. Do czasu scalenia można użyć jego kodu z gałęzi PR
-(np. `git archive`), nie kopiując go do tej gałęzi. GB-12 (RMA, plan) nie
-ma jeszcze implementacji; adapter jest przetestowany na fiksturach
-kontraktowych `fixture_gb16.py` (wersja `GB16-fixture-1`).
+GB-11 i GB-12 są dostępne po synchronizacji z main. Użyj oddzielnego
+środowiska dla GB-11 (inne przypięte numpy/pandas niż GB-10): zainstaluj
+`GB-11_generator/kod/requirements.txt` w `.venv-gb11` i użyj jego Pythona
+(`$py11`). Zależności GB-12 zainstaluj w podstawowym środowisku. GB-12 generujemy na podstawie
+tego samego GB-10 i kompletnych dostaw GB-11, aby sprawdzić numery seryjne.
+Próbki rzeczywistych generatorów są objęte regresją ETL, niezależnie od
+fikstur kontraktowych `fixture_gb16.py` (wersja `GB16-fixture-1`).
 
 ## 9. Import dla zakresu dat
 
@@ -162,6 +171,7 @@ bez bazy.
 & $py -m etl validate --root data\gb11_full\dostawy --from 2026-10-01 --to 2026-10-31 --report data\gb11_preview.json
 & $py -m etl import --root data\gb10_full\dostawy --from 2024-12-01 --to 2026-12-01 --report data\gb10_import.json
 & $py -m etl import --root data\gb11_full\dostawy --from 2024-12-01 --to 2026-12-01 --report data\gb11_import.json
+& $py -m etl import --root data\gb12_full\dostawy --from 2024-12-01 --to 2026-12-01 --report data\gb12_import.json
 ```
 
 Raport `--report` ma format GB-14 (lista dostaw). Obok powstaje
@@ -264,7 +274,9 @@ importu wyjątkiem; błędny znacznik odrzuca tylko swój rekord.
 
 Jeden powód na rekord: T-04, potem T-02, T-05, T-03. `reject_log` zawiera
 `run_id`, `load_file_id`, tabelę, surowy klucz źródłowy (jak w
-`control_cases.csv`; `row:<n>` gdy klucza nie da się odczytać), kod i opis
+`control_cases.csv`; przy brakującej części klucza zachowujemy pozostałe
+części i separator, np. `2026-10-01|SHOP|`. `row:<n>` gdy żadna część nie
+jest czytelna lub zapis klucza jest niebezpieczny), kod i opis
 z numerem wiersza (`wiersz 12: …`). Opis nie zawiera wartości pól.
 Błąd pliku bez kodu w GB-09 (np. BOM, kodowanie CSV, nieznany nagłówek)
 kończy dostawę jako failed bez wpisu w reject_log; szczegół jest w raporcie.
@@ -347,14 +359,16 @@ Remove-Item Env:PGOPTIONS, Env:PGDATABASE -ErrorAction SilentlyContinue
 # test wolumenowy z werdyktem (pusta baza z dbsetup, rola gb_loader)
 $env:PGDATABASE = 'gadgetbox_gb16_volume'; $env:PGOPTIONS = '-c role=gb_loader'
 & $py -m etl.tests.performance deliveries --root data\gb10_full\dostawy --root data\gb11_full\dostawy `
+    --root data\gb12_full\dostawy --min-rma-cases 1 --min-plan-rows 1 `
     --from 2024-12-01 --to 2026-12-01 --repeat --min-orders 100000 --min-events 1000000 `
     --min-months 24 --min-warehouses 2 --out data\volume.json
 & $py -m etl.tests.performance synthetic --events 1000000 --stock-rows 600000 --warehouses 5 --repeat --out data\perf.json
 ```
 
 Testy integracyjne tworzą i usuwają bazę `gadgetbox_gb16_it_*`
-(`GB16_KEEP_DB=1` ją zostawia). `GB16_GB11_SAMPLE` wskazuje próbkę GB-11,
-dopóki PR #10 nie jest scalony. CI: workflow `PR ETL` (lint, testy
+(`GB16_KEEP_DB=1` ją zostawia). Domyślne próbki GB-11 i GB-12 są w repozytorium.
+`GB16_GB11_SAMPLE` i `GB16_GB12_SAMPLE` pozwalają wskazać alternatywne
+katalogi tych samych dostaw. Brak próbki powoduje niepowodzenie testu. CI: workflow `PR ETL` (lint, testy
 jednostkowe, integracja na `postgres:17`, test odbiorowy GB-14) i
 `ETL Volume` (pełne wolumeny, na żądanie i co tydzień).
 
@@ -363,7 +377,7 @@ werdyktem PASS/FAIL/INCOMPLETE z kontrolami: liczności manifestów =
 odczytane (+ pominięte identyczne pliki), przyjęte w `load_count` = wiersze
 w PostgreSQL, odrzucone = `reject_log`, brak odrzuceń nieobjaśnionych przypadkami kontrolnymi, metadane
 magazynowe, brak przebiegów `running`/`failed`, ponowny import bez duplikacji
-i progi skali. Dodatkowo K11 weryfikuje wszystkie przypadki techniczne
+i progi skali (w tym obecność przyjętych spraw RMA i wierszy planu). Dodatkowo K11 weryfikuje wszystkie przypadki techniczne
 T-02–T-05 w obu kierunkach, łącznie z przypadkami niewykrytymi. Źródło bez
 danych (np. brak generatora) dostaje SKIPPED, a cały test INCOMPLETE (kod 2),
 o ile nie ma FAIL (kod 1). PASS (kod 0) wymaga braku FAIL i SKIPPED.
@@ -388,7 +402,9 @@ do staging, a transformacji core/mart jeszcze nie ma.
 - Importer trzyma bajty pliku w pamięci, aby COPY użył dokładnie tych bajtów,
   których SHA-256 sprawdzono. Pamięć rośnie z rozmiarem największego pliku
   (786,5 MB dla 1 mln zdarzeń i 5 × 600 tys. stanów w jednej dostawie).
-- GB-12 nie istnieje: RMA i plan są przetestowane tylko kontraktowo.
+- Pełny przebieg GB-12 na PostgreSQL po synchronizacji wymaga nowego wyniku
+  workflow ETL Volume; dowody z retestu 22.12.2026 nie obejmują tego generatora.
+  Weryfikacja bezbazy jest osobnym dowodem, nie zastępuje importu.
 - GB-10 v1.3.0: 7 wierszy (6 zamówień kontrolnych B/RZ) marketplace bez `customer_ref`
   dostaje T-03 (review PR #9, P1-3); importer nie luzuje walidacji. K11
   pokazuje 4 przypadki `marketplace/orders.csv` jako NIEZGODNY.

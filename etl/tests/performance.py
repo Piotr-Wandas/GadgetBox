@@ -19,7 +19,7 @@ Wymaga konfiguracji libpq z rolą gb_loader (jak `python -m etl import`) i puste
 bazy z `python -m etl.tests.dbsetup create`.
 
     python -m etl.tests.performance deliveries --root data/gb10_full/dostawy \
-        --root data/gb11_full/dostawy --from 2024-12-01 --to 2026-12-01 --repeat \
+        --root data/gb11_full/dostawy --root data/gb12_full/dostawy --from 2024-12-01 --to 2026-12-01 --repeat \
         --min-orders 100000 --min-events 1000000 --min-months 24 --out data/perf.json
     python -m etl.tests.performance synthetic --events 1000000 --stock-rows 600000 \
         --warehouses 5 --repeat --out data/perf_big.json
@@ -231,6 +231,8 @@ def _scale(conn):
     ).fetchone()[0]
     events = conn.execute("SELECT count(*) FROM staging.web_events").fetchone()[0]
     stock = conn.execute("SELECT count(*) FROM staging.erp_stock").fetchone()[0]
+    rma = conn.execute("SELECT count(*) FROM staging.rma_cases").fetchone()[0]
+    plan = conn.execute("SELECT count(*) FROM staging.plan_sales_plan").fetchone()[0]
     # Zakres historii: zamówienia (GB-10 dostarcza 24 miesiące w pierwszej dostawie) i dni dostaw.
     span = conn.execute(
         """SELECT min(d), max(d) FROM (
@@ -242,6 +244,7 @@ def _scale(conn):
     if span[0] and span[1]:
         months = (span[1].year - span[0].year) * 12 + span[1].month - span[0].month
     return {"orders": orders, "web_events": events, "stock_rows": stock,
+            "rma_cases": rma, "plan_rows": plan,
             "history_from": str(span[0]) if span[0] else None,
             "history_to": str(span[1]) if span[1] else None, "history_months": months}
 
@@ -250,7 +253,9 @@ def _thresholds(verdict, scale, args, warehouses):
     for name, value, minimum in (("zamówienia", scale["orders"], args.min_orders),
                                  ("zdarzenia WWW", scale["web_events"], args.min_events),
                                  ("miesiące historii", scale["history_months"], args.min_months),
-                                 ("magazyny", warehouses, args.min_warehouses)):
+                                 ("magazyny", warehouses, args.min_warehouses),
+                                 ("sprawy RMA", scale.get("rma_cases", 0), getattr(args, "min_rma_cases", 0)),
+                                 ("wiersze planu", scale.get("plan_rows", 0), getattr(args, "min_plan_rows", 0))):
         if not minimum:
             continue
         if not value:
@@ -383,6 +388,8 @@ def main(argv=None):
     full.add_argument("--min-events", type=int, default=0)
     full.add_argument("--min-months", type=int, default=0)
     full.add_argument("--min-warehouses", type=int, default=0)
+    full.add_argument("--min-rma-cases", type=int, default=0)
+    full.add_argument("--min-plan-rows", type=int, default=0)
     full.add_argument("--generate-s", type=_seconds, action="append",
                       help="czas generacji, np. GB-10=123.4 (raport)")
     full.add_argument("--out", type=Path, required=True)

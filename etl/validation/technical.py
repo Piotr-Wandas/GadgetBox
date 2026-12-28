@@ -127,11 +127,13 @@ class Validation:
 
 
 def _key(spec, row, number):
-    """Klucz źródłowy do reject_log: surowe wartości jak w control_cases.csv."""
-    required = {f.name: f.required for f in spec.fields}
+    """Klucz audytowy: surowe części jak w control_cases.csv, także brakująca część.
+
+    Nie zmienia kompletności klucza naturalnego ani walidacji T-03/T-04.
+    Gdy nie ma żadnej czytelnej części lub zapis jest niebezpieczny, użyj row:n.
+    """
     parts = [row.get(k) or "" for k in spec.keys]
-    if all(p or not required[k] for p, k in zip(parts, spec.keys)) and all(
-            not p or _KEY_PART.fullmatch(p) for p in parts):
+    if all(not p or _KEY_PART.fullmatch(p) for p in parts):
         key = "|".join(parts)
         if len(key) <= 200 and key.strip("|"):
             return key

@@ -63,7 +63,7 @@ jobs:
           python-version: "3.12"
       - name: Install ETL dependencies
         run: python -m pip install -r etl/requirements.txt
-      - name: GB-16 integration tests (GB-10 sample, GB-11/12 contract, failures)
+      - name: GB-16 integration tests (real GB-10/11/12 samples, contracts, failures)
         env:
           GB16_INTEGRATION: "1"
           GB16_EVIDENCE: ci-results/etl-integration.json
@@ -80,3 +80,4 @@ jobs:
           name: etl-integration
           path: ci-results/
           if-no-files-found: warn
+

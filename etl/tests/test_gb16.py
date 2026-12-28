@@ -17,8 +17,9 @@ from etl.validation.technical import typed, valid, validate_records
 
 ROOT = Path(__file__).resolve().parents[2]
 DAY = "2026-10-15"
-# Po scaleniu PR #10 próbka jest w repozytorium; wcześniej można wskazać jej kopię.
+# Próbki z rzeczywistych generatorów są obowiązkowe dla regresji po synchronizacji z main.
 GB11_SAMPLE = Path(os.environ.get("GB16_GB11_SAMPLE", ROOT / "GB-11_generator/raporty/przyklad"))
+GB12_SAMPLE = Path(os.environ.get("GB16_GB12_SAMPLE", ROOT / "GB-12_generator/dane_sample/dostawy"))
 
 
 def run(relative, rows, day=DAY):
@@ -256,6 +257,19 @@ class CsvRuleTests(unittest.TestCase):
         out = run("plan/sales_plan.csv", rows)
         self.assertEqual(codes(out), [(1, "T-04"), (2, "T-04"), (5, "T-03")])
         self.assertEqual(out.rejected[0].key, "2026-10-01||v1")
+        self.assertEqual(out.rejected[-1].key, "2026-11-01|SHOP|")
+
+    def test_partial_key_and_unreadable_key_audit(self):
+        rows = [{"plan_month": "2026-10-01", "channel_code": "SHOP", "plan_version": "",
+                 "net_plan_pln": "1.00"},
+                {"plan_month": "", "channel_code": "", "plan_version": "", "net_plan_pln": "1.00"},
+                {"plan_month": "2026-10-01", "channel_code": "", "plan_version": "bad key",
+                 "net_plan_pln": ""}]
+        out = run("plan/sales_plan.csv", rows)
+        self.assertEqual([(r.row_no, r.code, r.key) for r in out.rejected],
+                         [(1, "T-03", "2026-10-01|SHOP|"), (2, "T-03", "row:2"),
+                          (3, "T-02", "row:3")])
+
 
     def test_rma_rules(self):
         files = gb12_files("U", DAY)
@@ -603,15 +617,47 @@ class ValidateSummaryTests(unittest.TestCase):
         self.assertEqual(summary["files"]["failed"], 1)
         self.assertEqual(summary["rows_read"], 0)
 
-    @unittest.skipUnless(GB11_SAMPLE.is_dir(), "Brak próbki GB-11 (PR #10 nie jest scalony).")
     def test_real_gb11_sample(self):
+        self.assertTrue(GB11_SAMPLE.is_dir(), f"Brak obowiązkowej próbki GB-11: {GB11_SAMPLE}")
         code, detail, summary = self.check(GB11_SAMPLE, "2024-01-01", "2027-01-01")
         self.assertEqual(code, 0)
         self.assertEqual(summary["deliveries"], {"validated": 2})
         self.assertGreater(summary["rows_read"], 3000)
-        # Przypadki kontrolne T próbki: T-04 (2 rekordy konfliktu), T-02, T-05.
-        self.assertEqual(summary["reject_codes"], {"T-02": 1, "T-04": 2, "T-05": 1})
+        # Przypadki kontrolne T próbki: T-04 (2 rekordy konfliktu), T-02, T-03, T-05.
+        self.assertEqual(summary["reject_codes"], {"T-02": 1, "T-03": 1, "T-04": 2, "T-05": 1})
         self.assertIn("erp_stock", summary["tables"])
+
+    def test_real_gb12_sample(self):
+        self.assertTrue(GB12_SAMPLE.is_dir(), f"Brak obowiązkowej próbki GB-12: {GB12_SAMPLE}")
+        code, _, summary = self.check(GB12_SAMPLE, "2024-01-01", "2027-01-01")
+        self.assertEqual(code, 0)
+        self.assertEqual(summary["deliveries"], {"validated": 3})
+        self.assertEqual(summary["reject_codes"], {"T-02": 2, "T-03": 2, "T-04": 4, "T-05": 2})
+        self.assertEqual((summary["rows_read"], summary["rows_accepted"], summary["rows_rejected"]),
+                         (1147, 1137, 10))
+        for table in ("rma_cases", "rma_case_lines", "rma_case_status_history",
+                      "rma_reason_codes", "plan_sales_plan"):
+            self.assertGreater(summary["tables"][table]["rows_accepted"], 0, table)
+
+    def test_real_gb12_technical_control_case_keys(self):
+        import csv
+
+        self.assertTrue(GB12_SAMPLE.is_dir(), f"Brak obowiązkowej próbki GB-12: {GB12_SAMPLE}")
+        expected, actual = set(), set()
+        for directory in sorted(GB12_SAMPLE.iterdir()):
+            delivery = inspect_delivery(directory)
+            for item in delivery.files:
+                raw = check_file(item)
+                if item.spec.table == "control_case":
+                    for case in csv.DictReader(raw.decode("utf-8").splitlines()):
+                        if case["expected_code"].startswith("T-"):
+                            expected.add((directory.name, case["source_system"] + "/" + case["file"],
+                                          case["record_key"], case["expected_code"]))
+                else:
+                    outcome = validate_records(item.spec, records(item, raw), scope=item.scope, day=delivery.day)
+                    actual.update((directory.name, item.relative, r.key, r.code) for r in outcome.rejected)
+        self.assertEqual(len(expected), 8)
+        self.assertEqual(actual, expected)
 
 
 class ControlSqlTests(unittest.TestCase):
@@ -651,11 +697,26 @@ class VolumeVerdictTests(unittest.TestCase):
         self.assertEqual(verdict.result(), {**verdict.result(), "verdict": "FAIL", "failed": ["x"]})
 
 
-@unittest.skipUnless(GB11_SAMPLE.is_dir(), "Brak próbki GB-11 (PR #10 nie jest scalony).")
+    def test_gb12_required_sources(self):
+        from argparse import Namespace
+
+        from etl.tests.performance import Verdict, _thresholds
+        args = Namespace(min_orders=0, min_events=0, min_months=0, min_warehouses=0,
+                         min_rma_cases=1, min_plan_rows=1)
+        for rma, plan, expected in ((0, 0, "INCOMPLETE"), (1, 0, "INCOMPLETE"),
+                                    (0, 1, "INCOMPLETE"), (1, 1, "PASS")):
+            with self.subTest(rma=rma, plan=plan):
+                verdict = Verdict()
+                _thresholds(verdict, {"orders": 0, "web_events": 0, "history_months": None,
+                                      "rma_cases": rma, "plan_rows": plan}, args, 0)
+                self.assertEqual(verdict.result()["verdict"], expected)
+
+
 class Gb11SampleTests(unittest.TestCase):
     """Rzeczywiste dostawy przykładowe GB-11 (PR #10, raporty/przyklad)."""
 
     def test_sample_control_cases(self):
+        self.assertTrue(GB11_SAMPLE.is_dir(), f"Brak obowiązkowej próbki GB-11: {GB11_SAMPLE}")
         found = {}
         for directory in sorted(GB11_SAMPLE.iterdir()):
             delivery = inspect_delivery(directory)
@@ -667,6 +728,7 @@ class Gb11SampleTests(unittest.TestCase):
                     found[(item.relative.split("/")[1], r.key, r.code)] = True
         self.assertIn(("events.jsonl", "ERR-E-STATUS", "T-05"), found)
         self.assertIn(("goods_receipts.csv", "ERR-PZ-FLAG", "T-02"), found)
+        self.assertIn(("goods_receipts.csv", "ERR-PZ-QTY", "T-03"), found)
         self.assertIn(("campaign_costs.csv", "2026-08-01|SOCIAL-01", "T-04"), found)
 
 

@@ -18,6 +18,7 @@ import threading
 import time
 import unittest
 import uuid
+from collections import Counter
 from pathlib import Path
 
 from etl.extract.delivery import inspect_delivery
@@ -29,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ENABLED = os.environ.get("GB16_INTEGRATION") == "1"
 GB10_SAMPLE = ROOT / "GB-10_generator/dane_sample"
 GB11_SAMPLE = Path(os.environ.get("GB16_GB11_SAMPLE", ROOT / "GB-11_generator/raporty/przyklad"))
+GB12_SAMPLE = Path(os.environ.get("GB16_GB12_SAMPLE", ROOT / "GB-12_generator/dane_sample/dostawy"))
 DAY = "2026-10-15"
 
 
@@ -172,9 +174,9 @@ class IntegrationGb16(unittest.TestCase):
                                   "niezgodne_wada_gb10": [(c["expected_code"], c["record_key"]) for c in wrong]},
             "run_ids": [r["run_ids"] for r in reports]}
 
-    @unittest.skipUnless(GB11_SAMPLE.is_dir(), "Brak próbki GB-11 (PR #10).")
     def test_02_gb11_sample_delivery(self):
         """B/G: rzeczywiste dostawy przykładowe GB-11: scope_code, liczności, przypadki kontrolne."""
+        self.assertTrue(GB11_SAMPLE.is_dir(), f"Brak obowiązkowej próbki GB-11: {GB11_SAMPLE}")
         reports = [self.run_import(d) for d in sorted(GB11_SAMPLE.iterdir())]
         self.assertEqual([r["status"] for r in reports], ["succeeded", "succeeded"])
         for r in reports:
@@ -194,12 +196,18 @@ class IntegrationGb16(unittest.TestCase):
             """SELECT count(*) FROM staging.erp_stock s JOIN staging.load_file f USING (load_file_id)
             WHERE f.delivery_id=%s AND s.warehouse_code<>f.scope_code""", (first["delivery_id"],)), 0)
         cases = self.k11(r["delivery_id"] for r in reports)
-        # 3 przypadki T i B-05 (oczekiwany brak wiersza stanu) - wszystkie zgodne z kontraktem.
-        self.assertEqual(sorted(c["expected_code"] for c in cases), ["B-05", "T-02", "T-04", "T-05"])
+        # Aktualna próbka GB-11: 14 przypadków, w tym 4 techniczne (5 rekordów T).
+        self.assertEqual(sorted(c["expected_code"] for c in cases),
+                         ["B-05", "B-09", "B-13", "B-14", "B-15", "RZ-01", "RZ-03",
+                          "RZ-06", "RZ-08", "RZ-09", "T-02", "T-03", "T-04", "T-05"])
         self.assertEqual({c["wynik"] for c in cases}, {"OK"})
-        # Pusty plik JSONL z manifestu: zarejestrowany plik z 0 wierszy, nie brak dostawy.
-        empty = next(f for f in first["files"] if f["file"] == "carrier/shipment_status.jsonl")
-        self.assertEqual((empty["status"], empty["rows_read"]), ("loaded", 0))
+        # B-15 pozostaje w staging (brak paczki jest regułą biznesową GB-18).
+        carrier = next(f for f in first["files"] if f["file"] == "carrier/shipment_status.jsonl")
+        self.assertEqual((carrier["status"], carrier["rows_read"], carrier["rows_accepted"]),
+                         ("loaded", 1, 1))
+        self.assertEqual(self.q("""SELECT shipment_id, cost_net_pln FROM staging.carrier_shipment_status
+                              WHERE load_file_id=%s""", (carrier["load_file_id"],)), [("ERR-PARCEL", None)])
+        # Pusty JSONL nadal ma osobną regresję w teście 17 (załadowanie/pominięcie).
         # Wierność danych: JSON boolean -> 'true'/'false', kwota tekstowa bez zmian, null -> NULL.
         flags = self.q("""SELECT DISTINCT has_consent FROM staging.web_sessions
                        WHERE run_id=%s ORDER BY 1""", (first["run_ids"]["web"],))
@@ -213,6 +221,39 @@ class IntegrationGb16(unittest.TestCase):
             "run_ids": [r["run_ids"] for r in reports],
             "counts": [r["counts"] for r in reports],
             "control_cases_k11": [(c["expected_code"], c["file_name"], c["wynik"]) for c in cases]}
+
+    def test_02b_real_gb12_sample_delivery(self):
+        """AC5: rzeczywiste RMA i plan, rozliczenie, K11 oraz powtórzenie importu."""
+        self.assertTrue(GB12_SAMPLE.is_dir(), f"Brak obowiązkowej próbki GB-12: {GB12_SAMPLE}")
+        directories = sorted(GB12_SAMPLE.iterdir())
+        reports = [self.run_import(d) for d in directories]
+        self.assertEqual([r["status"] for r in reports], ["succeeded"] * 3)
+        counts = Counter()
+        rejects = Counter()
+        for report in reports:
+            self.assertEqual(report["generator"], "GB-12")
+            self.assert_balanced(report)
+            for item in report["files"]:
+                if item["status"] == "loaded":
+                    counts[item["table"]] += item["rows_accepted"]
+                    rejects.update(item["reject_codes"])
+        self.assertEqual(rejects, {"T-02": 2, "T-03": 2, "T-04": 4, "T-05": 2})
+        for table in ("rma_cases", "rma_case_lines", "rma_case_status_history",
+                      "rma_reason_codes", "plan_sales_plan"):
+            self.assertGreater(counts[table], 0, table)
+        cases = self.k11(r["delivery_id"] for r in reports)
+        self.assertEqual(len(cases), 18)
+        self.assertEqual(Counter(c["expected_code"] for c in cases),
+                         {"B-02": 1, "B-03": 1, "B-06": 1, "B-10": 3, "B-11": 2,
+                          "RZ-04": 1, "RZ-08": 1, "T-02": 2, "T-03": 2, "T-04": 2, "T-05": 2})
+        self.assertEqual({c["wynik"] for c in cases}, {"OK"})
+        before = {table: self.one(f"SELECT count(*) FROM staging.{table}") for table in counts}
+        repeat = [self.run_import(d) for d in directories]
+        self.assertEqual([r["status"] for r in repeat], ["skipped_manifest"] * 3)
+        self.assertEqual(before, {table: self.one(f"SELECT count(*) FROM staging.{table}") for table in counts})
+        self.evidence["gb12_sample"] = {"accepted": dict(counts), "reject_codes": dict(rejects),
+                                        "control_cases_k11": [(c["expected_code"], c["file_name"],
+                                                               c["wynik"]) for c in cases]}
 
     def test_03_all_gb16_sources_fixture(self):
         """B: wszystkie 18 tabel GB-16, metadane pochodzenia, NULL kontra zero."""

@@ -41,6 +41,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SERIAL_CATEGORIES = {"SMW-01", "SMW-04", "LAD-03", "SLU-01", "SLU-02", "SLU-03", "SLU-04",
                      "GLO-01", "GLO-02", "GLO-03", "GLO-04"}
 
+# Zamówienia przykładowe, które GB-11 (parcels.py, REFERENCE) dzieli na stałe paczki P1-P4:
+# {(kanał, zamówienie): [(paczka, {pozycja: ilość})]}. Zgodność z GB-11 sprawdza CI (verify_gb12.py --gb11).
+REFERENCE_PARCELS = {("SHOP", "SKL-000123"): [("P1", {1: 2}), ("P2", {2: 1})],
+                     ("SHOP", "SKL-000125"): [("P3", {1: 1}), ("P4", {1: 1, 2: 1})]}
+
 CASES = ["case_number", "channel_code", "order_number", "case_type", "source_type_code", "reported_at",
          "contact_name", "contact_email", "contact_phone", "description"]
 LINES = ["channel_code", "case_number", "line_no", "order_line_no", "quantity", "serial_number",
@@ -212,10 +217,6 @@ class GB10:
         Licznik zajmuje także zamówienie referencyjne; podział P1–P4 pochodzi z
         GB-11/kod/parcels.py. Po integracji preferuj rzeczywiste pliki --gb11.
         """
-        reference = {
-            "SKL-000123": (("P1", {1: 2}), ("P2", {2: 1})),
-            "SKL-000125": (("P3", {1: 1}), ("P4", {1: 1, 2: 1})),
-        }
         grouped = {}
         for r in self.parcels:
             key = (r["channel_code"], r["order_number"])
@@ -229,10 +230,10 @@ class GB10:
             per_day[day] += 1
             by_line = {int(r["line_no"]): r for r in rows}
             qty = {ln: int(r["quantity"]) for ln, r in by_line.items()}
-            if key[0] == "SHOP" and key[1] in reference:
+            if key in REFERENCE_PARCELS:
                 if qty != {1: 2, 2: 1}:
                     raise ValueError(f"GB-11: zmienione zamówienie referencyjne {key}")
-                parts = reference[key[1]]
+                parts = REFERENCE_PARCELS[key]
             else:
                 parts = [(f"P-{day}-{per_day[day]}", qty)]
             for pid, quantities in parts:
