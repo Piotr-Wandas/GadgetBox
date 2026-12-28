@@ -4,17 +4,22 @@ import argparse
 import subprocess
 import time
 
+# Pauses between attempts. Registry throttling (public.ecr.aws) can last longer than a
+# few seconds: three attempts within 15 s failed intermittently in PR Database.
+BACKOFF = (10, 20, 40, 60, 60)
+ATTEMPTS = len(BACKOFF) + 1
+
 
 def pull_image(image):
-    for attempt in range(1, 4):
-        print(f"Pulling {image} (attempt {attempt}/3)", flush=True)
+    for attempt in range(1, ATTEMPTS + 1):
+        print(f"Pulling {image} (attempt {attempt}/{ATTEMPTS})", flush=True)
         try:
             subprocess.run(["docker", "pull", image], check=True, timeout=120)
             return
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
-            if attempt == 3:
-                raise RuntimeError(f"Unable to pull {image} after 3 attempts") from exc
-            time.sleep(5 * attempt)
+            if attempt == ATTEMPTS:
+                raise RuntimeError(f"Unable to pull {image} after {ATTEMPTS} attempts") from exc
+            time.sleep(BACKOFF[attempt - 1])
 
 
 if __name__ == "__main__":
