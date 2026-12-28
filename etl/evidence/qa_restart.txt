@@ -1,0 +1,10 @@
+OK: Izolowana baza GB-14
+OK: Przerwano proces po COPY w transakcji
+OK: Po przerwaniu brak danych częściowych
+OK: Obcy przebieg pozostał bez zmian
+OK: Start zamknął tylko osierocony przebieg GB-14
+OK: Nowa data z powtórzonymi plikami wymaga potwierdzenia kompletności
+OK: Replay zachował flagę i oba pominięcia
+OK: Jeden zapis oferty mimo powtórzeń
+OK: SQL bez JSON: trwałe wystąpienia pełnego i pustego pliku
+OK: Dwa dni po dwa pliki, replay niczego nie dopisał

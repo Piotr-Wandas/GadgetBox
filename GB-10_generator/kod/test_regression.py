@@ -365,7 +365,25 @@ def t_def14(base):
     return all(ok for _, ok in results), "; ".join(f"{name}={ok}" for name, ok in results)
 
 
+def t_customer_ref(base):
+    out = gen(base, "gb14_marketplace")
+    day = os.path.join(out, "dostawy", min(os.listdir(os.path.join(out, "dostawy"))))
+    path = os.path.join(day, "marketplace", "orders.csv")
+    header, data = rows(path)
+    refs = {r["customer_ref"] for r in rows(os.path.join(day, "marketplace", "customers.csv"))[1]}
+    cases = [r for r in data if r["order_number"].startswith("ERR-MP-")]
+    assert cases and all(r["customer_ref"] and r["customer_ref"] in refs for r in cases)
+    key = "ERR-MP-RZ07-001"
+    next(r for r in cases if r["order_number"] == key)["customer_ref"] = ""
+    write(path, header, data)
+    remanifest(day)
+    rep, result = verify_contract.run(out)
+    found = ("marketplace", "orders.csv", key, "T-03") in result["observed_set"]
+    return found and bool(rep.failed), "Brak customer_ref w przypadku B/RZ wykryty jako T-03"
+
+
 TESTS = [("dane czyste: wszystkie kontrole zaliczone", t_clean),
+         ("GB-14: wymagany klient marketplace", t_customer_ref),
          ("DEF-01/02: korekty płatności GB-12 (FR-01, kwoty dodatnie)", t_def01_02),
          ("DEF-03: RZ-07 na stanie skumulowanym po dostawie przyrostowej", t_def03),
          ("DEF-04: RZ-02 bez przypadków kontrolnych = niezaliczone", t_def04),

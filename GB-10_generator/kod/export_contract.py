@@ -615,12 +615,20 @@ def _controls(H, P, cat, sk, put, case, cuts, winc, sku_code_of, orders, nums, F
     ok_mp = next(s["offer_id"] for s in ok if s["listed"])
     cityrow = dict(delivery_city="Łódź", delivery_postal_code="90-001")
 
+    # GB-09: marketplace wymaga rzeczywistego klucza także dla kontroli B/RZ.
+    buyers = F[0].get("marketplace/customers.csv", [])
+    if not buyers:
+        put(0, "marketplace/customers.csv", dict(customer_ref="test-mp-001", segment="B2C",
+            segment_since=day.isoformat(), updated_at=ordered))
+    control_ref = F[0]["marketplace/customers.csv"][0]["customer_ref"]
+
     def orow(ch, num, net="100.00", typ="sale", rma="", cust="", ord_=None, comm=""):
         r_ = dict(order_number=num, order_type=typ, rma_case_number=rma, customer_ref=cust, ordered_at=ord_ if ord_ is not None else ordered,
                   basket_discount_pln="0.00", shipping_fee_pln="0.00", order_net_pln=net, updated_at=ordered, **cityrow)
         if ch == "shop":
             r_["guest_email"] = "kontrola@example.test"
         else:
+            r_["customer_ref"] = cust or control_ref
             r_["order_commission_net_pln"] = comm
         return r_
 

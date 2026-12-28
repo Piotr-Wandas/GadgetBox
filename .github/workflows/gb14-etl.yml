@@ -1,0 +1,72 @@
+name: GB-14 ETL
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  etl:
+    name: ETL unit and PostgreSQL 17 integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGDATABASE: gadgetbox_gb14_ci
+      IMAGE: public.ecr.aws/docker/library/postgres:17
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unit tests
+        run: |
+          python -m pip install -r etl/requirements.txt
+          python -m unittest discover -s etl/tests -v
+      - name: Isolated PostgreSQL with GB-13 roles and migrations
+        run: |
+          python scripts/pull_ci_image.py "$IMAGE"
+          POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          export POSTGRES_PASSWORD
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          echo "PGPASSWORD=$POSTGRES_PASSWORD" >> "$GITHUB_ENV"
+          docker run -d --name gb14 --pull=never -p 127.0.0.1::5432 \
+            -e POSTGRES_PASSWORD -e POSTGRES_DB="$PGDATABASE" "$IMAGE"
+          echo "PGPORT=$(docker port gb14 5432/tcp | cut -d: -f2)" >> "$GITHUB_ENV"
+          for _ in {1..60}; do
+            if docker exec gb14 pg_isready -h 127.0.0.1 -U postgres -d "$PGDATABASE"; then break; fi
+            sleep 1
+          done
+          docker exec gb14 createdb -U postgres gadgetbox_gb14_cases
+          for db in "$PGDATABASE" gadgetbox_gb14_cases; do
+            for file in db/migrations/*.sql; do
+              docker exec -i gb14 psql -X -v ON_ERROR_STOP=1 -U postgres -d "$db" < "$file"
+            done
+          done
+      - name: Import, rollback, GB-15, physical restart and replay
+        env:
+          PGOPTIONS: -c role=gb_loader
+        run: |
+          python -m etl.tests.acceptance --out data/acceptance
+          python -m etl.tests.restart
+      - name: Reconcile GB-10 sample with reject_log and B/RZ inputs
+        env:
+          PGOPTIONS: -c role=gb_loader
+          PGDATABASE: gadgetbox_gb14_cases
+        run: python -m etl.tests.reconcile --root GB-10_generator/dane_sample/dostawy --out data/cases.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gb14-results
+          path: |
+            data/acceptance/acceptance.json
+            data/cases.json
+          if-no-files-found: warn
+      - name: Remove isolated CI container
+        if: always()
+        run: docker rm -f gb14 || true

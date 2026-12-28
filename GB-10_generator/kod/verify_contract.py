@@ -29,7 +29,8 @@ ORD_SHOP = [("order_number", T_KOD, 1), ("order_type", T_KOD, 1), ("rma_case_num
             ("shipping_fee_pln", T_KW, 1), ("order_net_pln", T_KW, 1), ("delivery_name", T_TXT, 0),
             ("delivery_phone", T_TXT, 0), ("delivery_street", T_TXT, 0), ("delivery_city", T_TXT, 0),
             ("delivery_postal_code", T_KOD, 0), ("updated_at", T_CZAS, 1)]
-ORD_MP = [c for c in ORD_SHOP if c[0] != "guest_email"] + [("order_commission_net_pln", T_KW, 0)]
+ORD_MP = [(n, t, 1 if n == "customer_ref" else req)
+          for n, t, req in ORD_SHOP if n != "guest_email"] + [("order_commission_net_pln", T_KW, 0)]
 LIN_SHOP = [("order_number", T_KOD, 1), ("line_no", T_INT, 1), ("offer_code", T_KOD, 1), ("quantity", T_INT, 1),
             ("unit_price_net_pln", T_KW, 1), ("product_discount_pln", T_KW, 1), ("promotion_code", T_KOD, 0),
             ("original_order_number", T_KOD, 0), ("original_line_no", T_INT, 0), ("updated_at", T_CZAS, 1)]

@@ -4,6 +4,7 @@ staging.load_run	source_system	character varying(40)	t
 staging.load_run	started_at	timestamp with time zone	t
 staging.load_run	finished_at	timestamp with time zone	f
 staging.load_run	status	character varying(20)	t
+staging.load_run	importer	character varying(40)	f
 staging.delivery	delivery_id	bigint	t
 staging.delivery	run_id	bigint	t
 staging.delivery	generator	character varying(40)	t
@@ -28,6 +29,15 @@ staging.load_count	table_name	character varying(80)	t
 staging.load_count	rows_read	integer	t
 staging.load_count	rows_accepted	integer	t
 staging.load_count	rows_rejected	integer	t
+staging.load_count	files_skipped	integer	t
+staging.load_count	rows_skipped	integer	t
+staging.load_file_occurrence	delivery_id	bigint	t
+staging.load_file_occurrence	file_name	character varying(200)	t
+staging.load_file_occurrence	run_id	bigint	t
+staging.load_file_occurrence	table_name	character varying(80)	t
+staging.load_file_occurrence	load_file_id	bigint	t
+staging.load_file_occurrence	manifest_rows	integer	t
+staging.load_file_occurrence	skipped	boolean	t
 staging.reject_log	reject_id	bigint	t
 staging.reject_log	run_id	bigint	t
 staging.reject_log	load_file_id	bigint	f
