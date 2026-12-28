@@ -1,4 +1,4 @@
-"""Wydzielona baza testowa PostgreSQL 17 z migracjami 001–010, bez danych demo.
+"""Wydzielona baza testowa PostgreSQL 17 ze wszystkimi migracjami z db/migrations, bez danych demo.
 
 Połączenie administracyjne z konfiguracji libpq (PGHOST, PGPORT, PGUSER,
 PGPASSFILE), z pominięciem PGOPTIONS ustawionego dla importu. Narzędzie nie

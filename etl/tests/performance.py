@@ -145,15 +145,11 @@ def _check_technical_cases(verdict, cases):
 
 
 def _check_rejections(verdict, rows):
-    """Rozróżnia zgodny kod, znaną wadę generatora i nieoczekiwane odrzucenie."""
-    unexplained = [{"code": r[0], "file": r[1]} for r in rows if not r[2] and not r[3]]
-    defect = [{"code": r[0], "file": r[1]} for r in rows if not r[2] and r[3]]
+    """Każde odrzucenie wymaga zgodnego przypadku technicznego; nie ma wyjątków GB-10."""
+    unexplained = [{"code": r[0], "file": r[1]} for r in rows if not r[2]]
     verdict.expect("brak odrzuceń nieobjaśnionych przypadkami kontrolnymi", not unexplained,
                    rejects=len(rows), expected_t=sum(1 for r in rows if r[2]),
                    unexplained=unexplained[:20], unexplained_count=len(unexplained))
-    if defect:
-        verdict.add("znana wada GB-10: brak customer_ref w zamówieniu kontrolnym marketplace",
-                    "WARN", count=len(defect), sample=defect[:10])
 
 
 def _database_checks(conn, verdict, imported):
@@ -180,22 +176,14 @@ def _database_checks(conn, verdict, imported):
     verdict.expect("odrzucone (load_count) = reject_log", rejected == logged,
                    load_count=int(rejected), reject_log=logged)
     # Tylko oczekiwany kod w tym samym pliku i dostawie jest zgodnym odrzuceniem.
-    # Znana wada GB-10 jest wyłącznie wyjątkiem dla customer_ref w zamówieniu
-    # kontrolnym marketplace; inne błędy nie dostają automatycznie WARN.
+    # Generator GB-10 naprawiono: powrót T-03 dla przypadków B/RZ musi dać FAIL.
     rows = conn.execute(
         """SELECT l.reason_code, f.file_name,
             EXISTS (SELECT 1 FROM staging.control_case cc JOIN staging.load_file cf
                     ON cf.load_file_id = cc.load_file_id
                     WHERE cf.delivery_id = f.delivery_id AND cc.record_key = l.record_key
                     AND f.file_name = cc.source_system || '/' || cc.file_name
-                    AND cc.expected_code = l.reason_code) AS expected,
-            (f.file_name = 'marketplace/orders.csv' AND l.reason_code = 'T-03'
-                AND l.reason_text LIKE 'wiersz %: Puste wymagane pole: customer_ref.'
-                AND EXISTS (SELECT 1 FROM staging.control_case cc JOIN staging.load_file cf
-                    ON cf.load_file_id = cc.load_file_id
-                    WHERE cf.delivery_id = f.delivery_id AND cc.source_system = f.source_system
-                    AND cc.expected_code ~ '^(B|RZ)-'
-                    AND split_part(cc.record_key, '|', 1) = l.record_key)) AS known_defect
+                    AND cc.expected_code = l.reason_code) AS expected
         FROM staging.reject_log l JOIN staging.load_file f USING (load_file_id)
         WHERE l.step = 'import'""").fetchall()
     _check_rejections(verdict, rows)

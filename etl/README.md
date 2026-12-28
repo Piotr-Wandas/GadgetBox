@@ -26,8 +26,9 @@ GB-10 wraz ze zgodną próbką. Instrukcja dotyczy lokalnej bazy testowej.
 - Wyjątki bez zdefiniowanego kodu (np. awaria DB, nieobsługiwany format)
   kończą run jako failed, z technicznym raportem bez PII. Nie wymyślamy
   nowych kodów T. Krytyczna awaria wycofuje cały niezatwierdzony manifest.
-- `core/` i `mart/` są pustymi punktami rozszerzeń. GB-16 doda
-  pozostałe adaptery; transform i publish nie są jeszcze implementowane.
+- GB-16 rozszerza import o adaptery GB-11 (w tym JSONL oraz stany wielu
+  magazynów) i GB-12. `core/` i `mart/` są punktami rozszerzeń; transform
+  i publish nie są jeszcze implementowane.
 
 ## Uruchomienie na Windows
 

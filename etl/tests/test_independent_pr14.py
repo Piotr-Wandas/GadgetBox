@@ -177,19 +177,32 @@ class VolumeRegressionTests(unittest.TestCase):
                 _check_technical_cases(verdict, [{**base, "wynik": status}])
                 self.assertEqual(verdict.result()["verdict"], "PASS" if status == "OK" else "FAIL")
 
-    def test_only_exact_match_or_known_generator_defect_can_be_accepted(self):
+    def test_only_exact_rejection_match_can_be_accepted(self):
         from etl.tests.performance import _check_rejections
 
         cases = [
-            (("T-02", "web/events.jsonl", True, False), "PASS"),
-            (("T-03", "marketplace/orders.csv", False, True), "PASS"),
-            (("T-05", "web/events.jsonl", False, False), "FAIL"),
+            (("T-02", "web/events.jsonl", True), "PASS"),
+            (("T-03", "marketplace/orders.csv", True), "PASS"),
+            (("T-03", "marketplace/orders.csv", False), "FAIL"),
+            (("T-05", "web/events.jsonl", False), "FAIL"),
         ]
         for row, expected in cases:
             with self.subTest(row=row):
                 verdict = Verdict()
                 _check_rejections(verdict, [row])
                 self.assertEqual(verdict.result()["verdict"], expected)
+
+    def test_seven_unexpected_gb10_rejections_fail_volume_verdict(self):
+        from etl.tests.performance import _check_rejections
+
+        verdict = Verdict()
+        rows = [("T-03", "marketplace/orders.csv", False)] * 7
+        rows.extend([("T-04", "shop/orders.csv", True)] * 19)
+        _check_rejections(verdict, rows)
+        result = verdict.result()
+        self.assertEqual(result["verdict"], "FAIL")
+        self.assertEqual(result["checks"][0]["unexplained_count"], 7)
+        self.assertEqual(result["checks"][0]["expected_t"], 19)
 
     def test_cli_returns_distinct_exit_codes(self):
         from etl.tests.performance import main

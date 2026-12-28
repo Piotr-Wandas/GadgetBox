@@ -150,28 +150,33 @@ class IntegrationGb16(unittest.TestCase):
             self.assert_balanced(r)
         totals = [sum(c[k] for r in reports for c in r["counts"])
                   for k in ("rows_read", "rows_accepted", "rows_rejected")]
-        # Wynik GB-14 na tej samej próbce po pominięciu identycznych plików.
-        self.assertEqual(totals[0], totals[1] + totals[2])
+        # Stały wynik poprawionej próbki GB-10 v1.3.0 po pominięciu identycznych plików.
+        self.assertEqual(totals, [30_005, 29_986, 19])
         skipped = [f for f in reports[2]["files"] if f["status"] == "skipped_file"]
-        self.assertTrue(skipped and all(f["different_occurrence"] for f in skipped))
+        self.assertEqual(len(skipped), 8)
+        self.assertTrue(all(f["different_occurrence"] for f in skipped))
         cases = self.k11(r["delivery_id"] for r in reports)
         wrong = [c for c in cases if c["wynik"] != "OK"]
-        self.assertTrue(cases)
-        self.assertTrue(all(c["wynik"] == "OK" for c in cases if c["expected_code"].startswith("T-")))
-        # Znana wada danych GB-10 (review PR #9, P1-3): rekordy B/RZ marketplace bez customer_ref
-        # dostają T-03. K11 pokazuje je jako NIEZGODNY; import nie luzuje walidacji.
-        for item in wrong:
-            self.assertEqual((item["source_system"], item["file_name"]), ("marketplace", "orders.csv"), item)
-            reasons = self.q("""SELECT DISTINCT l.reason_code, substr(l.reason_text, strpos(l.reason_text, ': ') + 2)
-                             FROM staging.reject_log l JOIN staging.load_file f USING (load_file_id)
-                             WHERE f.delivery_id=%s AND f.file_name='marketplace/orders.csv'
-                             AND l.record_key=%s""", (item["delivery_id"], item["record_key"]))
-            self.assertEqual(reasons, [("T-03", "Puste wymagane pole: customer_ref.")], item)
+        self.assertEqual(len(cases), 41)
+        self.assertFalse(wrong, wrong)
+        # K11 nie obejmuje wszystkich zależności rodziców przypadków B/RZ.
+        # Sprawdź również dokładny multizbiór odrzuceń i obecność zamówień/klientów.
+        from etl.tests.reconcile import verify_cases
+
+        qa = verify_cases(self.reader, sorted((GB10_SAMPLE / "dostawy").iterdir())[0])
+        self.assertEqual(qa["technical_keys"], 15)
+        self.assertEqual(qa["business_available"], 26)
+        self.assertTrue(qa["parents_ok"], qa["marketplace_orders"])
+        for key in ("technical_missing", "unexpected_rejections", "business_missing"):
+            self.assertEqual(qa[key], [], key)
         self.evidence["gb10_sample"] = {
             "rows_read_accepted_rejected": totals,
             "skipped_identical_files_2026_12_01": len(skipped),
             "control_cases_k11": {"cases": len(cases), "ok": len(cases) - len(wrong),
-                                  "niezgodne_wada_gb10": [(c["expected_code"], c["record_key"]) for c in wrong]},
+                                  "niezgodne_wada_gb10": []},
+            "technical_keys": qa["technical_keys"],
+            "business_available": qa["business_available"],
+            "parents_ok": qa["parents_ok"],
             "run_ids": [r["run_ids"] for r in reports]}
 
     def test_02_gb11_sample_delivery(self):
