@@ -43,7 +43,7 @@ python -m venv .venv
 ```
 
 Start GB-13 domyślnie tworzy gadgetbox_dev. Dla tej wersji przygotuj nową
-bazę testową z migracjami 001–012. Wybierz niewykorzystaną nazwę i używaj
+bazę testową z migracjami 001–013. Wybierz niewykorzystaną nazwę i używaj
 jej również w PGDATABASE. Bazy z wersji 0.1.0 pozostaw bez zmian.
 
 ```powershell

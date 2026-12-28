@@ -30,7 +30,7 @@ BEGIN
 END $$;
 
 \echo '--- 1. Struktura'
-SELECT pg_temp.expect(count(*) = 46, 'staging: 46 tabel (rejestr 6 + 40 plików kontraktu)')
+SELECT pg_temp.expect(count(*) = 47, 'staging: 47 tabel (rejestr 7 + 40 plików kontraktu)')
 FROM pg_tables WHERE schemaname = 'staging';
 SELECT pg_temp.expect(count(*) = 38, 'core: 38 tabel')
 FROM pg_tables WHERE schemaname = 'core';

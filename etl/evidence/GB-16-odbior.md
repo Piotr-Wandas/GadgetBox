@@ -10,6 +10,17 @@ Rola importu: `gb_loader`; zapytania kontrolne: `gb_transform`
 Wszystkie wyniki w tym dokumencie pochodzą z retestu commita `e03623c`.
 Dowody sprzed review (commit `d81f8c4`) nie są tu używane jako potwierdzenie.
 
+> **Aktualizacja 28.12.2026 (merge `main` po PR #9 GB-14).** Importer GB-16
+> przejął z GB-14: rejestr wystąpień `staging.load_file_occurrence` (migracja
+> 012), liczniki `files_skipped` i `rows_skipped`, wznawianie wyłącznie własnych
+> przebiegów (`load_run.importer`), wymóg połączenia autocommit i nadmiarowe pola
+> jako treść przy T-04. Migracja GB-09 „integralność sztuk seryjnych” ma numer 013.
+> Retest na commicie scalającym (PostgreSQL 17.12, nowy klaster testowy, migracje
+> 001–013): testy jednostkowe 137 OK (22 pominięte), integracyjne GB-16 20/20,
+> odbiór GB-14 25/25, restart GB-14 10/10, uzgodnienie próbki GB-10 PASS, testy
+> SQL bazy z aktualizacją z `main` 29/29. Pełnego testu wolumenowego po scaleniu
+> nie powtórzono; wyniki wolumenowe poniżej dotyczą `e03623c`.
+
 ## Aktualizacja stanu repozytorium (28.12.2026)
 
 - Stan przed synchronizacją: main `9074f273`, PR #14 `8fc478b8`.
@@ -145,7 +156,15 @@ K11 na pełnych danych: 45 przypadków, 41 OK, 4 NIEZGODNY, 0 NIEOCENIONY. Czter
 niezgodne to `marketplace/orders.csv` (B-07, RZ-07, RZ-08, RZ-10): rekordy bez
 `customer_ref` dostają T-03 (wada GB-10, review PR #9). S1–S6: wszystkie zera.
 
-## Ograniczenie modelu: wystąpienia identycznych plików
+## Wystąpienia identycznych plików (rozwiązane migracją 012)
+
+Stan po scaleniu z GB-14: każde zadeklarowane wystąpienie pliku, także pominięta
+kopia, ma wiersz w `staging.load_file_occurrence` (dostawa, plik, przebieg,
+`load_file_id` oryginału). Sekcja `audit` raportu zawiera `skipped_occurrences`,
+`occurrences_recorded`, `occurrences_without_record`, `runs_without_delivery_link`
+i `durable_audit_complete`; brak trwałego wystąpienia wycofuje dostawę. K13
+pokazuje już tylko przebiegi sprzed migracji 012. Test integracyjny 17 sprawdza
+wystąpienia w bazie. Opis poniżej dotyczy stanu `e03623c` i zostaje jako historia.
 
 UNIQUE `(source_system, file_hash)` w `staging.load_file` pozwala zapisać tylko
 pierwsze wystąpienie pliku. Test integracyjny 17 potwierdza trzy przypadki:
@@ -194,10 +213,10 @@ ocenić bez warunku.
 
 | Temat | Właściciel | Propozycja |
 | --- | --- | --- |
-| Rejestr wystąpień plików `staging.delivery_file` | model GB-09/GB-13 | migracja jak wyżej |
+| Rejestr wystąpień plików | model GB-09/GB-13 | rozwiązane: `staging.load_file_occurrence` z migracji 012 (GB-14) zamiast proponowanej `delivery_file` |
 | Klasyfikacja struktury manifestu: niejednoznaczne `synthetic` → T-07, inne naruszenia → T-06 | autor GB-09 | potwierdzić interpretację (bez nowych kodów) |
 | Zakres znaczników czasu ostrzejszy od PostgreSQL (sekunda 60, ponad 6 cyfr ułamka, rok 5-cyfrowy → T-02) | autor GB-09 | potwierdzić albo rozszerzyć kontrakt |
-| `customer_ref` w rekordach kontrolnych B/RZ marketplace | autor GB-10 | uzupełnić dane generatora |
+| `customer_ref` w rekordach kontrolnych B/RZ marketplace | autor GB-10 | poprawione na `main` (PR #9); K11 na pełnych danych wymaga retestu wolumenowego |
 | Kolejność scalania PR #9 i PR #14 | zespół, autor GB-14 | najpierw PR #9, potem synchronizacja PR #14 |
 
 ## Pozostałe ograniczenia

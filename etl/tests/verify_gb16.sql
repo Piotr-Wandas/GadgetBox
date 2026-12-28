@@ -284,10 +284,11 @@ WHERE t.table_schema IN ('core', 'mart') AND t.table_type = 'BASE TABLE'
 GROUP BY t.table_schema
 ORDER BY t.table_schema;
 
-\echo '== K13. Ograniczenie modelu: przebiegi succeeded bez load_file i bez delivery (pominięte identyczne pliki)'
--- Nie jest to błąd importu: UNIQUE (source_system, file_hash) w load_file nie pozwala zapisać
--- kolejnego wystąpienia identycznego pliku (np. pustego JSONL). Wynik > 0 dokumentuje brak
--- trwałego powiązania przebiegu z dostawą; propozycja migracji w etl/evidence/GB-16-odbior.md.
+\echo '== K13. Przebiegi succeeded bez load_file, delivery i wystąpienia pliku (oczekiwane: tylko sprzed migracji 012)'
+-- UNIQUE (source_system, file_hash) w load_file nie pozwala zapisać kolejnego wystąpienia
+-- identycznego pliku (np. pustego JSONL). Od migracji 012 (GB-14) takie wystąpienie ma wiersz
+-- w load_file_occurrence z run_id i delivery_id. Wynik > 0 dotyczy wyłącznie przebiegów
+-- zaimportowanych przed migracją 012.
 SELECT
     r.source_system,
     count(*) AS przebiegi_bez_powiazania,
@@ -297,5 +298,6 @@ FROM staging.load_run AS r
 WHERE r.status = 'succeeded'
     AND NOT EXISTS (SELECT 1 FROM staging.load_file AS f WHERE f.run_id = r.run_id)
     AND NOT EXISTS (SELECT 1 FROM staging.delivery AS d WHERE d.run_id = r.run_id)
+    AND NOT EXISTS (SELECT 1 FROM staging.load_file_occurrence AS o WHERE o.run_id = r.run_id)
 GROUP BY r.source_system
 ORDER BY r.source_system;

@@ -2,6 +2,7 @@ table	primary_key
 staging.load_run	run_id
 staging.delivery	delivery_id
 staging.load_file	load_file_id
+staging.load_file_occurrence	delivery_id,file_name
 staging.load_count	run_id,step,table_name
 staging.reject_log	reject_id
 staging.control_case	load_file_id,row_no

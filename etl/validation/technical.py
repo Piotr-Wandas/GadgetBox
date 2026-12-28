@@ -17,8 +17,9 @@ _CODE = re.compile(r"[A-Za-z0-9_/\-]{1,40}")
 # Zakres kontraktu: rok 0001–9999 (4 cyfry), sekundy 00–59, do 6 cyfr ułamka.
 # PostgreSQL przyjmuje też sekundę 60, więcej cyfr ułamka i rok 5-cyfrowy; import
 # odrzuca je jako T-02 (ostrzej niż baza, bez niekontrolowanego wyjątku).
-_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?[+-](?:0\d|1[0-5]):[0-5]\d")
-_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# re.ASCII (GB-14 QA): \d bez cyfr spoza ASCII, np. arabskich lub pełnej szerokości.
+_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?[+-](?:0\d|1[0-5]):[0-5]\d", re.ASCII)
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 _INT = re.compile(r"-?[0-9]{1,10}")
 _MONEY = re.compile(r"-?[0-9]{1,12}\.[0-9]{2}")
 _KEY_PART = re.compile(r"[A-Za-z0-9_/|:.+\-]+")
@@ -212,7 +213,8 @@ def validate_records(spec, records, *, scope=None, day=None, keep=False):
         else:
             natural = tuple(parts)
         if natural is not None:
-            content = _digest(tuple(typed(row.get(f.name), f.kind) for f in spec.fields))
+            content = _digest((tuple(typed(row.get(f.name), f.kind) for f in spec.fields),
+                               record.extra))
             entry = groups.get(natural)
             if entry is None:
                 groups[natural] = (content, number, key)
@@ -240,6 +242,7 @@ def validate(spec, header, rows, **context):
     """API GB-14: rekordy CSV jako listy wartości w kolejności nagłówka."""
     records = (Record(n, dict(zip(header, values)),
                       None if len(values) == len(header)
-                      else ("T-02", "Liczba pól w rekordzie nie odpowiada nagłówkowi."))
+                      else ("T-02", "Liczba pól w rekordzie nie odpowiada nagłówkowi."),
+                      tuple(values[len(header):]))
                for n, values in enumerate(rows, 1))
     return validate_records(spec, records, keep=True, **context)

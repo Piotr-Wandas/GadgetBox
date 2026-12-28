@@ -831,29 +831,51 @@ class IntegrationGb16(unittest.TestCase):
         x = self.run_import(self.deliver("audx", "GB-11", files, day=day_x))
         self.assertEqual(x["status"], "succeeded")
         skipped = {f["file"]: (f["previous_file"], f["previous_scope_code"], f["previous_day"])
-                   for f in x["audit"]["occurrences_without_load_file"]}
+                   for f in x["audit"]["skipped_occurrences"]}
         # Pusty plik i plik z samym nagłówkiem mają te same bajty niezależnie od dnia, magazynu i
         # nazwy, więc mogły zostać wczytane już wcześniej (inny test tej bazy). Wystąpienie W2 i
-        # sessions.jsonl na pewno nie ma własnego load_file i jest jawnie wymienione w raporcie.
+        # sessions.jsonl na pewno nie ma własnego load_file (UNIQUE source_system, file_hash).
         self.assertIn("erp/stock_W2.csv", skipped)
         self.assertIn("web/sessions.jsonl", skipped)
         self.assertNotEqual(skipped["erp/stock_W2.csv"], ("erp/stock_W2.csv", "W2", day_x))
         self.assertNotEqual(skipped["web/sessions.jsonl"], ("web/sessions.jsonl", "", day_x))
-        self.assertFalse(x["audit"]["durable_audit_complete"])
-        self.assertTrue(x["completeness_requires_review"])
         self.assertEqual(self.one("""SELECT count(*) FROM staging.load_file WHERE delivery_id=%s
                                   AND file_name IN ('erp/stock_W2.csv', 'web/sessions.jsonl')""",
                                   (x["delivery_id"],)), 0)
+        # Migracja 012 (GB-14): każde wystąpienie ma trwały wiersz w load_file_occurrence,
+        # pominięta kopia wskazuje load_file oryginału. Audyt nie zależy od raportu JSON.
+        declared = len(x["files"])
+        self.assertEqual(x["audit"]["occurrences_recorded"], declared)
+        self.assertEqual(x["audit"]["occurrences_without_record"], [])
+        self.assertTrue(x["audit"]["durable_audit_complete"])
+        self.assertTrue(x["completeness_requires_review"])
+        stored = {r[0]: r[1:] for r in self.q(
+            """SELECT file_name, skipped, load_file_id FROM staging.load_file_occurrence
+            WHERE delivery_id=%s""", (x["delivery_id"],))}
+        self.assertEqual(len(stored), declared)
+        previous = {f["file"]: f["previous_file_id"] for f in x["audit"]["skipped_occurrences"]}
+        for name in ("erp/stock_W2.csv", "web/sessions.jsonl"):
+            self.assertEqual(stored[name], (True, previous[name]))
+        def k13_counts():
+            return {r["source_system"]: r["przebiegi_bez_powiazania"] for r in self.sql(VERIFY_GB16, "K13")}
+
+        k13_before = k13_counts()
         files_y = gb11_files(t, day_y)
         files_y["carrier/shipment_status.jsonl"] = []   # carriers.csv i pusty status: całe źródło pominięte
         y = self.run_import(self.deliver("audy", "GB-11", files_y, day=day_y))
         self.assertEqual(y["status"], "succeeded")
-        self.assertEqual(y["audit"]["runs_without_delivery_link"], [y["run_ids"]["carrier"]])
-        k13 = {r["source_system"]: r["przebiegi_bez_powiazania"] for r in self.sql(VERIFY_GB16, "K13")}
-        self.assertGreaterEqual(k13.get("carrier", 0), 1)
+        carrier = y["run_ids"]["carrier"]
+        # Przebieg bez żadnego load_file jest powiązany z dostawą przez wystąpienia plików.
+        self.assertEqual(self.one("SELECT count(*) FROM staging.load_file WHERE run_id=%s", (carrier,)), 0)
+        self.assertEqual(self.q("""SELECT DISTINCT delivery_id, skipped FROM staging.load_file_occurrence
+                                WHERE run_id=%s""", (carrier,)), [(y["delivery_id"], True)])
+        self.assertEqual(y["audit"]["runs_without_delivery_link"], [])
+        k13 = k13_counts()
+        self.assertEqual(k13, k13_before)   # nowy przebieg carrier nie trafia do K13
         self.evidence["audit_identical_occurrences"] = {
             "different_warehouse_and_file": skipped,
-            "run_without_delivery_link": y["audit"]["runs_without_delivery_link"]}
+            "carrier_run_linked_by_occurrence": carrier,
+            "k13_legacy_runs": k13}
 
     def test_18_independent_jsonl_and_manifest_regression(self):
         """Błędy pojedynczego JSONL nie wycofują dostawy; zły manifest ma audyt."""

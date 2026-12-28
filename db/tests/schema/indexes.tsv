@@ -1,6 +1,7 @@
 schema	index
 staging	reject_log_run_idx
 staging	reject_log_reason_idx
+staging	load_occurrence_run_idx
 staging	load_file_run_idx
 core	category_parent_idx
 core	product_category_idx

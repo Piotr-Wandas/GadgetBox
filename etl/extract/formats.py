@@ -34,6 +34,9 @@ class Record:
     row_no: int
     values: dict
     error: tuple | None = None
+    # Wartości spoza nagłówka (CSV) lub pola spoza kontraktu (JSONL). Wchodzą do porównania
+    # treści T-04 (GB-14 QA: bez utraty nadmiarowych pól), nie do staging.
+    extra: tuple = ()
 
 
 class CsvReader:
@@ -89,7 +92,7 @@ class CsvReader:
         for number, values in enumerate(rows, 1):
             error = (None if len(values) == len(header)
                      else ("T-02", "Liczba pól w rekordzie nie odpowiada nagłówkowi."))
-            yield Record(number, dict(zip(header, values)), error)
+            yield Record(number, dict(zip(header, values)), error, tuple(values[len(header):]))
 
     def header_rows(self, spec, raw):
         """Zgodność z API GB-14: nagłówek i lista rekordów."""
@@ -190,14 +193,15 @@ class JsonlReader:
             if not isinstance(obj, dict):
                 yield Record(number, {}, ("T-02", "Wiersz nie jest obiektem JSON."))
                 continue
-            values, error = {}, None
+            values, error, extra = {}, None, []
             for key, value in obj.items():
                 kind = kinds.get(key)
                 if kind is None:
                     error = ("T-02", "Pole spoza kontraktu w obiekcie JSON.")
+                    extra.append((key, json.dumps(value, sort_keys=True, default=str)))
                     continue
                 values[key] = _json_text(value, kind)
-            yield Record(number, values, error)
+            yield Record(number, values, error, tuple(sorted(extra)))
 
 
 READERS = {reader.fmt: reader for reader in (CsvReader(), JsonlReader())}

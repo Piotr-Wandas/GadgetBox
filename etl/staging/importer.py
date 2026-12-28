@@ -17,6 +17,9 @@ from etl.validation.technical import validate_records
 # przebieg running zastany po jej uzyskaniu jest osierocony (zerwane połączenie,
 # zabity proces) i można go bezpiecznie zamknąć jako failed.
 LOCK = 147140016
+# Wartość load_run.importer (migracja 012). GB-16 rozszerza importer GB-14, więc jest
+# jednym właścicielem: wznawiamy wyłącznie własne przebiegi, obce zostają bez zmian.
+IMPORTER = "GB-14"
 
 # Źródła, które generator może dostarczyć według GB-09 (raport "niedostarczone").
 GENERATOR_SOURCES = {g: sorted({s.source for s in all_contracts().values()
@@ -37,8 +40,9 @@ def connect():
 def _runs(conn, sources):
     with conn.transaction():
         return {source: conn.execute(
-            "INSERT INTO staging.load_run (source_system) VALUES (%s) RETURNING run_id",
-            (source,)).fetchone()[0] for source in sorted(sources)}
+            # importer (migracja 012): właściciel przebiegu, wspólny dla GB-14 i GB-16.
+            "INSERT INTO staging.load_run (source_system, importer) VALUES (%s, %s) RETURNING run_id",
+            (source, IMPORTER)).fetchone()[0] for source in sorted(sources)}
 
 
 def _finish(conn, runs, status):
@@ -50,12 +54,17 @@ def _finish(conn, runs, status):
 
 
 def recover_orphans(conn):
-    """Zamyka przebiegi running bez żywego właściciela. Wymaga trzymanej blokady LOCK."""
+    """Zamyka własne przebiegi running bez żywego właściciela. Wymaga trzymanej blokady LOCK.
+
+    Tylko importer=IMPORTER (GB-14 QA): przebiegi innych procesów zostają bez zmian.
+    """
     with conn.transaction():
         rows = conn.execute(
             """UPDATE staging.load_run SET status='failed', finished_at=clock_timestamp()
-            WHERE status='running' RETURNING run_id, source_system, started_at""").fetchall()
-    return [{"run_id": r[0], "source": r[1], "started_at": r[2].isoformat()} for r in rows]
+            WHERE status='running' AND importer=%s
+            RETURNING run_id, source_system, started_at""", (IMPORTER,)).fetchall()
+    return sorted(({"run_id": r[0], "source": r[1], "started_at": r[2].isoformat()} for r in rows),
+                  key=lambda r: r["run_id"])
 
 
 def _reject(conn, run, file_id, source, table, key, code, reason):
@@ -97,12 +106,42 @@ def _counts(conn, counts):
     for (run, table), figures in sorted(counts.items()):
         if figures[0] != figures[1] + figures[2]:
             raise RuntimeError("Niezgodne liczności przed zatwierdzeniem.")
+        # figures: rows_read, rows_accepted, rows_rejected, files_skipped, rows_skipped (012).
         conn.execute(
             """INSERT INTO staging.load_count
-            (run_id, step, table_name, rows_read, rows_accepted, rows_rejected)
-            VALUES (%s,'import',%s,%s,%s,%s)""",
+            (run_id, step, table_name, rows_read, rows_accepted, rows_rejected, files_skipped, rows_skipped)
+            VALUES (%s,'import',%s,%s,%s,%s,%s,%s)""",
             (run, table, *figures),
         )
+
+
+def _occurrences(conn, delivery_id, delivery, report):
+    """Stan kompletności z trwałego rejestru wystąpień (GB-14, migracja 012).
+
+    Ten sam wynik przy imporcie i przy ponowieniu manifestu (skipped_manifest).
+    """
+    records = conn.execute(
+        """SELECT o.file_name, o.manifest_rows, o.skipped, o.run_id, o.load_file_id,
+                  f.file_hash, f.file_name, f.data_date, f.run_id, r.source_system
+        FROM staging.load_file_occurrence o
+        JOIN staging.load_file f USING(load_file_id)
+        JOIN staging.load_run r ON r.run_id=o.run_id
+        WHERE o.delivery_id=%s ORDER BY o.file_name COLLATE "C" """, (delivery_id,)).fetchall()
+    # Nie rekonstruujemy dat ani liczności dawnych pominięć sprzed migracji 012.
+    if not records:
+        report.update(completeness_requires_review=True, occurrence_state="legacy_unknown")
+        return
+    declared = sorted(((i.relative, i.count, i.digest) for i in delivery.files),
+                      key=lambda x: x[0].encode("utf-8"))
+    if [(r[0], r[1], r[5]) for r in records] != declared:
+        raise RuntimeError("Rejestr wystąpień nie odpowiada manifestowi.")
+    report.update(completeness_requires_review=any(r[2] for r in records),
+                  occurrence_state="recorded",
+                  original_run_ids={r[9]: r[3] for r in records},
+                  original_skips=[dict(file=r[0], manifest_rows=r[1], run_id=r[3],
+                                       previous_file_id=r[4], previous_file=r[6],
+                                       previous_day=str(r[7]), previous_run_id=r[8])
+                                  for r in records if r[2]])
 
 
 def _file_entry(item, status, **extra):
@@ -177,7 +216,7 @@ def _failed(conn, runs, error, report, declared=(), stage="transaction"):
 
 def _existing(conn, item):
     return conn.execute(
-        """SELECT f.load_file_id, f.file_name, f.data_date, f.run_id, r.status, f.scope_code
+        """SELECT f.load_file_id, f.file_name, f.data_date, f.run_id, r.status, f.scope_code, f.row_count
         FROM staging.load_file f JOIN staging.load_run r ON r.run_id=f.run_id
         WHERE f.source_system=%s AND f.file_hash=%s""",
         (item.spec.source, item.digest)).fetchone()
@@ -230,26 +269,32 @@ def _load_file(conn, delivery, delivery_id, run, item, raw, info, fault=None):
     return figures
 
 
-def _audit(report, runs, delivery_run):
-    """Jawny raport ograniczenia UNIQUE (source_system, file_hash) w load_file.
+def _audit(conn, report, runs, delivery_id):
+    """Trwały ślad każdego wystąpienia pliku i każdego przebiegu dostawy.
 
-    Pominięty identyczny plik nie dostaje własnego wiersza load_file, więc jego
-    wystąpienie w tej dostawie (dzień, plik, magazyn) nie ma trwałego śladu w bazie,
-    a przebieg źródła bez żadnego load_file nie jest powiązany z dostawą. Raport JSON
-    jest wtedy jedynym zapisem; propozycja migracji: etl/evidence/GB-16-odbior.md.
+    UNIQUE (source_system, file_hash) w load_file pozostaje: pominięty identyczny plik
+    nie dostaje własnego wiersza load_file. Od migracji 012 (GB-14) jego wystąpienie
+    (dostawa, plik, przebieg, load_file_id oryginału) zapisuje load_file_occurrence,
+    więc audyt opiera się na bazie, a nie tylko na raporcie JSON. Wywoływane w
+    transakcji dostawy, po zapisaniu wystąpień.
     """
-    unlinked = [{"file": f["file"], "scope_code": f["scope_code"], "table": f["table"],
-                 "previous_file_id": f["previous_file_id"], "previous_file": f["previous_file"],
-                 "previous_day": f["previous_day"], "previous_scope_code": f["previous_scope_code"],
-                 "different_occurrence": f["different_occurrence"]}
-                for f in report["files"] if f["status"] == "skipped_file"]
-    linked = {f["run_id"] for f in report["files"] if f["status"] == "loaded"} | {delivery_run}
-    without = sorted(run for run in runs.values() if run not in linked)
-    report["audit"] = {"occurrences_without_load_file": unlinked,
+    recorded = {r[0]: r[1] for r in conn.execute(
+        "SELECT file_name, run_id FROM staging.load_file_occurrence WHERE delivery_id=%s",
+        (delivery_id,))}
+    skipped = [{"file": f["file"], "scope_code": f["scope_code"], "table": f["table"],
+                "previous_file_id": f["previous_file_id"], "previous_file": f["previous_file"],
+                "previous_day": f["previous_day"], "previous_scope_code": f["previous_scope_code"],
+                "different_occurrence": f["different_occurrence"]}
+               for f in report["files"] if f["status"] == "skipped_file"]
+    missing = sorted(f["file"] for f in report["files"] if f["file"] not in recorded)
+    without = sorted(run for run in runs.values() if run not in set(recorded.values()))
+    report["audit"] = {"skipped_occurrences": skipped,
+                       "occurrences_recorded": len(recorded),
+                       "occurrences_without_record": missing,
                        "runs_without_delivery_link": without,
-                       "durable_audit_complete": not unlinked and not without}
-    if unlinked or without:
-        report["completeness_requires_review"] = True
+                       "durable_audit_complete": not missing and not without}
+    if missing or without:
+        raise RuntimeError("Wystąpienie pliku lub przebieg bez trwałego zapisu.")
 
 
 def import_delivery(conn, directory, *, _fail_after_files=None, _after_file=None, _fault=None):
@@ -259,15 +304,21 @@ def import_delivery(conn, directory, *, _fail_after_files=None, _after_file=None
     _after_file (wyjątek albo zerwanie połączenia po zapisie części plików) oraz
     _fault(stage, index, conn) wywoływane na etapach "transaction" (przed pierwszym
     plikiem), "before_copy", "copy" (po pierwszym wierszu COPY) i "after_file".
+
+    Wymaga osobnego połączenia autocommit poza transakcją (GB-14 QA): blokada sesyjna
+    i zatwierdzone przed danymi load_run nie mogą zależeć od transakcji wywołującego.
     """
     clock = time.perf_counter()
     report = {"day": directory.name, "etl_version": __version__,
               "started_at": datetime.now(timezone.utc).isoformat(),
               "files": [], "counts": []}
     runs = {}
+    if not conn.autocommit or conn.info.transaction_status != 0:
+        raise RuntimeError("Wymagane osobne połączenie autocommit poza transakcją.")
     conn.execute("SELECT pg_advisory_lock(%s)", (LOCK,))
     try:
         orphans = recover_orphans(conn)
+        report["recovered_run_ids"] = [o["run_id"] for o in orphans]
         if orphans:
             report["recovered_orphan_runs"] = orphans
         try:
@@ -291,9 +342,10 @@ def import_delivery(conn, directory, *, _fail_after_files=None, _after_file=None
                 raise RuntimeError("Manifest istnieje, lecz jego przebieg nie jest succeeded.")
             report.update(status="skipped_manifest", delivery_id=previous[0],
                           previous_run_id=previous[1], run_ids={})
+            _occurrences(conn, previous[0], delivery, report)
             return report
         runs = _runs(conn, set(delivery.sources))
-        counts = defaultdict(lambda: [0, 0, 0])
+        counts = defaultdict(lambda: [0, 0, 0, 0, 0])
         try:
             with conn.transaction():
                 recheck_manifest(delivery)
@@ -321,8 +373,14 @@ def import_delivery(conn, directory, *, _fail_after_files=None, _after_file=None
                     if existing:
                         if existing[4] != "succeeded" and existing[3] != run:
                             raise RuntimeError("Plik z niezatwierdzonego przebiegu.")
+                        if existing[6] != item.count:
+                            raise RuntimeError("Liczność poprzedniego pliku nie odpowiada manifestowi.")
+                        file_id = existing[0]
+                        total[3] += 1
+                        total[4] += item.count
                         info.pop("stage")
-                        info.update(status="skipped_file", previous_file_id=existing[0],
+                        info.update(status="skipped_file", rows_skipped=item.count,
+                                    previous_file_id=existing[0],
                                     previous_file=existing[1], previous_day=str(existing[2]),
                                     previous_run_id=existing[3], previous_scope_code=existing[5],
                                     different_occurrence=(
@@ -334,8 +392,15 @@ def import_delivery(conn, directory, *, _fail_after_files=None, _after_file=None
                             def fault(stage, _index=index):
                                 _fault(stage, _index, conn)
                         figures = _load_file(conn, delivery, delivery_id, run, item, raw, info, fault)
+                        file_id = info["load_file_id"]
                         for j, value in enumerate(figures):
                             total[j] += value
+                    # Trwałe wystąpienie każdego pliku manifestu, także pominiętej kopii (012).
+                    conn.execute(
+                        """INSERT INTO staging.load_file_occurrence
+                        (delivery_id,file_name,run_id,table_name,load_file_id,manifest_rows,skipped)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s)""",
+                        (delivery_id, item.relative, run, spec.table, file_id, item.count, bool(existing)))
                     if _after_file is not None:
                         _after_file(index, conn)
                     if _fault is not None:
@@ -344,16 +409,22 @@ def import_delivery(conn, directory, *, _fail_after_files=None, _after_file=None
                         raise RuntimeError("Kontrolowana awaria testowa.")
                 recheck_manifest(delivery)
                 _counts(conn, counts)
+                _occurrences(conn, delivery_id, delivery, report)
+                if report["occurrence_state"] != "recorded":
+                    raise RuntimeError("Brak wystąpień dostawy.")
+                _audit(conn, report, runs, delivery_id)
                 _finish(conn, runs, "succeeded")
             report.update(status="succeeded", delivery_id=delivery_id, run_ids=runs,
                           counts=[{"run_id": run, "table": table,
                                    "rows_read": figures[0], "rows_accepted": figures[1],
-                                   "rows_rejected": figures[2]}
+                                   "rows_rejected": figures[2], "files_skipped": figures[3],
+                                   "rows_skipped": figures[4], "rows_observed": figures[0] + figures[4]}
                                   for (run, table), figures in sorted(counts.items())])
-            _audit(report, runs, delivery_run)
             return report
         except Exception as exc:  # noqa: BLE001 - każdy błąd wycofuje całą dostawę
-            report.pop("completeness_requires_review", None)
+            for field in ("completeness_requires_review", "occurrence_state", "original_skips",
+                          "original_run_ids", "audit"):
+                report.pop(field, None)
             return _failed(conn, runs, exc, report, delivery.files)
     finally:
         try:
