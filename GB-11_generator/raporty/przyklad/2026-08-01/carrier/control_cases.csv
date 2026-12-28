@@ -1,0 +1,2 @@
+source_system,file,record_key,expected_code,description
+carrier,shipment_status.jsonl,ERR-PARCEL|2026-08-01T12:00:00+02:00,B-15,"Brak paczki WMS, odrzucić"

@@ -49,3 +49,18 @@ jobs:
         with:
           name: gb12-raporty
           path: GB-12_generator/kod/out/*.md
+
+  gb11:
+    name: Numery seryjne zgodne z GB-11
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r GB-11_generator/kod/requirements.txt
+      - name: Generowanie próbki GB-11
+        run: python GB-11_generator/kod/generate.py --gb10 GB-10_generator/dane_sample --out out/gb11 --events 20000 --seed 20261201
+      - name: Każda sztuka z RMA istnieje w item_units GB-11
+        run: python GB-12_generator/kod/verify_gb12.py --gb10 GB-10_generator/dane_sample --out GB-12_generator/dane_sample --gb11 out/gb11/dostawy

@@ -1,0 +1,293 @@
+{
+  "result": "PASS",
+  "full_check": false,
+  "gb10": "1.3.0",
+  "gb11": "1.1.0",
+  "seed": 20261201,
+  "first": "2026-08-01",
+  "last": "2026-11-30",
+  "last_logistics": "2026-12-01",
+  "stock_days": 122,
+  "stock_files": 366,
+  "stock_rows": 138941,
+  "valid_events": 20366,
+  "gb10_check": "Kontrole: 83/83 zaliczonych",
+  "multi": {
+    "SKL-000123": {
+      "parcels": {
+        "P1": {
+          "1": 2
+        },
+        "P2": {
+          "2": 1
+        }
+      },
+      "cost_cents_by_line": {
+        "1": 1200,
+        "2": 1000
+      },
+      "all_on_time": true,
+      "costs": {
+        "P1": "12.00",
+        "P2": "10.00"
+      }
+    },
+    "SKL-000125": {
+      "parcels": {
+        "P3": {
+          "1": 1
+        },
+        "P4": {
+          "1": 1,
+          "2": 1
+        }
+      },
+      "cost_cents_by_line": {
+        "1": 1700,
+        "2": 400
+      },
+      "all_on_time": true,
+      "costs": {
+        "P3": "12.00",
+        "P4": "9.00"
+      }
+    }
+  },
+  "rz02_gb10": [
+    {
+      "source": "shop",
+      "key": "SKL-100082|1",
+      "sku": "GLO-GAD-00124-STD"
+    },
+    {
+      "source": "marketplace",
+      "key": "MP-001013|4",
+      "sku": "SLU-LIN-00013-GRN"
+    }
+  ],
+  "balance": {
+    "checked": 138941,
+    "issued": 20117,
+    "received": 79040,
+    "transferred": 10479,
+    "opening": 139,
+    "closing": 59062
+  },
+  "negative_deliveries": [
+    "T-01",
+    "T-06",
+    "T-07"
+  ],
+  "raw_rows": {
+    "ads/campaign_costs.csv": 369,
+    "ads/campaigns.csv": 3,
+    "ads/control_cases.csv": 3,
+    "carrier/carriers.csv": 3,
+    "carrier/control_cases.csv": 3,
+    "carrier/shipment_status.jsonl": 5731,
+    "erp/control_cases.csv": 7,
+    "erp/goods_receipts.csv": 1360,
+    "erp/item_units.csv": 3834,
+    "erp/shipment_lines.csv": 6295,
+    "erp/shipments.csv": 2914,
+    "erp/stock_W1.csv": 46313,
+    "erp/stock_W2.csv": 46314,
+    "erp/stock_W3.csv": 46314,
+    "erp/warehouses.csv": 3,
+    "web/carts.jsonl": 2886,
+    "web/control_cases.csv": 4,
+    "web/events.jsonl": 20368,
+    "web/sessions.jsonl": 3929
+  },
+  "checks": {
+    "B-15": 1,
+    "RZ-09": 1,
+    "T-02": 1,
+    "T-03": 1,
+    "zero_example": 1,
+    "B-05": 1,
+    "B-09": 1,
+    "RZ-06": 1,
+    "T-05": 1,
+    "B-13": 1,
+    "no_consent": 313,
+    "purchase": 1662,
+    "purchase_end": 1662,
+    "add_to_cart_end": 455,
+    "checkout_end": 769,
+    "product_view_end": 730,
+    "RZ-03": 1,
+    "RZ-01": 1,
+    "B-14": 1,
+    "T-04": 1,
+    "RZ-08": 1,
+    "B-04": 1,
+    "B-08": 1,
+    "RZ-05": 1
+  },
+  "example": {
+    "day": "2026-10-14",
+    "session_id": "S-2026-10-14-21",
+    "order_number": "SKL-000123",
+    "offer_code": [
+      "OF-A",
+      "OF-B"
+    ],
+    "sku": [
+      "SKU-A",
+      "SKU-B"
+    ]
+  },
+  "zero": [
+    "2026-08-01",
+    "W1",
+    "GLO-CAB-00121-BLU"
+  ],
+  "absent": [
+    "2026-08-01",
+    "W1",
+    "GLO-GAD-00124-STD"
+  ],
+  "controls": [
+    {
+      "source_system": "erp",
+      "file": "stock_W1.csv",
+      "record_key": "2026-08-01|W1|GLO-GAD-00124-STD",
+      "expected_code": "B-05",
+      "description": "Brak aktywnego SKU, nie zero"
+    },
+    {
+      "source_system": "erp",
+      "file": "stock_W2.csv",
+      "record_key": "2026-08-01|W2|GLO-CAB-00121-BLU",
+      "expected_code": "B-09",
+      "description": "Rezerwacja ponad stan, odrzucić rekord"
+    },
+    {
+      "source_system": "erp",
+      "file": "stock_W3.csv",
+      "record_key": "2026-08-01|W3|GLO-CAB-00121-BLU",
+      "expected_code": "RZ-06",
+      "description": "Niespójna dostępność, liczyć z pól składowych"
+    },
+    {
+      "source_system": "ads",
+      "file": "campaign_costs.csv",
+      "record_key": "2026-08-01|SOCIAL-01",
+      "expected_code": "T-04",
+      "description": "Konflikt kwoty, odrzucić oba"
+    },
+    {
+      "source_system": "ads",
+      "file": "campaign_costs.csv",
+      "record_key": "2026-08-01|REMARKETING",
+      "expected_code": "RZ-08",
+      "description": "Identyczne kopie, w core jedna"
+    },
+    {
+      "source_system": "ads",
+      "file": "campaign_costs.csv",
+      "record_key": "2026-08-01|ERR-CAMP",
+      "expected_code": "B-14",
+      "description": "Kampania poza słownikiem, odrzucić"
+    },
+    {
+      "source_system": "erp",
+      "file": "goods_receipts.csv",
+      "record_key": "PZ-2026-08-01-1",
+      "expected_code": "RZ-09",
+      "description": "Koszt niepełny, przyjąć z flagą false, bez marży"
+    },
+    {
+      "source_system": "erp",
+      "file": "goods_receipts.csv",
+      "record_key": "ERR-PZ-FLAG",
+      "expected_code": "T-02",
+      "description": "Błędny typ flagi, odrzucić"
+    },
+    {
+      "source_system": "erp",
+      "file": "goods_receipts.csv",
+      "record_key": "ERR-PZ-QTY",
+      "expected_code": "T-03",
+      "description": "Brak wymaganej ilości, odrzucić"
+    },
+    {
+      "source_system": "web",
+      "file": "events.jsonl",
+      "record_key": "ERR-E-STATUS",
+      "expected_code": "T-05",
+      "description": "Nieznany typ zdarzenia, odrzucić"
+    },
+    {
+      "source_system": "web",
+      "file": "events.jsonl",
+      "record_key": "ERR-E-SESSION",
+      "expected_code": "B-13",
+      "description": "Brak sesji zdarzenia, odrzucić"
+    },
+    {
+      "source_system": "web",
+      "file": "sessions.jsonl",
+      "record_key": "S-2026-08-01-QA",
+      "expected_code": "RZ-03",
+      "description": "Nieznana kampania, klucz -1"
+    },
+    {
+      "source_system": "web",
+      "file": "events.jsonl",
+      "record_key": "E-S-2026-08-01-QA-1",
+      "expected_code": "RZ-01",
+      "description": "Nieznana oferta, zachować kod i klucz -1"
+    },
+    {
+      "source_system": "carrier",
+      "file": "shipment_status.jsonl",
+      "record_key": "ERR-PARCEL|2026-08-01T12:00:00+02:00",
+      "expected_code": "B-15",
+      "description": "Brak paczki WMS, odrzucić"
+    },
+    {
+      "source_system": "erp",
+      "file": "shipment_lines.csv",
+      "record_key": "ERR-P-QTY|1",
+      "expected_code": "B-04",
+      "description": "Jedna sztuka ponad zamówienie, odrzucić"
+    },
+    {
+      "source_system": "carrier",
+      "file": "shipment_status.jsonl",
+      "record_key": "P-2026-08-03-4|2026-08-04T11:07:40+02:00",
+      "expected_code": "B-08",
+      "description": "Doręczenie przed nadaniem, odrzucić odpowiedź"
+    },
+    {
+      "source_system": "carrier",
+      "file": "shipment_status.jsonl",
+      "record_key": "P-2026-08-03-6|2026-08-04T11:28:43+02:00",
+      "expected_code": "RZ-05",
+      "description": "Inny przewoźnik w API, wygrywa WMS"
+    }
+  ],
+  "excluded_from_receipts": [
+    "GLO-GAD-00124-STD",
+    "LAD-AUR-00059-S1",
+    "LAD-ORB-00034-S2",
+    "SLU-LIN-00013-GRN",
+    "SMW-ECH-00098-RED",
+    "SMW-TAV-00112-GRY"
+  ],
+  "manifests": 123,
+  "manifest_list_sha256": "461165c885dddceb30f0bea955cb76f3c4f2b44c6d753a48a560e5c8e53e74fe",
+  "input_hashes": {
+    "slowniki.json": "4f85f1ebb0b2239da6edb42a645a0d296792c38e703c188bb490eb9bebaacb59",
+    "dostawy/2026-10-31/manifest.json": "13409cb9cd5b514f2f8cde97bd6c4bed25c3b6479985172aa7c0d4fb5111faf1",
+    "dostawy/2026-11-30/manifest.json": "2f5e455f5e7bf93cca4048c579e70a512a06fcac06edf8f85cb55efb246856b3",
+    "dostawy/2026-12-01/manifest.json": "999abe30921aee5e1db318c1ce8f0467aef7c112058310421f9b65e690bbb0b8",
+    "przekazanie/GB-11_koszty_sku.csv": "dffe43cf6bb2eb9dfcd36a4184e6081df6c8d92aa22d47c8fd9fb1af19c0ea0c",
+    "przekazanie/GB-11_zamowienia_do_paczek.csv": "6e7dcc33379fb3e3d7383d0a16d508e4e6028e017df906a37d776593aa1beac6",
+    "model_wewnetrzny/manifest.json": "9802b886723a6e7f3f173e3ce41d779ddb5f1bba104a9f21743390af4078fb0f",
+    "model_wewnetrzny/products.csv": "97efd60dab0b7fcde179c1243d64012ce84c139f0e00860dbc6cfa6c3959a6c1",
+    "model_wewnetrzny/skus.csv": "cbb1915471dac7c9c03877ba2bd6c9976836e51d159cb2519b1f234f36d831ec"
+  }
+}

@@ -1,0 +1,97 @@
+name: GB-11 Generator
+
+on:
+  pull_request:
+    paths:
+      - "GB-11_generator/**"
+      - "GB-10_generator/**"
+      - "docs/data-model/**"
+      - "docs/adr/**"
+      - "db/migrations/**"
+      - "db/checks/**"
+      - ".github/workflows/gb11-generator.yml"
+  push:
+    branches: [main, GB-11-generator-zdarzen-magazynu-kosztow]
+    paths:
+      - "GB-11_generator/**"
+      - "GB-10_generator/**"
+      - "docs/data-model/**"
+      - "docs/adr/**"
+      - "db/migrations/**"
+      - "db/checks/**"
+      - ".github/workflows/gb11-generator.yml"
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Sprawdź też pełną historię"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r GB-11_generator/kod/requirements.txt
+      - name: GB-10 sample / weryfikacja niezależna
+        run: |
+          mkdir -p data
+          python -I GB-10_generator/kod/verify_contract.py GB-10_generator/dane_sample --raport data/gb10_sample.md
+      - name: Testy jednostkowe i regresje negatywne
+        run: python -m unittest discover -s GB-11_generator/kod -v
+      - name: Dwie generacje, walidacja i porównanie wszystkich plików
+        run: |
+          for target in data/gb11_a data/gb11_b; do
+            python GB-11_generator/kod/generate.py --gb10 GB-10_generator/dane_sample --out "$target" --events 20000 --seed 20261201
+            python GB-11_generator/kod/verify.py --gb10 GB-10_generator/dane_sample --out "$target"
+          done
+          diff -qr data/gb11_a data/gb11_b
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gb11-sample
+          path: |
+            data/gb10_sample.md
+            data/gb11_a/raport.json
+            data/gb11_a/parametry.json
+            data/gb11_a/control_cases.csv
+
+  full:
+    needs: sample
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r GB-11_generator/kod/requirements.txt
+      - name: Pełny GB-10 i GB-11
+        run: |
+          python GB-10_generator/kod/generate_sales.py --preset full --out data/gb10_qa
+          python -I GB-10_generator/kod/verify_contract.py data/gb10_qa --full --raport data/gb10_full.md
+          python GB-11_generator/kod/generate.py --gb10 data/gb10_qa --out data/gb11_qa --events 1000000 --seed 20261201
+          python GB-11_generator/kod/verify.py --gb10 data/gb10_qa --out data/gb11_qa --full
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gb11-full
+          path: |
+            data/gb10_full.md
+            data/gb11_qa/raport.json
+            data/gb11_qa/parametry.json
+            data/gb11_qa/control_cases.csv

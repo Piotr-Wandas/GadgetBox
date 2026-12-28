@@ -111,3 +111,8 @@ Każdą sprawę można prześledzić do pierwotnej pozycji: `rma/cases.csv` (kan
 `test_qa_gb12.py` odtwarza 13 niezależnych testów regresji (w tym 11 mutacji i integralność GB-10). Jeżeli kod GB-11 jest dostępny, test dodatkowo uruchamia jego rzeczywiste funkcje logistyczne, weryfikuje powiązania i sprawdza tryb `--gb11`. Na oddzielnej gałęzi można podać `--gb11-code <katalog kodu GB-11>`; brak tej gałęzi jest jawnie raportowany jako SKIP dla testu integracji.
 
 Wyniki: `../raporty/raport_walidacji_full.md`, `../raporty/raport_walidacji_sample.md`, `../raporty/wynik_testow.txt` (testy autora) i `../raporty/wynik_testow_qa.txt` (regresja QA).
+
+## Historia zmian
+
+- **1.0.1:** numery seryjne spraw 3001 i 3002 dostosowane do podziału zamówień przykładowych na paczki P1–P4 w GB-11 v1.1.0 (PR #19). Walidator z `--gb11` sprawdza wszystkie numery z pełnego eksportu GB-11, a nie tylko dni obecne w danych. Poprawki QA DEF-GB12-01..08: dodatnie ilości, przyczyny po weryfikacji, brak osieroconych statusów, kontrola wersji planu, pliku śledzenia, manifestów i struktury CSV.
+- **1.0.0:** pierwsza wersja.

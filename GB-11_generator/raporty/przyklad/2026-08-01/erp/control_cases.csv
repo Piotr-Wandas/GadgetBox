@@ -1,0 +1,7 @@
+source_system,file,record_key,expected_code,description
+erp,stock_W1.csv,2026-08-01|W1|GLO-GAD-00124-STD,B-05,"Brak aktywnego SKU, nie zero"
+erp,stock_W2.csv,2026-08-01|W2|GLO-CAB-00121-BLU,B-09,"Rezerwacja ponad stan, odrzucić rekord"
+erp,stock_W3.csv,2026-08-01|W3|GLO-CAB-00121-BLU,RZ-06,"Niespójna dostępność, liczyć z pól składowych"
+erp,goods_receipts.csv,PZ-2026-08-01-1,RZ-09,"Koszt niepełny, przyjąć z flagą false, bez marży"
+erp,goods_receipts.csv,ERR-PZ-FLAG,T-02,"Błędny typ flagi, odrzucić"
+erp,goods_receipts.csv,ERR-PZ-QTY,T-03,"Brak wymaganej ilości, odrzucić"

@@ -1,0 +1,24 @@
+test_balance_plus_1000 (test_gb11.DatasetTests.test_balance_plus_1000) ... ok
+test_bundle_components_and_opening (test_gb11.DatasetTests.test_bundle_components_and_opening) ... ok
+test_carrier_mismatch_needs_control (test_gb11.DatasetTests.test_carrier_mismatch_needs_control) ... ok
+test_controls (test_gb11.DatasetTests.test_controls) ... ok
+test_incomplete_cost_required (test_gb11.DatasetTests.test_incomplete_cost_required) ... ok
+test_inconsistent_method (test_gb11.DatasetTests.test_inconsistent_method) ... ok
+test_invalid_funnel_even_when_hash_matches (test_gb11.DatasetTests.test_invalid_funnel_even_when_hash_matches) ... ok
+test_late_or_missing_package (test_gb11.DatasetTests.test_late_or_missing_package) ... ok
+test_missing_first_line (test_gb11.DatasetTests.test_missing_first_line) ... ok
+test_money_domain (test_gb11.DatasetTests.test_money_domain) ... ok
+test_multiparcel_cost_and_quantity (test_gb11.DatasetTests.test_multiparcel_cost_and_quantity) ... ok
+test_negative_cost_qa (test_gb11.DatasetTests.test_negative_cost_qa) ... ok
+test_no_overwrite (test_gb11.DatasetTests.test_no_overwrite) ... ok
+test_order_and_cost (test_gb11.DatasetTests.test_order_and_cost) ... ok
+test_payment_and_shipping_times (test_gb11.DatasetTests.test_payment_and_shipping_times) ... ok
+test_repeat (test_gb11.DatasetTests.test_repeat) ... ok
+test_sha_mismatch (test_gb11.DatasetTests.test_sha_mismatch) ... ok
+test_zero_and_missing (test_gb11.DatasetTests.test_zero_and_missing) ... ok
+test_zero_receipt (test_gb11.DatasetTests.test_zero_receipt) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 17.289s
+
+OK

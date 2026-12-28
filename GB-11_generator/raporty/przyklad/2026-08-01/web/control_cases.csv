@@ -1,0 +1,5 @@
+source_system,file,record_key,expected_code,description
+web,events.jsonl,ERR-E-STATUS,T-05,"Nieznany typ zdarzenia, odrzucić"
+web,events.jsonl,ERR-E-SESSION,B-13,"Brak sesji zdarzenia, odrzucić"
+web,sessions.jsonl,S-2026-08-01-QA,RZ-03,"Nieznana kampania, klucz -1"
+web,events.jsonl,E-S-2026-08-01-QA-1,RZ-01,"Nieznana oferta, zachować kod i klucz -1"

@@ -1,0 +1,4 @@
+source_system,file,record_key,expected_code,description
+ads,campaign_costs.csv,2026-08-01|SOCIAL-01,T-04,"Konflikt kwoty, odrzucić oba"
+ads,campaign_costs.csv,2026-08-01|REMARKETING,RZ-08,"Identyczne kopie, w core jedna"
+ads,campaign_costs.csv,2026-08-01|ERR-CAMP,B-14,"Kampania poza słownikiem, odrzucić"
