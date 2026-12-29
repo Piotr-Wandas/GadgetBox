@@ -20,7 +20,8 @@ bazy z `python -m etl.tests.dbsetup create`.
 
     python -m etl.tests.performance deliveries --root data/gb10_full/dostawy \
         --root data/gb11_full/dostawy --root data/gb12_full/dostawy --from 2024-12-01 --to 2026-12-01 --repeat \
-        --min-orders 100000 --min-events 1000000 --min-months 24 --out data/perf.json
+        --min-orders 100000 --min-events 1000000 --min-months 24 --require-full-deliveries \
+        --out data/perf.json
     python -m etl.tests.performance synthetic --events 1000000 --stock-rows 600000 \
         --warehouses 5 --repeat --out data/perf_big.json
 """
@@ -83,6 +84,33 @@ class Verdict:
         return {"verdict": status, "failed": failed, "skipped": skipped, "checks": self.checks}
 
 
+def _source_metrics(deliveries):
+    """Rozliczenie per źródło: czasy walidacji i COPY, bez wspólnego preflight.
+
+    Nie dodajemy do czasu źródła czasu współdzielonego przez cały manifest.
+    Pozostałe sumy obejmują tylko zatwierdzone/pominięte pliki, nie rollback.
+    """
+    totals = {}
+    for delivery in deliveries:
+        if delivery.get("status") != "succeeded":
+            continue
+        for item in delivery.get("files", []):
+            if item.get("status") not in ("loaded", "skipped_file"):
+                continue
+            source = item["source"]
+            row = totals.setdefault(source, dict(files_loaded=0, files_skipped=0, manifest_rows=0,
+                                                 rows_read=0, rows_accepted=0, rows_rejected=0,
+                                                 rows_skipped=0, validate_s=0.0, write_s=0.0))
+            row["files_loaded" if item["status"] == "loaded" else "files_skipped"] += 1
+            for key in ("manifest_rows", "rows_read", "rows_accepted", "rows_rejected",
+                        "rows_skipped", "validate_s", "write_s"):
+                row[key] += item.get(key, 0)
+    for row in totals.values():
+        for key in ("validate_s", "write_s"):
+            row[key] = round(row[key], 2)
+    return dict(sorted(totals.items()))
+
+
 def _import(root, start, end, report):
     from etl.__main__ import main
     began = time.perf_counter()
@@ -95,7 +123,7 @@ def _import(root, start, end, report):
     write = sum(f.get("write_s", 0) for d in deliveries for f in d.get("files", []))
     return {"root": str(root), "exit_code": code, "elapsed_s": round(elapsed, 2),
             "preflight_s": round(preflight, 2), "validate_s": round(validate, 2),
-            "write_s": round(write, 2), "summary": summary,
+            "write_s": round(write, 2), "summary": summary, "by_source": _source_metrics(deliveries),
             "rows_per_s": round(summary["rows_read"] / elapsed, 1) if elapsed else None,
             "_deliveries": deliveries}
 
@@ -221,20 +249,71 @@ def _scale(conn):
     stock = conn.execute("SELECT count(*) FROM staging.erp_stock").fetchone()[0]
     rma = conn.execute("SELECT count(*) FROM staging.rma_cases").fetchone()[0]
     plan = conn.execute("SELECT count(*) FROM staging.plan_sales_plan").fetchone()[0]
-    # Zakres historii: zamówienia (GB-10 dostarcza 24 miesiące w pierwszej dostawie) i dni dostaw.
-    span = conn.execute(
-        """SELECT min(d), max(d) FROM (
-            SELECT min(ordered_at::timestamptz)::date AS d FROM staging.shop_orders
-            UNION ALL SELECT max(ordered_at::timestamptz)::date FROM staging.shop_orders
-            UNION ALL SELECT min(data_date) FROM staging.delivery
-            UNION ALL SELECT max(data_date) FROM staging.delivery) AS x""").fetchone()
-    months = None
-    if span[0] and span[1]:
-        months = (span[1].year - span[0].year) * 12 + span[1].month - span[0].month
+    # Miesiące historii wynikają z rzeczywistych, przyjętych rekordów, nie z dat
+    # dostaw: odległe od siebie manifesty nie są dowodem historii sprzedaży.
+    sales_days = conn.execute(
+        """SELECT min(day), max(day), array_agg(DISTINCT left(day, 7) ORDER BY left(day, 7))
+        FROM (SELECT left(ordered_at, 10) AS day FROM staging.shop_orders
+              UNION ALL SELECT left(ordered_at, 10) FROM staging.marketplace_orders) AS sales"""
+    ).fetchone()
+    sales_months = sales_days[2] or []
+    web_months = conn.execute("SELECT DISTINCT left(event_at, 7) FROM staging.web_events ORDER BY 1").fetchall()
+    stock_months = conn.execute("SELECT DISTINCT left(snapshot_date, 7) FROM staging.erp_stock ORDER BY 1").fetchall()
     return {"orders": orders, "web_events": events, "stock_rows": stock,
             "rma_cases": rma, "plan_rows": plan,
-            "history_from": str(span[0]) if span[0] else None,
-            "history_to": str(span[1]) if span[1] else None, "history_months": months}
+            "history_from": sales_days[0], "history_to": sales_days[1],
+            "history_months": len(sales_months),
+            "months_by_domain": {"sales": sales_months,
+                                 "web": [r[0] for r in web_months],
+                                 "stock": [r[0] for r in stock_months]}}
+
+
+def _full_coverage(verdict, imported, scale, args):
+    """AC5: kontroluj komplet zbiorów, a nie tylko kilka sum ze staging.
+
+    Nie wymagamy obecności wszystkich źródeł w każdym dziennym manifeście:
+    dostawy przyrostowe mogą legalnie pomijać nieaktywne domeny. W całej historii
+    każdy generator ma jednak dostarczyć swoje kontraktowe tabele i dane z domen.
+    """
+    from etl.config.contracts import GENERATORS, all_contracts
+
+    contracts = all_contracts().values()
+    expected_tables = {g: {c.table for c in contracts if g in c.generators and c.table != "control_case"}
+                       for g in GENERATORS}
+    expected_sources = {g: {c.source for c in contracts if g in c.generators and c.table != "control_case"}
+                        for g in GENERATORS}
+    seen = {g: set() for g in GENERATORS}
+    rows = {g: {source: 0 for source in expected_sources[g]} for g in GENERATORS}
+    fixtures = []
+    for delivery in imported:
+        g = delivery.get("generator")
+        if g not in seen or delivery.get("status") != "succeeded":
+            continue
+        version = delivery.get("generator_version", "")
+        if "fixture" in version.lower():
+            fixtures.append({"generator": g, "version": version, "day": delivery.get("day")})
+        for item in delivery.get("files", []):
+            if item.get("status") not in ("loaded", "skipped_file") or item.get("table") == "control_case":
+                continue
+            seen[g].add(item["table"])
+            if item.get("source") in rows[g] and item["status"] == "loaded":
+                rows[g][item["source"]] += item.get("rows_accepted", 0)
+    missing_tables = {g: sorted(expected_tables[g] - seen[g]) for g in GENERATORS}
+    missing_sources = {g: sorted(s for s, count in rows[g].items() if count == 0) for g in GENERATORS}
+    verdict.expect("AC5: wszystkie tabele kontraktowe wszystkich generatorów",
+                   not any(missing_tables.values()), missing=missing_tables)
+    verdict.expect("AC5: zaakceptowane dane każdej domeny każdego generatora",
+                   not any(missing_sources.values()), missing=missing_sources, rows=rows)
+    verdict.expect("AC5: brak dostaw oznaczonych jako fixture", not fixtures, fixtures=fixtures[:20])
+    if args.min_months:
+        start = date.fromisoformat(args.start)
+        first = start.year * 12 + start.month - 1
+        expected = {f"{m // 12:04d}-{m % 12 + 1:02d}" for m in range(first, first + args.min_months)}
+        actual = scale.get("months_by_domain", {})
+        missing = {domain: sorted(expected - set(actual.get(domain, [])))
+                   for domain in ("sales", "web", "stock")}
+        verdict.expect("AC5: ciągłe miesiące historii sprzedaży, WWW i stanów magazynowych",
+                       not any(missing.values()), missing=missing)
 
 
 def _thresholds(verdict, scale, args, warehouses):
@@ -312,6 +391,8 @@ def deliveries(args):
         meta = _database_checks(conn, verdict, imported)
         output["scale"] = _scale(conn)
         _thresholds(verdict, output["scale"], args, meta["warehouses"])
+        if getattr(args, "require_full_deliveries", False):
+            _full_coverage(verdict, imported, output["scale"], args)
         if args.repeat:
             if not imported or any(r["exit_code"] != 0 for r in results):
                 verdict.add("ponowny import", "SKIPPED", reason="brak poprawnego pierwszego importu")
@@ -378,6 +459,8 @@ def main(argv=None):
     full.add_argument("--min-warehouses", type=int, default=0)
     full.add_argument("--min-rma-cases", type=int, default=0)
     full.add_argument("--min-plan-rows", type=int, default=0)
+    full.add_argument("--require-full-deliveries", action="store_true",
+                      help="AC5: komplet kontraktów i domen GB-10/11/12, ciągłość historii, bez fixture")
     full.add_argument("--generate-s", type=_seconds, action="append",
                       help="czas generacji, np. GB-10=123.4 (raport)")
     full.add_argument("--out", type=Path, required=True)

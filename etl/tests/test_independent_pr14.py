@@ -223,5 +223,55 @@ class VolumeRegressionTests(unittest.TestCase):
         self.assertEqual(verdict.result()["verdict"], "PASS")
 
 
+class FullVolumeCoverageTests(unittest.TestCase):
+    """AC5: poprawny import części danych nie jest odbiorem całej historii."""
+
+    def test_complete_contracts_and_continuous_history(self):
+        from etl.config.contracts import GENERATORS, all_contracts
+        from etl.tests.performance import _full_coverage
+
+        args = SimpleNamespace(start="2024-12-01", min_months=2)
+        reports = [{"generator": g, "generator_version": "1.0.0", "status": "succeeded",
+                    "files": [{"table": c.table, "source": c.source, "status": "loaded", "rows_accepted": 1}
+                              for c in all_contracts().values() if g in c.generators]}
+                   for g in GENERATORS]
+        months = ["2024-12", "2025-01"]
+        scale = {"months_by_domain": {d: months for d in ("sales", "web", "stock")}}
+        verdict = Verdict()
+        _full_coverage(verdict, reports, scale, args)
+        self.assertEqual(verdict.result()["verdict"], "PASS")
+        reports[1]["files"] = [f for f in reports[1]["files"] if f["source"] != "ads"]
+        verdict = Verdict()
+        _full_coverage(verdict, reports, scale, args)
+        self.assertEqual(verdict.result()["verdict"], "FAIL")
+        self.assertIn("ads", verdict.checks[1]["missing"]["GB-11"])
+
+    def test_source_metrics_separate_loaded_and_skipped(self):
+        from etl.tests.performance import _source_metrics
+
+        loaded = {"status": "loaded", "source": "erp", "manifest_rows": 5,
+                  "rows_read": 5, "rows_accepted": 4, "rows_rejected": 1,
+                  "validate_s": 0.25, "write_s": 0.5}
+        skipped = {"status": "skipped_file", "source": "erp", "manifest_rows": 7, "rows_skipped": 7}
+        result = _source_metrics([{"status": "succeeded", "files": [loaded, skipped]},
+                                  {"status": "failed", "files": [loaded]}])
+        self.assertEqual(result["erp"], {"files_loaded": 1, "files_skipped": 1,
+                                         "manifest_rows": 12, "rows_read": 5, "rows_accepted": 4,
+                                         "rows_rejected": 1, "rows_skipped": 7,
+                                         "validate_s": 0.25, "write_s": 0.5})
+
+    def test_fixture_and_nonconsecutive_months_fail(self):
+        from etl.tests.performance import _full_coverage
+
+        verdict = Verdict()
+        _full_coverage(verdict, [{"generator": "GB-11", "generator_version": "GB16-fixture-1",
+                                 "status": "succeeded", "day": DAY, "files": []}],
+                       {"months_by_domain": {"sales": ["2024-12", "2026-12"]}},
+                       SimpleNamespace(start="2024-12-01", min_months=2))
+        self.assertEqual(verdict.result()["verdict"], "FAIL")
+        self.assertEqual(verdict.checks[-2]["status"], "FAIL")
+        self.assertEqual(verdict.checks[-1]["missing"]["sales"], ["2025-01"])
+
+
 if __name__ == "__main__":
     unittest.main()

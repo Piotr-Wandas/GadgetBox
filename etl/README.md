@@ -136,3 +136,62 @@ stan historyczny.
 - [Odbiór wersji 0.1.0](evidence/GB-14-odbior.md).
 - [Instrukcja demonstracji dla GB-15](GB-15-handoff.md).
 - [Historyczny przegląd wersji 0.2.0 i procedura retestu](QA-GB-14.md).
+
+
+## GB-16 — odbiór wszystkich generatorów (AC5)
+
+W PR można uruchomić workflow **ETL Volume** przed scaleniem: dodaj etykietę
+`etl-volume` do PR; nowy commit z tą etykietą uruchomi kontrolę ponownie.
+Job działa na kodzie PR bez uprawnień zapisu do repozytorium. Po scaleniu
+workflow pozostaje dostępny z Actions (Run workflow) i według harmonogramu.
+Za dowód odbioru przyjmij aktualny commit, wynik `PASS` oraz artefakt `etl-volume`,
+a nie sam zielony wynik testu jednostkowego lub próbki.
+
+Lokalnie wygeneruj pełną historię z aktualnego kodu (nowe katalogi; Python
+3.13, osobne środowiska wirtualne dla różniących się wersji bibliotek GB-10
+oraz GB-11). Z katalogu głównego repozytorium, w PowerShell:
+
+```powershell
+py -3.13 -m venv .venv-gb10
+py -3.13 -m venv .venv-gb11
+.\.venv-gb10\Scripts\python.exe -m pip install -r GB-10_generator/kod/requirements.txt -r GB-12_generator/kod/requirements.txt -r etl/requirements.txt
+.\.venv-gb11\Scripts\python.exe -m pip install -r GB-11_generator/kod/requirements.txt
+Push-Location GB-10_generator/kod
+try {
+    & ../../.venv-gb10/Scripts/python.exe generate_sales.py --preset full --out ../../data/gb10_ac5
+    if ($LASTEXITCODE -ne 0) { throw 'GB-10: generacja nieudana' }
+} finally { Pop-Location }
+.\.venv-gb11\Scripts\python.exe GB-11_generator/kod/generate.py --gb10 data/gb10_ac5 --out data/gb11_ac5 --events 1000000 --seed 20261201
+if ($LASTEXITCODE -ne 0) { throw 'GB-11: generacja nieudana' }
+.\.venv-gb10\Scripts\python.exe GB-12_generator/kod/generate_rma.py --gb10 data/gb10_ac5 --gb11 data/gb11_ac5 --out data/gb12_ac5
+if ($LASTEXITCODE -ne 0) { throw 'GB-12: generacja nieudana' }
+.\.venv-gb10\Scripts\python.exe GB-12_generator/kod/verify_gb12.py --gb10 data/gb10_ac5 --gb11 data/gb11_ac5 --out data/gb12_ac5 --raport data/gb12_ac5_validation.md
+if ($LASTEXITCODE -ne 0) { throw 'GB-12: walidacja nieudana' }
+```
+
+Następnie ustaw zmienne libpq zgodnie z wcześniejszą częścią instrukcji.
+Utwórz **nową, pustą** bazę z migracjami 001–013, używając konta
+administracyjnego wyłącznie do przygotowania bazy. Import i kontrola działają
+jako `gb_loader`:
+
+```powershell
+.\.venv-gb10\Scripts\python.exe -m etl.tests.dbsetup create gadgetbox_gb16_ac5
+if ($LASTEXITCODE -ne 0) { throw 'Nie utworzono bazy testowej' }
+$env:PGDATABASE = 'gadgetbox_gb16_ac5'
+$env:PGOPTIONS = '-c role=gb_loader'
+.\.venv-gb10\Scripts\python.exe -m etl.tests.performance deliveries `
+    --root data/gb10_ac5/dostawy --root data/gb11_ac5/dostawy --root data/gb12_ac5/dostawy `
+    --from 2024-12-01 --to 2026-12-01 --repeat --require-full-deliveries `
+    --min-orders 100000 --min-events 1000000 --min-months 24 --min-warehouses 2 `
+    --min-rma-cases 1 --min-plan-rows 1 --out data/gb16_ac5/full.json
+if ($LASTEXITCODE -ne 0) { throw 'AC5: FAIL lub INCOMPLETE' }
+```
+
+Zachowaj raporty szczegółowe i podsumowania JSON obok `full.json`. Sekcja
+`runs[].by_source` zawiera rozliczenie plików, liczności i czas faz walidacji
+oraz zapisu per źródło; `preflight_s` i `elapsed_s` pozostają czasami wspólnymi
+na poziomie importu. Werdykt pełnego przebiegu bada wszystkie tabele i domeny
+GB-10/11/12, faktyczną ciągłość historii sprzedaży, WWW, stanów magazynowych,
+przypadki techniczne, rozliczenia i idempotencję. Nie traktuj obniżonych progów
+lub dostawy testowej jako dowodu AC5. Pełny pomiar NFR-07 wymaga jeszcze
+transformacji i publikacji (GB-18/GB-25).

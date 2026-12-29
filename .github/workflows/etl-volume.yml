@@ -5,6 +5,10 @@ name: ETL Volume
 # manifest/import/PostgreSQL, odrzucenia, magazyny, ponowny import, progi skali).
 # NFR-07 (uruchomienie od zera) nie jest tu oceniany w całości: brak transformacji.
 on:
+  # Odbiór przed merge: opiekun dodaje etykietę etl-volume; kolejny push
+  # z tą etykietą powtarza kontrolę na nowym commicie PR.
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
   schedule:
     - cron: "41 2 * * 0"
   workflow_dispatch:
@@ -22,6 +26,10 @@ permissions:
 jobs:
   volume:
     name: ETL / full volume import
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'etl-volume') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'etl-volume'))
     runs-on: ubuntu-latest
     timeout-minutes: 150
     services:
@@ -87,7 +95,7 @@ jobs:
           PGDATABASE=gadgetbox_gb16_volume PGOPTIONS='-c role=gb_loader' \
             python -m etl.tests.performance deliveries "${roots[@]}" "${timing[@]}" --repeat \
             --min-orders 100000 --min-events 1000000 --min-months 24 --min-warehouses 2 \
-            --min-rma-cases 1 --min-plan-rows 1 \
+            --min-rma-cases 1 --min-plan-rows 1 --require-full-deliveries \
             --from 2024-12-01 --to 2026-12-01 --out ci-results/volume/full.json
       - name: Import synthetic large JSONL and multi-warehouse stock with verdict
         if: ${{ !cancelled() && steps.install_deps.outcome == 'success' }}

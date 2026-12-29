@@ -938,5 +938,47 @@ class IntegrationGb16(unittest.TestCase):
         self.evidence["core_mart_rows_unchanged"] = True
 
 
+@unittest.skipUnless(ENABLED, "Ustaw GB16_INTEGRATION=1 i konfigurację libpq bazy testowej.")
+class VolumeGateIntegrationTests(unittest.TestCase):
+    def test_partial_delivery_cannot_pass_full_ac5(self):
+        """Regresja: poprzednia bramka zaliczała 24 miesiące na podstawie dwóch dat dostaw."""
+        from etl.tests.fixture import make_fixture
+
+        db = f"{dbsetup.DISPOSABLE}{uuid.uuid4().hex[:10]}"
+        dbsetup.create(db)
+        try:
+            with tempfile.TemporaryDirectory(prefix="gb16_volume_gate_") as temp:
+                root = Path(temp)
+                make_fixture(root / "gb10", GB10_SAMPLE)
+                for day, tag in (("2024-10-15", "OLD"), (DAY, "NEW")):
+                    files = {k: v for k, v in gb11_files(tag, day, ("W1", "W2")).items()
+                             if k.startswith(("erp/", "web/"))}
+                    write_delivery(root / "gb11", day, "GB-11", files)
+                write_delivery(root / "gb12", DAY, "GB-12", gb12_files("RMA", DAY))
+                out = root / "volume.json"
+                env = {**os.environ, "PGDATABASE": db, "PGOPTIONS": "-c role=gb_loader"}
+                result = subprocess.run(
+                    [sys.executable, "-m", "etl.tests.performance", "deliveries",
+                     "--root", str(root / "gb10"), "--root", str(root / "gb11"),
+                     "--root", str(root / "gb12"), "--from", "2024-10-15", "--to", DAY,
+                     "--repeat", "--min-orders", "2", "--min-events", "6", "--min-months", "24",
+                     "--min-warehouses", "2", "--min-rma-cases", "1", "--min-plan-rows", "1",
+                     "--require-full-deliveries", "--out", str(out)],
+                    env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                report = json.loads(out.read_text(encoding="utf-8"))
+                self.assertEqual(report["verdict"], "FAIL")
+                self.assertEqual(report["scale"]["history_months"], 1)
+                checks = {c["check"]: c for c in report["checks"]}
+                missing = checks["AC5: zaakceptowane dane każdej domeny każdego generatora"]["missing"]
+                self.assertEqual(missing["GB-10"], ["erp", "marketplace"])
+                self.assertEqual(missing["GB-11"], ["ads", "carrier"])
+                self.assertEqual(checks["AC5: ciągłe miesiące historii sprzedaży, WWW i stanów magazynowych"]
+                                 ["status"], "FAIL")
+                self.assertEqual(checks["ponowny import: liczności bez zmian (brak duplikacji)"]["status"], "PASS")
+        finally:
+            dbsetup.drop(db)
+
+
 if __name__ == "__main__":
     unittest.main()

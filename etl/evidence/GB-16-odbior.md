@@ -21,6 +21,44 @@ Dowody sprzed review (commit `d81f8c4`) nie są tu używane jako potwierdzenie.
 > SQL bazy z aktualizacją z `main` 29/29. Pełnego testu wolumenowego po scaleniu
 > nie powtórzono; wyniki wolumenowe poniżej dotyczą `e03623c`.
 
+## Niezależny retest 29.12.2026 — aktualny PR #14
+
+Oceniono HEAD `329fb8b15ca9b7746c1a8da083b3707e3fa19209`, main
+`13cb3109f87d94cc3b13ef751d3836f2224e5440`. PostgreSQL 17.12, osobna
+baza testowa, migracje 001–013, rola `gb_loader`. Generator GB-10
+wygenerowano ponownie i potwierdzono identyczne SHA-256 wszystkich trzech
+manifestów względem wejścia użytego w imporcie. GB-11 wygenerowano w pełnej
+skali (seed 20261201), GB-12 korzystał z tych samych GB-10 i GB-11.
+Weryfikator GB-11 zwrócił PASS, weryfikator GB-12: 44/44 PASS.
+
+| Generator | Dostawy | Odczytane | Przyjęte | Odrzucone | Import (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| GB-10 1.3.0 | 3 | 997 994 | 997 975 | 19 | 52,46 |
+| GB-11 1.1.0 | 731 | 8 238 177 | 8 238 172 | 5 | 542,29 |
+| GB-12 1.0.1 | 3 | 51 039 | 51 029 | 10 | 3,06 |
+| Razem | 737 | 9 287 210 | 9 287 176 | 34 | 597,81 |
+
+- 34 odrzucenia oczekiwane, 0 nieobjaśnionych; K11: 27 technicznych
+  przypadków kontrolnych zgodnych.
+- 110 400 zapisanych wierszy zamówień, 1 004 580 zdarzeń WWW, 6 164 861
+  wierszy stanów z 3 magazynów, 7 085 wierszy spraw RMA, 131 wierszy planu.
+- Wszystkie 24 miesiące (2024-12 — 2026-11) mają dane sprzedaży, WWW
+  i stanów; końcowa dostawa przyrostowa 2026-12-01.
+- 2 937 przebiegów succeeded, 0 failed/running. 8 233 wystąpienia plików,
+  w tym 218 pominiętych identycznych plików. Brak przebiegów bez powiązania.
+- Ponowny import: 737 `skipped_manifest`, 14,13 s, bez zmian liczności.
+- AC1–AC5 potwierdzone lokalnie dla tej wersji, z następującą uwagą:
+  dotychczasowa bramka wolumenowa dawała fałszywy PASS dla niepełnego
+  wejścia z odległymi datami dostaw. Poprawiona bramka odrzuca ten scenariusz;
+  ponowna ocena pokrycia na bazie i raportach pełnego importu: PASS (11/11).
+  Kod importera pozostaje bez zmian. Testy po poprawce: 121 jednostkowych
+  i 21 integracyjnych PASS. Workflow na GitHub wymaga retestu po podmianie.
+
+Warunki pomiaru lokalnego: Python 3.12.16, NumPy 2.3.5, pandas 2.2.3,
+psycopg 3.3.11, PostgreSQL 17.12 (testowe `synchronous_commit=off`,
+`shared_buffers=256MB`); nie jest to pomiar na przypiętym środowisku
+GB-10 Python 3.13 ani pomiar czasu NFR-07 od zera do raportu.
+
 ## Aktualizacja stanu repozytorium (28.12.2026)
 
 - Stan przed synchronizacją: main `9074f273`, PR #14 `8fc478b8`.
@@ -35,7 +73,8 @@ Dowody sprzed review (commit `d81f8c4`) nie są tu używane jako potwierdzenie.
   w ETL Volume (generacja, walidacja z GB-11, import, bilanse i ponowienie).
 - AC5: nadal oczekuje na świeży wynik PostgreSQL 17 z pełnej historii trzech
   generatorów. Nie deklarujemy PASS na podstawie samego validate lub starego
-  raportu. AC2: ograniczenie audytu identycznych plików nadal pozostaje.
+  raportu. AC2: migracja 012 rozwiązuje audyt nowych wystąpień identycznych plików;
+  wcześniejsze ograniczenie opisano niżej wyłącznie historycznie.
 
 ## Status kryteriów akceptacji (historyczny, 22.12.2026)
 
