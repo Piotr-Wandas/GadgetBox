@@ -137,7 +137,6 @@ stan historyczny.
 - [Instrukcja demonstracji dla GB-15](GB-15-handoff.md).
 - [Historyczny przegląd wersji 0.2.0 i procedura retestu](QA-GB-14.md).
 
-
 ## GB-16 — odbiór wszystkich generatorów (AC5)
 
 W PR można uruchomić workflow **ETL Volume** przed scaleniem: dodaj etykietę
